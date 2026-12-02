@@ -33,7 +33,7 @@ jobs:
         uses: dawidd6/action-download-artifact@v6  
         continue-on-error: true
         with:
-          github_token: ${{ secrets.MESA_ACTIONS }}
+          github_token: ${{ secrets.MESA_ACTIONS || github.token }}
           repo: MojoLauncher/mesa-unified2
           workflow: android.yml
           workflow_conclusion: success
@@ -60,9 +60,29 @@ jobs:
 
       - name: Build Debug .apk
         run: |
-          # Build the launcher
-          gradle :app_mojo:assembleFullDebug
+          # Build the launcher and keep the log so failed builds are diagnosable from CI.
+          gradle :app_mojo:assembleFullDebug --stacktrace 2>&1 | tee out/build-full-debug.log
           mv app_mojo/build/outputs/apk/full/debug/app_mojo-full-debug.apk out/app-debug-full.apk
+
+      - name: Report debug build failure
+        if: failure()
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          log_path = Path("out/build-full-debug.log")
+          if log_path.exists():
+              lines = log_path.read_text(errors="replace").splitlines()
+              markers = (
+                  "FAILURE:", "What went wrong:", "Execution failed for task",
+                  " error:", "AAPT:", "Could not find", "Could not resolve",
+                  "Caused by:", "BUILD FAILED",
+              )
+              relevant = [line for line in lines if any(marker in line for marker in markers)]
+              details = "\n".join(relevant[-20:] or lines[-20:])
+              details = details.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+              print(f"::error title=Gradle debug build details::{details}")
+          PY
 
       - name: Build Debug .apk (No runtime)
         run: |
