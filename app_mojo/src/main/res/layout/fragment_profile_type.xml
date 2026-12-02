@@ -3,151 +3,134 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/background_app">
+    android:background="@drawable/bg_screen_panel"
+    android:scrollbars="none">
 
     <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="0dp"
-
-        android:paddingHorizontal="@dimen/fragment_padding_medium"
-        android:orientation="vertical">
-
-
-
-        <!-- Vanilla like version -->
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="@dimen/padding_large">
 
         <TextView
-            android:id="@+id/title_textview"
-            style="@style/TextAppearance.AppCompat.Title"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="@string/create_profile_vanilla_like_versions"
-            android:layout_gravity="center"
-            android:layout_marginTop="@dimen/padding_large"
-            app:layout_constraintEnd_toEndOf="parent"
-            app:layout_constraintHorizontal_bias="0.497"
-            app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintTop_toTopOf="@+id/guideline2" />
+            style="@style/Nemesis.SectionTitle"
+            android:text="@string/create_profile_vanilla_like_versions" />
 
-        <View
-            android:id="@+id/view"
-            style="@style/ThickDivider"
-            android:layout_width="match_parent"
-            android:layout_marginTop="@dimen/padding_large"
-            app:layout_constraintTop_toBottomOf="@+id/title_textview"
-            />
-
-        <com.kdt.mcgui.MineButton
-            android:id="@+id/vanilla_profile"
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginHorizontal="@dimen/padding_large"
-            android:text="@string/create_instance_vanilla"
-            android:layout_marginTop="@dimen/padding_large"
-            app:layout_constraintTop_toBottomOf="@+id/view" />
+            android:layout_marginTop="@dimen/padding_moderate"
+            android:orientation="horizontal">
 
-        <com.kdt.mcgui.MineButton
-            android:id="@+id/optifine_profile"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginHorizontal="@dimen/padding_large"
-            android:text="@string/mod_dl_install_optifine"
-            android:layout_marginTop="@dimen/padding_large"
-            app:layout_constraintTop_toBottomOf="@+id/view" />
+            <com.kdt.mcgui.MineButton
+                android:id="@+id/vanilla_profile"
+                style="@style/Nemesis.ChoiceButton"
+                android:layout_width="0dp"
+                android:layout_weight="1"
+                android:drawableTop="@drawable/ic_px_home"
+                android:text="@string/create_instance_vanilla" />
 
-
-
-        <!-- Modded versions -->
+            <com.kdt.mcgui.MineButton
+                android:id="@+id/optifine_profile"
+                style="@style/Nemesis.ChoiceButton"
+                android:layout_width="0dp"
+                android:layout_marginStart="@dimen/padding_moderate"
+                android:layout_weight="1"
+                android:drawableTop="@drawable/ic_px_image"
+                android:text="@string/mod_dl_install_optifine" />
+        </LinearLayout>
 
         <TextView
-            android:id="@+id/title_modded_textview"
-            style="@style/TextAppearance.AppCompat.Title"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_gravity="center"
-            android:layout_marginTop="@dimen/padding_extra_extra_large"
-            android:text="@string/create_profile_modded_versions"
-            app:layout_constraintEnd_toEndOf="parent"
-            app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintTop_toTopOf="@+id/guideline" />
+            style="@style/Nemesis.SectionTitle"
+            android:layout_marginTop="@dimen/padding_extra_large"
+            android:text="@string/create_profile_modded_versions" />
 
-        <View
-            android:id="@+id/view_modded"
-            style="@style/ThickDivider"
-            android:layout_width="match_parent"
-            android:layout_marginTop="@dimen/padding_large"
-            app:layout_constraintTop_toBottomOf="@+id/title_modded_textview"
-            />
-
-        <com.kdt.mcgui.MineButton
-            android:id="@+id/modded_profile_fabric"
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginHorizontal="@dimen/padding_large"
-            android:layout_marginTop="@dimen/padding_large"
-            android:text="@string/modloader_dl_install_fabric_instance" />
+            android:layout_marginTop="@dimen/padding_moderate"
+            android:orientation="horizontal">
 
-        <com.kdt.mcgui.MineButton
-            android:id="@+id/modded_profile_quilt"
+            <com.kdt.mcgui.MineButton
+                android:id="@+id/modded_profile_fabric"
+                style="@style/Nemesis.ChoiceButton"
+                android:layout_width="0dp"
+                android:layout_weight="1"
+                android:drawableTop="@drawable/ic_fabric"
+                android:text="@string/modloader_dl_install_fabric_instance" />
+
+            <com.kdt.mcgui.MineButton
+                android:id="@+id/modded_profile_quilt"
+                style="@style/Nemesis.ChoiceButton"
+                android:layout_width="0dp"
+                android:layout_marginStart="@dimen/padding_moderate"
+                android:layout_weight="1"
+                android:drawableTop="@drawable/ic_quilt"
+                android:text="@string/modloader_dl_install_quilt_instance" />
+
+            <com.kdt.mcgui.MineButton
+                android:id="@+id/modded_profile_legacy_fabric"
+                style="@style/Nemesis.ChoiceButton"
+                android:layout_width="0dp"
+                android:layout_marginStart="@dimen/padding_moderate"
+                android:layout_weight="1"
+                android:drawableTop="@drawable/ic_fabric"
+                android:text="@string/modloader_dl_install_legacy_fabric_instance" />
+        </LinearLayout>
+
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginHorizontal="@dimen/padding_large"
-            android:layout_marginTop="@dimen/padding_large"
-            android:text="@string/modloader_dl_install_quilt_instance" />
+            android:layout_marginTop="@dimen/padding_moderate"
+            android:orientation="horizontal">
 
-        <com.kdt.mcgui.MineButton
-            android:id="@+id/modded_profile_legacy_fabric"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginHorizontal="@dimen/padding_large"
-            android:layout_marginTop="@dimen/padding_large"
-            android:text="@string/modloader_dl_install_legacy_fabric_instance" />
+            <com.kdt.mcgui.MineButton
+                android:id="@+id/modded_profile_forge"
+                style="@style/Nemesis.ChoiceButton"
+                android:layout_width="0dp"
+                android:layout_weight="1"
+                android:drawableTop="@drawable/ic_forge"
+                android:text="@string/modloader_dl_install_forge_instance" />
 
-        <com.kdt.mcgui.MineButton
-            android:id="@+id/modded_profile_forge"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginHorizontal="@dimen/padding_large"
-            android:layout_marginTop="@dimen/padding_large"
-            android:text="@string/modloader_dl_install_forge_instance" />
+            <com.kdt.mcgui.MineButton
+                android:id="@+id/modded_profile_neoforge"
+                style="@style/Nemesis.ChoiceButton"
+                android:layout_width="0dp"
+                android:layout_marginStart="@dimen/padding_moderate"
+                android:layout_weight="1"
+                android:drawableTop="@drawable/ic_neoforge"
+                android:text="@string/modloader_dl_install_neoforge_instance" />
 
-        <com.kdt.mcgui.MineButton
-            android:id="@+id/modded_profile_neoforge"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginHorizontal="@dimen/padding_large"
-            android:layout_marginTop="@dimen/padding_large"
-            android:text="@string/modloader_dl_install_neoforge_instance" />
-
-        <com.kdt.mcgui.MineButton
-            android:id="@+id/modded_profile_modpack"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginHorizontal="@dimen/padding_large"
-            android:layout_marginTop="@dimen/padding_large"
-            android:text="@string/modpack_install_instance_button" />
+            <com.kdt.mcgui.MineButton
+                android:id="@+id/modded_profile_modpack"
+                style="@style/Nemesis.ChoiceButton"
+                android:layout_width="0dp"
+                android:layout_marginStart="@dimen/padding_moderate"
+                android:layout_weight="1"
+                android:drawableTop="@drawable/ic_px_folder"
+                android:text="@string/modpack_install_instance_button" />
+        </LinearLayout>
 
         <com.kdt.mcgui.MineButton
             android:id="@+id/modded_profile_bta"
+            style="@style/Nemesis.ChoiceButton"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginHorizontal="@dimen/padding_large"
-            android:layout_marginTop="@dimen/padding_large"
+            android:layout_marginTop="@dimen/padding_moderate"
+            android:drawableTop="@drawable/ic_px_book"
             android:text="@string/create_bta_instance" />
 
         <androidx.constraintlayout.widget.Guideline
             android:id="@+id/guideline"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
+            android:layout_width="0dp"
+            android:layout_height="0dp"
             android:orientation="horizontal"
             app:layout_constraintGuide_percent="0.55" />
 
         <androidx.constraintlayout.widget.Guideline
             android:id="@+id/guideline2"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
+            android:layout_width="0dp"
+            android:layout_height="0dp"
             android:orientation="horizontal"
             app:layout_constraintGuide_percent="0.25" />
     </LinearLayout>
 </com.kdt.DefocusableScrollView>
-

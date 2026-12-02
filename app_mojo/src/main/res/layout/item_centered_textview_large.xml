@@ -7,4 +7,6 @@
     android:ellipsize="marquee"
     android:textAlignment="inherit"
     android:gravity="center"
+    android:textColor="@color/primary_text"
+    android:paddingHorizontal="@dimen/padding_moderate"
     android:minHeight="48dp"/>

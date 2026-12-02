@@ -31,6 +31,8 @@ import git.artdeell.mojo.extra.ExtraCore;
 import git.artdeell.mojo.extra.ExtraListener;
 import git.artdeell.mojo.fragments.MainMenuFragment;
 import git.artdeell.mojo.fragments.MicrosoftLoginFragment;
+import git.artdeell.mojo.fragments.ProfileTypeSelectFragment;
+import git.artdeell.mojo.fragments.SearchModFragment;
 import git.artdeell.mojo.fragments.SelectAuthFragment;
 import git.artdeell.mojo.instances.Instance;
 import git.artdeell.mojo.instances.InstanceInstaller;
@@ -187,6 +189,7 @@ public class LauncherActivity extends BaseActivity {
         ProgressKeeper.addTaskCountListener((mProgressServiceKeeper = new ProgressServiceKeeper(this)));
 
         mSettingsButton.setOnClickListener(mSettingButtonListener);
+        bindNavRail();
         ProgressKeeper.addTaskCountListener(mProgressLayout);
         ExtraCore.addExtraListener(ExtraConstants.BACK_PREFERENCE, mBackPreferenceListener);
         ExtraCore.addExtraListener(ExtraConstants.SELECT_AUTH_METHOD, mSelectAuthMethod);
@@ -290,7 +293,12 @@ public class LauncherActivity extends BaseActivity {
 
     // Call async
     private void checkPreviousInstalls(){
-        final String[] packages = {"git.artdeell.mojo", "git.artdeell.mojo.debug", "git.artdeell.mojo.pub"};
+        /* Legacy MojoLauncher packages only. Do not add our own package here:
+         * the running app always has a launch intent for itself, which would
+         * make the migration notice show up on every start. */
+        final String[] packages = {
+                "git.artdeell.mojo", "git.artdeell.mojo.debug", "git.artdeell.mojo.pub"
+        };
         for(String s : packages){
             Intent i = getPackageManager().getLaunchIntentForPackage(s);
             if(i == null) continue;
@@ -320,6 +328,26 @@ public class LauncherActivity extends BaseActivity {
         LauncherPreferences.DEFAULT_PREF.edit()
                 .putBoolean(LauncherPreferences.PREF_KEY_SKIP_NOTIFICATION_CHECK, true)
                 .apply();
+    }
+
+    /** Navigation rail shortcuts. The rail is persistent while the content swaps. */
+    private void bindNavRail(){
+        View home = findViewById(R.id.nav_home_button);
+        View instances = findViewById(R.id.nav_instances_button);
+        View controls = findViewById(R.id.nav_controls_button);
+        View mods = findViewById(R.id.nav_mods_button);
+        View settings = findViewById(R.id.nav_settings_button);
+        home.setOnClickListener(v -> Tools.backToMainMenu(this));
+        instances.setOnClickListener(v -> swapNavFragment(ProfileTypeSelectFragment.class, ProfileTypeSelectFragment.TAG));
+        controls.setOnClickListener(v -> startActivity(new Intent(this, CustomControlsActivity.class)));
+        mods.setOnClickListener(v -> swapNavFragment(SearchModFragment.class, SearchModFragment.TAG));
+        settings.setOnClickListener(mSettingButtonListener);
+    }
+
+    private void swapNavFragment(Class<? extends Fragment> fragmentClass, String tag) {
+        FragmentManager manager = getSupportFragmentManager();
+        if(manager.isStateSaved()) return;
+        Tools.swapFragment(this, fragmentClass, tag, null);
     }
 
     /** Stuff all the view boilerplate here */

@@ -180,7 +180,7 @@ public class DownloadUtils {
             urlConnection.setReadTimeout(500);
             urlConnection.setDoInput(false);
             urlConnection.setDoOutput(false);
-            urlConnection.setRequestProperty("User-Agent", "MojoLauncher-Ping/1.0");
+            urlConnection.setRequestProperty("User-Agent", "NemesisLauncher-Ping/1.0");
             urlConnection.connect();
             int responseCode = urlConnection.getResponseCode();
             if(responseCode != 200) return false;

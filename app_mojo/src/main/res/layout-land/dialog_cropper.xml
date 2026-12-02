@@ -3,7 +3,9 @@
     xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:orientation="vertical">
+    android:orientation="vertical"
+    android:background="@drawable/bg_dialog_glass"
+    android:padding="@dimen/padding_moderate">
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -55,6 +57,7 @@
         android:layout_height="wrap_content"
         style="@style/Widget.AppCompat.ProgressBar.Horizontal"
         android:id="@+id/crop_dialog_progressbar"
-        android:indeterminate="true"/>
+        android:indeterminate="true"
+        android:indeterminateTint="@color/nemesis_amber"/>
 </LinearLayout>
 
