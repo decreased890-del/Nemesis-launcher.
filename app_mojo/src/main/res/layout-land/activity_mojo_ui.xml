@@ -91,8 +91,8 @@
             android:text="@string/app_short_name"
             android:textAllCaps="true"
             android:textColor="@color/primary_text"
-            android:textSize="@dimen/_20ssp"
-            android:textStyle="normal"
+            android:textSize="@dimen/_22ssp"
+            android:textStyle="bold"
             app:layout_constraintStart_toStartOf="parent"
             app:layout_constraintTop_toTopOf="parent" />
 
@@ -104,7 +104,7 @@
             android:text="@string/launcher_subtitle"
             android:textColor="@color/secondary_text"
             android:textSize="@dimen/_9ssp"
-            android:visibility="gone"
+            android:visibility="visible"
             app:layout_constraintStart_toEndOf="@id/nav_rail"
             app:layout_constraintTop_toBottomOf="@id/launcher_title" />
 

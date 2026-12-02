@@ -1,34 +1,38 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Cinematic hero palette -->
+    <!-- Nemesis cinematic palette sampled from the design reference. -->
     <color name="nemesis_amber">#F5A623</color>
     <color name="nemesis_amber_light">#FFC45E</color>
     <color name="nemesis_amber_dark">#C77E0A</color>
+    <color name="nemesis_amber_faint">#1FF5A623</color>
     <color name="nemesis_teal">#3FA7A0</color>
     <color name="nemesis_danger">#E5484D</color>
+    <color name="nemesis_success">#4CAF50</color>
 
-    <!-- Surfaces. Translucent panels sit on top of the cinematic background. -->
-    <color name="background_app">#101216</color>
-    <color name="background_status_bar">#CC101216</color>
-    <color name="background_bottom_bar">#E614161B</color>
-    <color name="background_overlay">#9920242B</color>
-    <color name="surface_card">#B3181B21</color>
-    <color name="surface_card_solid">#F2181B21</color>
-    <color name="surface_card_stroke">#33FFFFFF</color>
-    <color name="surface_input">#990B0D11</color>
-    <color name="scrim">#80000000</color>
+    <!-- Reference surfaces: true black backdrop, charcoal raised panels. -->
+    <color name="background_app">#0C0C0C</color>
+    <color name="background_status_bar">#000000</color>
+    <color name="background_bottom_bar">#F20C0C0C</color>
+    <color name="background_overlay">#B3000000</color>
+    <color name="surface_base">#101010</color>
+    <color name="surface_card">#E6171717</color>
+    <color name="surface_card_solid">#F5171717</color>
+    <color name="surface_card_raised">#242424</color>
+    <color name="surface_card_stroke">#2E2E2E</color>
+    <color name="surface_input">#CC0A0A0A</color>
+    <color name="scrim">#99000000</color>
 
     <!-- Text -->
-    <color name="primary_text">#F5F7FA</color>
-    <color name="secondary_text">#B8BEC9</color>
-    <color name="hint_text">#8A919E</color>
+    <color name="primary_text">#F5F5F5</color>
+    <color name="secondary_text">#A3A3A3</color>
+    <color name="hint_text">#6E6E6E</color>
     <color name="on_amber">#1A1206</color>
 
     <!-- Legacy aliases kept so existing layouts/drawables adapt automatically -->
     <color name="minebutton_color">@color/nemesis_amber</color>
-    <color name="minebutton_secondary">#2A2E36</color>
-    <color name="divider">#26FFFFFF</color>
-    <color name="icon_outline_color">#F5F7FA</color>
+    <color name="minebutton_secondary">#242424</color>
+    <color name="divider">#262626</color>
+    <color name="icon_outline_color">#F5F5F5</color>
     <color name="control_button_color">#4CC4C4C4</color>
     <color name="control_button_pressed_color">#4D000000</color>
 </resources>
