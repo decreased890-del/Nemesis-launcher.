@@ -112,19 +112,12 @@ jobs:
 
       - name: Publish fork prerelease
         if: github.repository_owner != 'MojoLauncher' && github.event_name != 'pull_request'
-        uses: softprops/action-gh-release@v3
-        with:
-          name: Nemesis Launcher Preview
-          prerelease: true
-          tag_name: preview
-          target_commitish: ${{ github.sha }}
-          body: |
-            Nemesis Launcher cinematic UI preview build.
-            Branch: ${{ github.ref_name }}
-            Commit: ${{ github.sha }}
-          files: |
-            out/app-debug-full.apk
-            out/app-debug-noruntime.apk
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -x
+          gh release delete preview --yes --cleanup-tag || true
+          gh release create preview             --prerelease             --title "Nemesis Launcher Preview"             --notes "Nemesis Launcher cinematic UI preview build.\nBranch: ${{ github.ref_name }}\nCommit: ${{ github.sha }}"             out/app-debug-full.apk             out/app-debug-noruntime.apk
 
       - name: Release Nightly APK
         if: github.repository_owner == 'MojoLauncher' && github.ref_name == 'v3_openjdk'
