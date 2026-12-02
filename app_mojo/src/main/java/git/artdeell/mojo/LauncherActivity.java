@@ -11,6 +11,7 @@ import android.os.Bundle;
 import android.system.Os;
 import android.view.View;
 import android.widget.ImageButton;
+import android.widget.ImageView;
 import android.widget.Toast;
 
 import androidx.activity.result.ActivityResultLauncher;
@@ -55,6 +56,8 @@ public class LauncherActivity extends BaseActivity {
 
     private FragmentContainerView mFragmentView;
     private ImageButton mSettingsButton;
+    private ImageView mBackgroundArt;
+    private View mBackgroundScrim;
     private ProgressLayout mProgressLayout;
     private ProgressServiceKeeper mProgressServiceKeeper;
     private NotificationManager mNotificationManager;
@@ -64,8 +67,14 @@ public class LauncherActivity extends BaseActivity {
     private final FragmentManager.FragmentLifecycleCallbacks mFragmentCallbackListener = new FragmentManager.FragmentLifecycleCallbacks() {
         @Override
         public void onFragmentResumed(@NonNull FragmentManager fm, @NonNull Fragment f) {
-            mSettingsButton.setImageDrawable(ContextCompat.getDrawable(getBaseContext(), f instanceof MainMenuFragment
-                    ? R.drawable.ic_px_sliders : R.drawable.ic_px_home));
+            boolean isHome = f instanceof MainMenuFragment;
+            mSettingsButton.setImageResource(isHome
+                    ? R.drawable.ic_sharp_settings_24
+                    : R.drawable.ic_px_home);
+            mBackgroundArt.setImageResource(isHome
+                    ? R.drawable.bg_home_hero
+                    : R.drawable.bg_launcher);
+            mBackgroundScrim.setVisibility(isHome ? View.GONE : View.VISIBLE);
         }
     };
 
@@ -334,12 +343,10 @@ public class LauncherActivity extends BaseActivity {
     private void bindNavRail(){
         View home = findViewById(R.id.nav_home_button);
         View instances = findViewById(R.id.nav_instances_button);
-        View controls = findViewById(R.id.nav_controls_button);
         View mods = findViewById(R.id.nav_mods_button);
         View settings = findViewById(R.id.nav_settings_button);
         home.setOnClickListener(v -> Tools.backToMainMenu(this));
         instances.setOnClickListener(v -> swapNavFragment(ProfileTypeSelectFragment.class, ProfileTypeSelectFragment.TAG));
-        controls.setOnClickListener(v -> startActivity(new Intent(this, CustomControlsActivity.class)));
         mods.setOnClickListener(v -> swapNavFragment(SearchModFragment.class, SearchModFragment.TAG));
         settings.setOnClickListener(mSettingButtonListener);
     }
@@ -354,6 +361,8 @@ public class LauncherActivity extends BaseActivity {
     private void bindViews(){
         mFragmentView = findViewById(R.id.container_fragment);
         mSettingsButton = findViewById(R.id.setting_button);
+        mBackgroundArt = findViewById(R.id.background_art);
+        mBackgroundScrim = findViewById(R.id.background_scrim);
         mProgressLayout = findViewById(R.id.progress_layout);
     }
 }

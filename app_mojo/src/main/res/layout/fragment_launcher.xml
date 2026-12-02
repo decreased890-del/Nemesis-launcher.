@@ -8,43 +8,20 @@
     android:layout_height="match_parent"
     android:background="@android:color/transparent">
 
-    <!-- Left: selected instance hero card -->
+    <!-- Hero copy stays in the darker lower-left, beside the game world subject. -->
     <LinearLayout
-        android:id="@+id/hero_card"
+        android:id="@+id/home_profile_block"
         android:layout_width="0dp"
-        android:layout_height="0dp"
-        android:layout_marginStart="@dimen/padding_large"
-        android:layout_marginTop="@dimen/padding_small"
-        android:layout_marginBottom="@dimen/padding_large"
-        android:background="@drawable/bg_glass_card"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="@dimen/_24sdp"
+        android:layout_marginEnd="@dimen/padding_large"
+        android:layout_marginBottom="78dp"
         android:orientation="vertical"
-        app:layout_constraintBottom_toTopOf="@id/_background_display_view"
-        app:layout_constraintEnd_toStartOf="@id/center_guideline"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toStartOf="@id/home_status_card"
+        app:layout_constraintHorizontal_bias="0"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toTopOf="parent">
-
-        <TextView
-            style="@style/Nemesis.SectionTitle"
-            android:text="@string/main_menu_select_instance" />
-
-        <com.kdt.mcgui.mcVersionSpinner
-            android:id="@+id/mc_version_spinner"
-            android:layout_width="match_parent"
-            android:layout_height="@dimen/_52sdp"
-            android:layout_marginTop="@dimen/padding_moderate"
-            android:background="@drawable/bg_input_field"
-            android:drawableEnd="@drawable/spinner_arrow"
-            android:textColor="@color/primary_text"
-            app:drawableEndPadding="@dimen/_1sdp"
-            app:drawableEndSize="@dimen/padding_heavy"
-            app:drawableStartIntegerScaling="true"
-            app:drawableStartSize="@dimen/_36sdp" />
-
-        <View
-            android:layout_width="match_parent"
-            android:layout_height="1dp"
-            android:layout_marginVertical="@dimen/padding_heavy"
-            android:background="@color/divider" />
+        app:layout_constraintWidth_max="460dp">
 
         <LinearLayout
             android:layout_width="match_parent"
@@ -52,79 +29,199 @@
             android:gravity="center_vertical"
             android:orientation="horizontal">
 
-            <LinearLayout
+            <TextView
+                android:id="@+id/hero_instance_name"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:orientation="vertical">
-
-                <TextView
-                    android:id="@+id/hero_instance_name"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:textColor="@color/primary_text"
-                    android:textSize="@dimen/_20ssp"
-                    android:textStyle="bold"
-                    tools:text="Survival World" />
-
-                <TextView
-                    android:id="@+id/hero_instance_meta"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="@dimen/_2sdp"
-                    android:textColor="@color/secondary_text"
-                    android:textSize="@dimen/_11ssp"
-                    tools:text="Version 1.21.5 - Fabric" />
-            </LinearLayout>
+                android:ellipsize="end"
+                android:letterSpacing="0.025"
+                android:maxLines="1"
+                android:textAllCaps="true"
+                android:textColor="@color/primary_text"
+                android:textSize="42sp"
+                android:textStyle="bold"
+                tools:text="SURVIVAL WORLD" />
 
             <ImageButton
                 android:id="@+id/edit_profile_button"
-                android:layout_width="@dimen/_42sdp"
-                android:layout_height="@dimen/_42sdp"
+                android:layout_width="@dimen/_38sdp"
+                android:layout_height="@dimen/_38sdp"
+                android:layout_marginStart="@dimen/padding_moderate"
                 android:background="@drawable/bg_outline_button"
                 android:contentDescription="@string/profiles_profile_name"
-                android:padding="@dimen/_10sdp"
+                android:padding="9dp"
                 android:scaleType="fitCenter"
                 android:src="@drawable/ic_px_edit"
-                app:tint="@color/nemesis_amber" />
+                app:tint="@color/primary_text" />
         </LinearLayout>
 
-        <Space
-            android:layout_width="1dp"
-            android:layout_height="0dp"
-            android:layout_weight="1" />
+        <TextView
+            android:id="@+id/hero_instance_meta"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:textColor="@color/secondary_text"
+            android:textSize="18sp"
+            tools:text="Version 1.21.5" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:background="@drawable/bg_chip"
+            android:paddingHorizontal="10dp"
+            android:paddingVertical="4dp"
+            android:text="@string/launcher_subtitle"
+            android:textAllCaps="true"
+            android:textColor="@color/secondary_text"
+            android:textSize="11sp" />
+    </LinearLayout>
+
+    <!-- A width-relative anchor keeps the CTA out of the instance copy on smaller displays. -->
+    <androidx.constraintlayout.widget.Guideline
+        android:id="@+id/home_actions_start"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        app:layout_constraintGuide_percent="0.345" />
+
+    <!-- Main action row mirrors the reference: one strong Play CTA and a compact version picker. -->
+    <LinearLayout
+        android:id="@+id/home_actions"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginEnd="12dp"
+        android:layout_marginBottom="72dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toStartOf="@id/home_status_card"
+        app:layout_constraintHorizontal_bias="0"
+        app:layout_constraintStart_toStartOf="@id/home_actions_start"
+        app:layout_constraintWidth_max="300dp">
 
         <com.kdt.mcgui.MineButton
             android:id="@+id/play_button"
-            android:layout_width="match_parent"
-            android:layout_height="@dimen/_58sdp"
-            app:preserveBackground="true"
+            android:layout_width="0dp"
+            android:layout_height="54dp"
+            android:layout_weight="2.15"
             android:background="@drawable/bg_amber_button"
             android:text="@string/main_play"
             android:textColor="@color/on_amber"
-            android:textSize="@dimen/_16ssp"
-            app:layout_constraintBottom_toBottomOf="parent" />
+            android:textSize="24sp"
+            app:preserveBackground="true" />
+
+        <com.kdt.mcgui.mcVersionSpinner
+            android:id="@+id/mc_version_spinner"
+            android:layout_width="0dp"
+            android:layout_height="32dp"
+            android:layout_marginStart="@dimen/padding_heavy"
+            android:layout_weight="1"
+            android:background="@drawable/bg_account_chip"
+            android:drawableEnd="@drawable/spinner_arrow"
+            android:gravity="center_vertical"
+            android:textColor="@color/primary_text"
+            android:textSize="15sp"
+            app:drawableEndPadding="@dimen/_4sdp"
+            app:drawableEndSize="@dimen/padding_heavy"
+            app:drawableStartIntegerScaling="true"
+            app:drawableStartSize="@dimen/_30sdp" />
     </LinearLayout>
 
-    <androidx.constraintlayout.widget.Guideline
-        android:id="@+id/center_guideline"
-        android:layout_width="0dp"
-        android:layout_height="0dp"
+    <!-- Honest, live profile state in place of the reference's mock presence data. -->
+    <LinearLayout
+        android:id="@+id/home_status_card"
+        android:layout_width="168dp"
+        android:layout_height="wrap_content"
+        android:layout_marginEnd="@dimen/_24sdp"
+        android:layout_marginBottom="72dp"
+        android:background="@drawable/bg_glass_card"
+        android:minHeight="112dp"
         android:orientation="vertical"
-        app:layout_constraintGuide_percent="0.58" />
+        android:paddingHorizontal="@dimen/padding_large"
+        android:paddingVertical="@dimen/padding_large"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toEndOf="parent">
 
-    <!-- Right: quick actions -->
-    <ScrollView
-        android:layout_width="0dp"
-        android:layout_height="0dp"
-        android:layout_marginStart="@dimen/padding_heavy"
-        android:layout_marginEnd="@dimen/padding_large"
-        android:layout_marginBottom="@dimen/padding_large"
-        android:scrollbars="none"
-        app:layout_constraintBottom_toTopOf="@id/_background_display_view"
+        <TextView
+            android:id="@+id/status_label"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:letterSpacing="0.08"
+            android:text="@string/main_menu_current_instance"
+            android:textAllCaps="true"
+            android:textColor="@color/secondary_text"
+            android:textSize="10sp" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <View
+                android:layout_width="8dp"
+                android:layout_height="8dp"
+                android:background="@drawable/bg_status_dot" />
+
+            <TextView
+                android:id="@+id/status_text"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="10dp"
+                android:layout_weight="1"
+                android:ellipsize="end"
+                android:maxLines="2"
+                android:text="@string/main_menu_select_instance"
+                android:textColor="@color/primary_text"
+                android:textSize="16sp"
+                tools:text="Survival World" />
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/status_meta"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:text="@string/main_menu_select_instance"
+            android:textColor="@color/secondary_text"
+            android:textSize="12sp"
+            tools:text="Version 1.21.5" />
+    </LinearLayout>
+
+    <ImageButton
+        android:id="@+id/more_actions_button"
+        android:layout_width="@dimen/_38sdp"
+        android:layout_height="@dimen/_38sdp"
+        android:layout_marginEnd="@dimen/_24sdp"
+        android:layout_marginBottom="@dimen/padding_moderate"
+        android:background="@drawable/bg_account_chip"
+        android:contentDescription="@string/main_menu_quick_actions"
+        android:padding="@dimen/padding_moderate"
+        android:src="@drawable/ic_px_more"
+        app:layout_constraintBottom_toTopOf="@id/home_status_card"
         app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toEndOf="@id/center_guideline"
-        app:layout_constraintTop_toTopOf="@id/hero_card">
+        app:tint="@color/primary_text" />
+
+    <!-- Secondary shortcuts are available on demand, not competing with the selected world. -->
+    <ScrollView
+        android:id="@+id/quick_actions_panel"
+        android:layout_width="@dimen/_280sdp"
+        android:layout_height="wrap_content"
+        android:layout_marginEnd="@dimen/_24sdp"
+        android:layout_marginBottom="@dimen/padding_moderate"
+        android:background="@drawable/bg_glass_card_solid"
+        android:fillViewport="true"
+        android:padding="@dimen/padding_moderate"
+        android:scrollbars="none"
+        android:visibility="gone"
+        app:layout_constraintBottom_toTopOf="@id/more_actions_button"
+        app:layout_constraintEnd_toEndOf="parent"
+        tools:visibility="visible">
 
         <LinearLayout
             android:layout_width="match_parent"
@@ -133,14 +230,14 @@
 
             <TextView
                 style="@style/Nemesis.SectionTitle"
+                android:layout_marginBottom="@dimen/padding_moderate"
                 android:text="@string/main_menu_quick_actions" />
 
             <com.kdt.mcgui.LauncherMenuButton
                 android:id="@+id/custom_control_button"
                 style="@style/LauncherMenuButton.Universal"
                 android:layout_width="match_parent"
-                android:layout_marginTop="@dimen/padding_moderate"
-                android:background="@drawable/bg_glass_card"
+                android:background="@drawable/bg_outline_button"
                 android:drawableStart="@drawable/ic_px_gamepad"
                 android:drawablePadding="@dimen/padding_heavy"
                 android:text="@string/mcl_option_customcontrol" />
@@ -150,7 +247,7 @@
                 style="@style/LauncherMenuButton.Universal"
                 android:layout_width="match_parent"
                 android:layout_marginTop="@dimen/padding_moderate"
-                android:background="@drawable/bg_glass_card"
+                android:background="@drawable/bg_outline_button"
                 android:drawableStart="@drawable/ic_px_java_run"
                 android:drawablePadding="@dimen/padding_heavy"
                 android:text="@string/main_install_jar_file" />
@@ -160,7 +257,7 @@
                 style="@style/LauncherMenuButton.Universal"
                 android:layout_width="match_parent"
                 android:layout_marginTop="@dimen/padding_moderate"
-                android:background="@drawable/bg_glass_card"
+                android:background="@drawable/bg_outline_button"
                 android:drawableStart="@drawable/ic_px_folder"
                 android:drawablePadding="@dimen/padding_heavy"
                 android:text="@string/mcl_button_open_directory" />
@@ -170,15 +267,10 @@
                 style="@style/LauncherMenuButton.Universal"
                 android:layout_width="match_parent"
                 android:layout_marginTop="@dimen/padding_moderate"
-                android:background="@drawable/bg_glass_card"
+                android:background="@drawable/bg_outline_button"
                 android:drawableStart="@drawable/ic_px_sharelog"
                 android:drawablePadding="@dimen/padding_heavy"
                 android:text="@string/main_share_logs" />
-
-            <TextView
-                style="@style/Nemesis.SectionTitle"
-                android:layout_marginTop="@dimen/padding_large"
-                android:text="@string/main_menu_news" />
 
             <LinearLayout
                 android:layout_width="match_parent"
@@ -191,7 +283,7 @@
                     style="@style/LauncherMenuButton.Universal"
                     android:layout_width="0dp"
                     android:layout_weight="1"
-                    android:background="@drawable/bg_glass_card"
+                    android:background="@drawable/bg_outline_button"
                     android:drawableStart="@drawable/ic_px_book"
                     android:drawablePadding="@dimen/padding_moderate"
                     android:text="@string/mcl_tab_wiki" />
@@ -202,7 +294,7 @@
                     android:layout_width="0dp"
                     android:layout_marginStart="@dimen/padding_moderate"
                     android:layout_weight="1"
-                    android:background="@drawable/bg_glass_card"
+                    android:background="@drawable/bg_outline_button"
                     android:drawableStart="@drawable/ic_social_media"
                     android:drawablePadding="@dimen/padding_moderate"
                     android:text="@string/mcl_button_social_media" />
@@ -210,26 +302,14 @@
         </LinearLayout>
     </ScrollView>
 
-    <!-- Bottom status strip -->
     <View
         android:id="@+id/_background_display_view"
         android:layout_width="0dp"
-        android:layout_height="@dimen/_26sdp"
-        android:background="@color/background_bottom_bar"
+        android:layout_height="1dp"
+        android:background="@color/divider"
+        android:visibility="gone"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent" />
-
-    <TextView
-        android:id="@+id/status_text"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginStart="@dimen/padding_large"
-        android:text="@string/main_menu_last_played"
-        android:textColor="@color/hint_text"
-        android:textSize="@dimen/_9ssp"
-        app:layout_constraintBottom_toBottomOf="@id/_background_display_view"
-        app:layout_constraintStart_toStartOf="@id/_background_display_view"
-        app:layout_constraintTop_toTopOf="@id/_background_display_view" />
 
 </androidx.constraintlayout.widget.ConstraintLayout>

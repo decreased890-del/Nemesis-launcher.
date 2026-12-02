@@ -12,6 +12,9 @@
     <string name="main_menu_home">Home</string>
     <string name="main_menu_play">Play</string>
     <string name="main_menu_last_played">Last played</string>
+    <string name="main_menu_version_format">Version %1$s</string>
+    <string name="main_menu_current_instance">Selected instance</string>
+    <string name="main_menu_no_instance_selected">No instance selected</string>
     <string name="main_menu_select_instance">Select instance</string>
     <string name="main_menu_quick_actions">Quick actions</string>
     <string name="main_menu_news">News and community</string>
