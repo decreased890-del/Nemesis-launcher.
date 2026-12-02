@@ -116,7 +116,8 @@ jobs:
         with:
           name: Nemesis Launcher Preview
           prerelease: true
-          tag_name: preview-${{ github.ref_name }}
+          tag_name: preview
+          target_commitish: ${{ github.sha }}
           body: |
             Nemesis Launcher cinematic UI preview build.
             Branch: ${{ github.ref_name }}
