@@ -6,6 +6,8 @@ import androidx.annotation.NonNull;
 
 import org.jetbrains.annotations.NotNull;
 
+import git.artdeell.mojo.Tools;
+
 import java.util.Objects;
 
 public class MavenName {
@@ -85,7 +87,7 @@ public class MavenName {
             builder.append('-').append(suffix);
         }
         String path =  builder.append(fileExtension).toString();
-        Log.i("MojoLauncher", "Path:"+path);
+        Log.i(Tools.APP_NAME, "Path:"+path);
         return path;
     }
 

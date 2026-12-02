@@ -33,7 +33,7 @@ jobs:
         uses: dawidd6/action-download-artifact@v6  
         continue-on-error: true
         with:
-          github_token: ${{ secrets.MESA_ACTIONS }}
+          github_token: ${{ secrets.MESA_ACTIONS || github.token }}
           repo: MojoLauncher/mesa-unified2
           workflow: android.yml
           workflow_conclusion: success
@@ -60,9 +60,29 @@ jobs:
 
       - name: Build Debug .apk
         run: |
-          # Build the launcher
-          gradle :app_mojo:assembleFullDebug
+          # Build the launcher and keep the log so failed builds are diagnosable from CI.
+          gradle :app_mojo:assembleFullDebug --stacktrace 2>&1 | tee out/build-full-debug.log
           mv app_mojo/build/outputs/apk/full/debug/app_mojo-full-debug.apk out/app-debug-full.apk
+
+      - name: Report debug build failure
+        if: failure()
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          log_path = Path("out/build-full-debug.log")
+          if log_path.exists():
+              lines = log_path.read_text(errors="replace").splitlines()
+              markers = (
+                  "FAILURE:", "What went wrong:", "Execution failed for task",
+                  " error:", "AAPT:", "Could not find", "Could not resolve",
+                  "Caused by:", "BUILD FAILED",
+              )
+              relevant = [line for line in lines if any(marker in line for marker in markers)]
+              details = "\n".join(relevant[-20:] or lines[-20:])
+              details = details.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+              print(f"::error title=Gradle debug build details::{details}")
+          PY
 
       - name: Build Debug .apk (No runtime)
         run: |
@@ -72,7 +92,7 @@ jobs:
         if: github.repository_owner == 'MojoLauncher' && github.ref_name == 'v3_openjdk'
         run: |
           gradle :app_mojo:assembleFullPubRelease
-          mv app_mojo/build/outputs/apk/full/pubRelease/app_mojo-full-pubRelease.apk out/MojoLauncher-release.apk
+          mv app_mojo/build/outputs/apk/full/pubRelease/app_mojo-full-pubRelease.apk out/NemesisLauncher-release.apk
       - name: Gen md5sums
         run: |
           md5sum out/app-debug-full.apk > out/app-debug-full.md5
@@ -94,14 +114,14 @@ jobs:
         if: github.repository_owner == 'MojoLauncher' && github.ref_name == 'v3_openjdk'
         uses: softprops/action-gh-release@v3
         with:
-          name: MojoLauncher Nightly Builds
+          name: Nemesis Launcher Nightly Builds
           prerelease: true
           tag_name: nightly
           body: |
-            MojoLauncher nightly build.
+            Nemesis Launcher nightly build.
             Commit hash: ${{ github.sha }}
           files: |
-            out/MojoLauncher-release.apk
+            out/NemesisLauncher-release.apk
 
       - name: Upload AAB
         uses: actions/upload-artifact@v4
@@ -115,7 +135,7 @@ jobs:
         uses: r0adkll/upload-google-play@v1.1.5
         with:
           serviceAccountJsonPlainText: ${{ secrets.SERVICE_JSON }}
-          packageName: git.artdeell.mjlaunch
+          packageName: com.nemesis.launcher
           releaseFiles: out/app-gplay.aab
           track: internal
           inAppUpdatePriority: 5

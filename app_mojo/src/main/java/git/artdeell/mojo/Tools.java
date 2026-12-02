@@ -90,14 +90,14 @@ public final class Tools {
     public static final String MAVEN_CENTRAL = "https://maven-central-eu.storage-download.googleapis.com/maven2/";
     public  static final float BYTE_TO_MB = 1024 * 1024;
     public static final Handler MAIN_HANDLER = new Handler(Looper.getMainLooper());
-    public static String APP_NAME = "MojoLauncher";
+    public static String APP_NAME = "Nemesis Launcher";
 
     public static final Gson GLOBAL_GSON = new GsonBuilder()
             .registerTypeAdapter(MavenName.class, new MavenNameAdapter())
             .setPrettyPrinting()
             .create();
 
-    public static final String URL_HOME = "https://mojolauncher.ru";
+    public static final String URL_HOME = "https://github.com/decreased890-del/Nemesis-launcher.";
     public static String NATIVE_LIB_DIR;
     public static String DIR_DATA; //Initialized later to get context
     public static File DIR_CACHE;
@@ -106,8 +106,10 @@ public final class Tools {
 
     // New since 3.3.1
     public static String DIR_ACCOUNT_NEW;
-    // PojavLauncher is left for compatibility purposes
-    public static String DIR_GAME_HOME = Environment.getExternalStorageDirectory().getAbsolutePath() + "/games/PojavLauncher";
+    /* Game data directory. Legacy installs used /games/PojavLauncher (and later
+     * /games/MojoLauncher); getAppStorageRoot() still falls back to those so existing
+     * data keeps working. */
+    public static String DIR_GAME_HOME = Environment.getExternalStorageDirectory().getAbsolutePath() + "/games/Nemesis";
     public static String DIR_GAME_NEW;
 
     // New since 2.4.2
@@ -130,10 +132,24 @@ public final class Tools {
         }
         File externalStorageDirectory = Environment.getExternalStorageDirectory();
         if(externalStorageDirectory == null) return null;
-        // PojavLauncher is left for compatibility purposes
-        File launcherRoot = new File(externalStorageDirectory,"games/PojavLauncher");
+        File launcherRoot = selectLegacyStorageRoot(externalStorageDirectory);
         if(!Environment.MEDIA_MOUNTED.equals(Environment.getExternalStorageState(launcherRoot))) return null;
         return launcherRoot;
+    }
+
+    /**
+     * Pick the game directory on Android 9 and below. New installs use
+     * /games/Nemesis, but if an existing MojoLauncher/PojavLauncher directory is
+     * present (and Nemesis is not), keep using it so players don't lose their worlds.
+     */
+    private static File selectLegacyStorageRoot(File externalStorageDirectory) {
+        File nemesisRoot = new File(externalStorageDirectory, "games/Nemesis");
+        if(nemesisRoot.isDirectory()) return nemesisRoot;
+        for(String legacyDir : new String[]{"games/MojoLauncher", "games/PojavLauncher"}) {
+            File legacyRoot = new File(externalStorageDirectory, legacyDir);
+            if(legacyRoot.isDirectory()) return legacyRoot;
+        }
+        return nemesisRoot;
     }
 
     /**

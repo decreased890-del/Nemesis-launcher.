@@ -1,26 +1,52 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Light or not? -->
-    <style name="MojoLauncher" parent="@style/Theme.AppCompat.NoActionBar">
+    <!-- Cinematic hero theme. -->
+    <style name="Nemesis" parent="@style/Theme.AppCompat.NoActionBar">
         <item name="windowNoTitle">true</item>
         <item name="windowActionBar">false</item>
         <item name="android:windowContentOverlay">@null</item>
+        <item name="android:windowBackground">@color/background_app</item>
         <item name="android:statusBarColor">@color/background_status_bar</item>
         <item name="android:navigationBarColor">@color/background_app</item>
+        <item name="android:textColorPrimary">@color/primary_text</item>
+        <item name="android:textColorSecondary">@color/secondary_text</item>
+        <item name="colorAccent">@color/nemesis_amber</item>
+        <item name="colorControlActivated">@color/nemesis_amber</item>
+        <item name="colorControlHighlight">#33F5A623</item>
+        <item name="colorControlNormal">#66FFFFFF</item>
+        <item name="android:colorControlNormal">#66FFFFFF</item>
+        <item name="android:colorEdgeEffect">@color/nemesis_amber</item>
         <item name="preferenceTheme">@style/PreferenceThemeOverlay.v14.Material</item>
         <item name="android:textSize">@dimen/_12ssp</item>
-        <item name="dialogCornerRadius">0dp</item>
-        <item name="android:seekBarStyle">@style/MojoLauncher.SeekBar</item>
-        <item name="seekBarStyle">@style/MojoLauncher.SeekBar</item>
-        <item name="android:switchStyle">@style/MojoLauncher.Switch</item>
-        <item name="switchStyle">@style/MojoLauncher.Switch</item>
-        <item name="buttonStyle">@style/MojoLauncher.Button</item>
-        <item name="android:buttonStyleToggle">@style/MojoLauncher.Button.Toggle</item>
+        <item name="dialogCornerRadius">20dp</item>
+        <item name="android:seekBarStyle">@style/Nemesis.SeekBar</item>
+        <item name="seekBarStyle">@style/Nemesis.SeekBar</item>
+        <item name="android:switchStyle">@style/Nemesis.Switch</item>
+        <item name="switchStyle">@style/Nemesis.Switch</item>
+        <item name="buttonStyle">@style/Nemesis.Button</item>
+        <item name="android:buttonStyleToggle">@style/Nemesis.Button.Toggle</item>
+        <item name="android:alertDialogTheme">@style/Nemesis.Dialog</item>
     </style>
 
-    <style name="MojoLauncher.AppTheme" parent="MojoLauncher"/>
+    <style name="Nemesis.AppTheme" parent="Nemesis"/>
 
-    <style name="MojoLauncher.SeekBar" parent="Widget.AppCompat.SeekBar">
+    <style name="Nemesis.Dialog" parent="Theme.AppCompat.Dialog.Alert">
+        <item name="android:windowBackground">@drawable/bg_dialog_panel</item>
+        <item name="android:background">@drawable/bg_dialog_panel</item>
+        <item name="android:windowMinWidthMajor">70%</item>
+        <item name="android:windowMinWidthMinor">70%</item>
+        <item name="android:textColorPrimary">@color/primary_text</item>
+        <item name="colorAccent">@color/nemesis_amber</item>
+        <item name="buttonBarPositiveButtonStyle">@style/Nemesis.DialogButton</item>
+        <item name="buttonBarNegativeButtonStyle">@style/Nemesis.DialogButton</item>
+        <item name="buttonBarNeutralButtonStyle">@style/Nemesis.DialogButton</item>
+    </style>
+
+    <style name="Nemesis.DialogButton" parent="Widget.AppCompat.Button.ButtonBar.AlertDialog">
+        <item name="android:textColor">@color/nemesis_amber</item>
+    </style>
+
+    <style name="Nemesis.SeekBar" parent="Widget.AppCompat.SeekBar">
         <item name="android:progressDrawable">@drawable/minepb_progress</item>
         <item name="android:thumb">@drawable/mineknob_on_unfiltered</item>
         <item name="android:thumbOffset">0dp</item>
@@ -28,7 +54,7 @@
         <item name="android:minHeight">4dp</item>
     </style>
 
-    <style name="MojoLauncher.Switch" parent="Widget.AppCompat.CompoundButton.Switch">
+    <style name="Nemesis.Switch" parent="Widget.AppCompat.CompoundButton.Switch">
         <item name="track">@drawable/mineknob_track_mask_unfiltered</item>
         <item name="trackTint">@color/mineknob_track_tint</item>
         <item name="trackTintMode">multiply</item>
@@ -36,14 +62,55 @@
         <item name="switchMinWidth">40dp</item>
     </style>
 
-    <style name="MojoLauncher.Button" parent="Widget.AppCompat.Button">
-        <item name="android:background">@drawable/button_flat</item>
+    <!-- Amber action button used by ordinary Button/MineButton widgets. -->
+    <style name="Nemesis.Button" parent="Widget.AppCompat.Button">
+        <item name="android:background">@drawable/bg_amber_button</item>
+        <item name="android:textColor">@color/on_amber</item>
+        <item name="android:textAllCaps">true</item>
+        <item name="android:letterSpacing">0.06</item>
+        <item name="android:stateListAnimator">@null</item>
     </style>
 
-    <style name="MojoLauncher.Button.Toggle" parent="MojoLauncher.Button">
+    <!-- Legacy flat toggle buttons used by control previews. -->
+    <style name="Nemesis.Button.Toggle" parent="Widget.AppCompat.Button">
         <item name="android:background">@drawable/button_flat_toggle</item>
+        <item name="android:textColor">@color/primary_text</item>
     </style>
 
+    <!-- Cinematic card section title. -->
+    <style name="Nemesis.SectionTitle">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:textColor">@color/nemesis_amber</item>
+        <item name="android:textSize">@dimen/_10ssp</item>
+        <item name="android:textAllCaps">true</item>
+        <item name="android:letterSpacing">0.18</item>
+        <item name="android:textStyle">bold</item>
+    </style>
+
+    <!-- Glass selection tile used by create-instance / option lists. -->
+    <style name="Nemesis.ChoiceButton">
+        <item name="android:layout_height">@dimen/_58sdp</item>
+        <item name="android:background">@drawable/bg_glass_card</item>
+        <item name="android:textColor">@color/primary_text</item>
+        <item name="android:textSize">@dimen/_10ssp</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="android:gravity">center</item>
+        <item name="android:padding">@dimen/padding_moderate</item>
+        <item name="android:drawablePadding">@dimen/padding_small</item>
+        <item name="preserveBackground">true</item>
+    </style>
+
+    <!-- Left navigation rail button. -->
+    <style name="Nemesis.NavButton">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">44dp</item>
+        <item name="android:layout_marginTop">3dp</item>
+        <item name="android:layout_marginBottom">3dp</item>
+        <item name="android:background">?attr/selectableItemBackgroundBorderless</item>
+        <item name="android:padding">10dp</item>
+        <item name="android:gravity">center</item>
+    </style>
 
     <style name="LauncherFragment_Divider">
         <item name="android:layout_width">@dimen/padding_tiny</item>
@@ -53,10 +120,14 @@
 
     <style name="LauncherMenuButton" parent="Widget.AppCompat.Button">
         <item name="android:background">?android:attr/selectableItemBackground</item>
+        <item name="android:textColor">@color/primary_text</item>
+        <item name="android:gravity">start|center_vertical</item>
+        <item name="android:paddingStart">18dp</item>
+        <item name="android:paddingEnd">18dp</item>
     </style>
 
     <style name="LauncherMenuButton.Universal" parent="LauncherMenuButton">
-        <item name="android:layout_height">@dimen/_66sdp</item>
+        <item name="android:layout_height">@dimen/_58sdp</item>
     </style>
 
     <style name="ThickDivider">

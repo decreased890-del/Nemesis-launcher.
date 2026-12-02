@@ -1,10 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
 <LinearLayout
     xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
     xmlns:app="http://schemas.android.com/apk/res-auto"
-    android:layout_height="@dimen/_52sdp"
+    android:layout_height="@dimen/_42sdp"
     android:layout_width="match_parent"
-    android:orientation="horizontal">
+    android:orientation="horizontal"
+    android:background="@drawable/bg_glass_card"
+    android:layout_marginVertical="@dimen/padding_tiny"
+    android:gravity="center_vertical">
 
     <fr.spse.extended_view.ExtendedTextView
         android:id="@+id/account_item"
@@ -12,7 +16,8 @@
         android:layout_height="match_parent"
         android:layout_weight="1"
 
-        android:textSize="@dimen/_16ssp"
+        android:textSize="@dimen/_11ssp"
+        android:textColor="@color/primary_text"
         android:gravity="center_vertical"
         android:drawablePadding="@dimen/_6sdp"
         android:paddingStart="@dimen/_8sdp"
@@ -28,7 +33,7 @@
     <!-- Fun fact, if I put an Image button, the spinner fails to put an onclick listener on the extended view -->
     <ImageView
         android:id="@+id/delete_account_button"
-        android:layout_width="@dimen/_52sdp"
+        android:layout_width="@dimen/_42sdp"
         android:layout_height="match_parent"
         android:background="?attr/selectableItemBackground"
         android:src="@drawable/ic_px_trash"
@@ -37,4 +42,3 @@
         />
 
 </LinearLayout>
-

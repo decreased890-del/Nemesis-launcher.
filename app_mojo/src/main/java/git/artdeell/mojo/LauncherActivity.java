@@ -11,6 +11,7 @@ import android.os.Bundle;
 import android.system.Os;
 import android.view.View;
 import android.widget.ImageButton;
+import android.widget.ImageView;
 import android.widget.Toast;
 
 import androidx.activity.result.ActivityResultLauncher;
@@ -31,6 +32,8 @@ import git.artdeell.mojo.extra.ExtraCore;
 import git.artdeell.mojo.extra.ExtraListener;
 import git.artdeell.mojo.fragments.MainMenuFragment;
 import git.artdeell.mojo.fragments.MicrosoftLoginFragment;
+import git.artdeell.mojo.fragments.ProfileTypeSelectFragment;
+import git.artdeell.mojo.fragments.SearchModFragment;
 import git.artdeell.mojo.fragments.SelectAuthFragment;
 import git.artdeell.mojo.instances.Instance;
 import git.artdeell.mojo.instances.InstanceInstaller;
@@ -53,6 +56,8 @@ public class LauncherActivity extends BaseActivity {
 
     private FragmentContainerView mFragmentView;
     private ImageButton mSettingsButton;
+    private ImageView mBackgroundArt;
+    private View mBackgroundScrim;
     private ProgressLayout mProgressLayout;
     private ProgressServiceKeeper mProgressServiceKeeper;
     private NotificationManager mNotificationManager;
@@ -62,8 +67,14 @@ public class LauncherActivity extends BaseActivity {
     private final FragmentManager.FragmentLifecycleCallbacks mFragmentCallbackListener = new FragmentManager.FragmentLifecycleCallbacks() {
         @Override
         public void onFragmentResumed(@NonNull FragmentManager fm, @NonNull Fragment f) {
-            mSettingsButton.setImageDrawable(ContextCompat.getDrawable(getBaseContext(), f instanceof MainMenuFragment
-                    ? R.drawable.ic_px_sliders : R.drawable.ic_px_home));
+            boolean isHome = f instanceof MainMenuFragment;
+            mSettingsButton.setImageResource(isHome
+                    ? R.drawable.ic_sharp_settings_24
+                    : R.drawable.ic_px_home);
+            mBackgroundArt.setImageResource(isHome
+                    ? R.drawable.bg_home_hero
+                    : R.drawable.bg_launcher);
+            mBackgroundScrim.setVisibility(isHome ? View.GONE : View.VISIBLE);
         }
     };
 
@@ -187,6 +198,7 @@ public class LauncherActivity extends BaseActivity {
         ProgressKeeper.addTaskCountListener((mProgressServiceKeeper = new ProgressServiceKeeper(this)));
 
         mSettingsButton.setOnClickListener(mSettingButtonListener);
+        bindNavRail();
         ProgressKeeper.addTaskCountListener(mProgressLayout);
         ExtraCore.addExtraListener(ExtraConstants.BACK_PREFERENCE, mBackPreferenceListener);
         ExtraCore.addExtraListener(ExtraConstants.SELECT_AUTH_METHOD, mSelectAuthMethod);
@@ -290,7 +302,12 @@ public class LauncherActivity extends BaseActivity {
 
     // Call async
     private void checkPreviousInstalls(){
-        final String[] packages = {"git.artdeell.mojo", "git.artdeell.mojo.debug", "git.artdeell.mojo.pub"};
+        /* Legacy MojoLauncher packages only. Do not add our own package here:
+         * the running app always has a launch intent for itself, which would
+         * make the migration notice show up on every start. */
+        final String[] packages = {
+                "git.artdeell.mojo", "git.artdeell.mojo.debug", "git.artdeell.mojo.pub"
+        };
         for(String s : packages){
             Intent i = getPackageManager().getLaunchIntentForPackage(s);
             if(i == null) continue;
@@ -322,10 +339,30 @@ public class LauncherActivity extends BaseActivity {
                 .apply();
     }
 
+    /** Navigation rail shortcuts. The rail is persistent while the content swaps. */
+    private void bindNavRail(){
+        View home = findViewById(R.id.nav_home_button);
+        View instances = findViewById(R.id.nav_instances_button);
+        View mods = findViewById(R.id.nav_mods_button);
+        View settings = findViewById(R.id.nav_settings_button);
+        home.setOnClickListener(v -> Tools.backToMainMenu(this));
+        instances.setOnClickListener(v -> swapNavFragment(ProfileTypeSelectFragment.class, ProfileTypeSelectFragment.TAG));
+        mods.setOnClickListener(v -> swapNavFragment(SearchModFragment.class, SearchModFragment.TAG));
+        settings.setOnClickListener(mSettingButtonListener);
+    }
+
+    private void swapNavFragment(Class<? extends Fragment> fragmentClass, String tag) {
+        FragmentManager manager = getSupportFragmentManager();
+        if(manager.isStateSaved()) return;
+        Tools.swapFragment(this, fragmentClass, tag, null);
+    }
+
     /** Stuff all the view boilerplate here */
     private void bindViews(){
         mFragmentView = findViewById(R.id.container_fragment);
         mSettingsButton = findViewById(R.id.setting_button);
+        mBackgroundArt = findViewById(R.id.background_art);
+        mBackgroundScrim = findViewById(R.id.background_scrim);
         mProgressLayout = findViewById(R.id.progress_layout);
     }
 }

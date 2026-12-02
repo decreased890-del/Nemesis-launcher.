@@ -70,7 +70,7 @@
 			android:id="@+id/main_loading_screen"
 			android:layout_width="match_parent"
 			android:layout_height="match_parent"
-			android:background="#BB000000"
+			android:background="#CC101216"
 			android:visibility="visible"
 			>
 
@@ -93,7 +93,7 @@
 					android:layout_width="wrap_content"
 					android:layout_height="wrap_content"
 					android:text="@string/loading_screen_title"
-					android:textColor="@android:color/white"
+					android:textColor="@color/primary_text"
 					android:textSize="16sp" />
 
 				<TextView
@@ -101,7 +101,7 @@
 					android:layout_width="wrap_content"
 					android:layout_height="wrap_content"
 					android:text="@string/loading_screen_warning"
-					android:textColor="@android:color/darker_gray"
+					android:textColor="@color/secondary_text"
 					android:textSize="12sp" />
 			</LinearLayout>
 		</FrameLayout>

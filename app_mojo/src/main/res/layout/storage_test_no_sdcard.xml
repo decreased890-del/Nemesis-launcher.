@@ -5,12 +5,15 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:gravity="center"
-    android:orientation="vertical">
+    android:orientation="vertical"
+    android:background="@drawable/bg_screen_panel"
+    android:padding="@dimen/padding_extra_large">
 
     <ImageView
         android:layout_width="@dimen/_128sdp"
         android:layout_height="@dimen/_128sdp"
         android:adjustViewBounds="true"
+        app:tint="@color/nemesis_amber"
         android:src="@drawable/storage_alert" />
 
     <TextView
@@ -20,5 +23,7 @@
         android:paddingTop="@dimen/_10sdp"
         android:paddingEnd="@dimen/_8sdp"
         android:text="@string/storage_required"
+        android:textColor="@color/primary_text"
+        android:textSize="@dimen/_12ssp"
         android:gravity="center"/>
 </LinearLayout>

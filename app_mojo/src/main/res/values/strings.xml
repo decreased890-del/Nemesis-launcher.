@@ -1,7 +1,23 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
     <!-- App name part -->
-    <string name="app_short_name">MJLauncher</string>
+    <string name="app_short_name">Nemesis</string>
+    <string name="application_package" translatable="false">com.nemesis.launcher</string>
+    <string name="launcher_subtitle" translatable="false">MINECRAFT: JAVA EDITION</string>
+    <string name="mcl_setting_title">Settings</string>
+    <string name="main_menu_instances">Instances</string>
+    <string name="main_menu_controls">Controls</string>
+    <string name="main_menu_mods">Mods</string>
+    <string name="main_menu_settings">Settings</string>
+    <string name="main_menu_home">Home</string>
+    <string name="main_menu_play">Play</string>
+    <string name="main_menu_last_played">Last played</string>
+    <string name="main_menu_version_format">Version %1$s</string>
+    <string name="main_menu_current_instance">Selected instance</string>
+    <string name="main_menu_no_instance_selected">No instance selected</string>
+    <string name="main_menu_select_instance">Select instance</string>
+    <string name="main_menu_quick_actions">Quick actions</string>
+    <string name="main_menu_news">News and community</string>
 
     <!-- Action bar part -->
 
@@ -21,7 +37,7 @@
     <string name="alerttitle_installmod">Select a mod installer</string>
 
     <!-- Error messages -->
-    <string name="error_fatal">MJLauncher has unexpectedly crashed</string>
+    <string name="error_fatal">Nemesis has unexpectedly crashed</string>
     <string name="error_no_version">No version!</string>
     <string name="error_show_more">Show more</string>
     <string name="error_show_less">Show less</string>
@@ -234,6 +250,36 @@
     <string name="unnamed">Unnamed</string>
     <string name="profiles_latest_snapshot">Latest snapshot</string>
     <string name="profiles_latest_release">Latest release</string>
+    <string name="profiles_profile_icon">Instance icon</string>
+    <string name="instance_editor_title">Edit instance</string>
+    <string name="instance_editor_identity">Identity</string>
+    <string name="instance_editor_configuration">Configuration</string>
+    <string name="fabric_install_title">Install Fabric</string>
+    <string name="fabric_install_subtitle">Choose a Minecraft version and loader</string>
+    <string name="local_login_title">Offline profile</string>
+    <string name="modpack_browser_title">Discover modpacks</string>
+    <string name="version_select_title">Select version</string>
+    <string name="file_selector_title">Choose a location</string>
+    <string name="settings_title">Settings</string>
+    <string name="quick_settings_title">Quick settings</string>
+    <string name="custom_control_editor_title">Button editor</string>
+    <string name="search_mod_filters">Filters</string>
+    <string name="search_mod_no_results">No modpacks found</string>
+    <string name="version_selector_title">Choose a version</string>
+    <string name="mod_details_title">Modpack details</string>
+    <string name="download_progress_title">Downloading</string>
+    <string name="modpack_install_title">Installing modpack</string>
+    <string name="console_title">Console</string>
+    <string name="fatal_error_title">Something went wrong</string>
+    <string name="missing_storage_title">Storage unavailable</string>
+    <string name="delete_confirm_title">Delete instance?</string>
+    <string name="account_dropdown_title">Accounts</string>
+    <string name="crop_icon_title">Crop icon</string>
+    <string name="runtime_manager_title">Java runtimes</string>
+    <string name="driver_manager_title">Render drivers</string>
+    <string name="import_control_title">Import controls</string>
+    <string name="package_selector_title">Choose a package</string>
+    <string name="gamepad_mapper_title">Gamepad mapper</string>
     <string name="profiles_profile_name">Name</string>
     <string name="profiles_profile_version">Version</string>
     <string name="instance_shared_data">Shared data (click to switch)</string>
@@ -276,7 +322,7 @@
     <string name="preference_gyro_sample_rate_description">If you have performance issues with gyroscope controls, increase this.</string>
     <string name="microsoft_login_retry_later">Too many requests, please try again later.</string>
     <string name="microsoft_login_generic">Error: %s</string>
-    <string name="storage_required">MJLauncher requires external storage to be attached. Please reconnect it and restart the app.</string>
+    <string name="storage_required">Nemesis requires external storage to be attached. Please reconnect it and restart the app.</string>
     <string name="mcl_setting_title_buttonallcaps">Only use capital letters in button labels</string>
     <string name="mcl_setting_subtitle_buttonallcaps">Disable this if you want to use lowercase letters in your controls.</string>
     <string name="create_instance">Create new instance</string>
@@ -381,7 +427,7 @@
     <string name="preference_category_miscellaneous">Miscellaneous settings</string>
     <string name="preference_category_video">Video settings</string>
     <string name="notification_permission_dialog_title">Permission request</string>
-    <string name="notification_permission_dialog_text">MJLauncher requires a permission to post notifications to prevent game/modpack downloads from stopping when you leave the app. Without this permission, Android may shut down your downloads when you put MJLauncher in background mode.</string>
+    <string name="notification_permission_dialog_text">Nemesis requires a permission to post notifications to prevent game/modpack downloads from stopping when you leave the app. Without this permission, Android may shut down your downloads when you put Nemesis in background mode.</string>
     <string name="notification_permission_toast">You can always change your mind later by going into Settings</string>
     <string name="preference_ask_for_notification_title">Allow notifications</string>
     <string name="preference_ask_for_notification_description">Click to re-request the notification permission, required for game/modpack background downloads to work properly.</string>
@@ -450,6 +496,8 @@
     <string name="compat_sodium_not_supported">Your device cannot run Sodium on this version because LTW is not supported on your device.</string>
     <string name="oauth_unknown_error">Unknown authentication error</string>
     <string name="oauth_web_complete">Authenticating…</string>
+    <string name="auth_select_title">Choose how to sign in</string>
+    <string name="auth_select_subtitle">Your account stays on this device</string>
     <string name="auth_select_microsoft">Microsoft account</string>
     <string name="auth_select_elyby">Ely.by account</string>
     <string name="auth_select_local">Local account</string>
@@ -544,7 +592,7 @@
     <string name="pref_blocklist_disable_title">Disable server blocklist</string>
     <string name="pref_blocklist_disable_description">Prevent the MC server blocklist from loading. This allows you to play on blocked servers (like 6b6t.org)</string>
     <string name="driver_default_name">Built-in driver</string>
-    <string name="driver_default_extra_name">MJLauncher</string>
+    <string name="driver_default_extra_name">Nemesis</string>
     <string name="driver_config_title">Installed Drivers</string>
     <string name="driver_config_pref_title">Vulkan Driver</string>
     <string name="driver_config_pref_subtitle">Manage installed AdrenoTools Vulkan drivers and install new</string>

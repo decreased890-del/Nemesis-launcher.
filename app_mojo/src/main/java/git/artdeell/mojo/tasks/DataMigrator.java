@@ -86,13 +86,16 @@ public class DataMigrator {
     }
 
     /**
-     * Migrate data from other MojoLauncher installations.
+     * Migrate data from other Nemesis Launcher installations.
     */
     public void migrateData(){
         String authority = uri.getAuthority();
         if(authority == null) return;
-        // Shouldn't allow importing from any non-Mojo app
-        if(!authority.contains(activity.getString(R.string.group_id))) {
+        // Shouldn't allow importing from any app outside our signing group.
+        // git.artdeell is the legacy MojoLauncher group, kept so data from older
+        // installations can still be migrated to Nemesis Launcher.
+        String ownGroup = activity.getString(R.string.group_id);
+        if(!authority.contains(ownGroup) && !authority.contains("git.artdeell")) {
             Toast.makeText(activity, R.string.migration_progress_foreign, Toast.LENGTH_LONG).show();
             return;
         }

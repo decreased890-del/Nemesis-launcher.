@@ -81,6 +81,21 @@ public class mcVersionSpinner extends ExtendedTextView {
         mProfileAdapter.setView(this, position, false);
         mSelectedIndex = position;
         mProfileAdapter.applySelectionIndex(mSelectedIndex);
+        if(mSelectionChangeListener != null) {
+            mSelectionChangeListener.onSelectionChanged(mProfileAdapter.getItem(position));
+        }
+    }
+
+    /** Callback used by the cinematic main menu to mirror the selected instance */
+    public interface SelectionChangeListener {
+        void onSelectionChanged(Object selection);
+    }
+
+    private SelectionChangeListener mSelectionChangeListener;
+
+    public void setSelectionChangeListener(SelectionChangeListener listener) {
+        mSelectionChangeListener = listener;
+        if(listener != null) listener.onSelectionChanged(mProfileAdapter.getItem(mSelectedIndex));
     }
 
     public void openProfileEditor(FragmentActivity fragmentActivity) {

@@ -11,7 +11,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:text="@string/search_modpack_download_error"
-        android:textColor="#FFFF0000"
+        android:textColor="@color/nemesis_danger"
         android:visibility="gone"
         app:layout_constraintTop_toTopOf="parent" />
 
@@ -21,6 +21,8 @@
         android:layout_height="wrap_content"
         android:minHeight="@dimen/_30sdp"
         android:layout_marginVertical="@dimen/padding_moderate"
+        android:background="@drawable/background_line"
+        android:padding="@dimen/padding_moderate"
         app:layout_constraintTop_toBottomOf="@+id/mod_extended_error_textview"
         />
 

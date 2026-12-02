@@ -1,53 +1,164 @@
-<androidx.constraintlayout.widget.ConstraintLayout
-    xmlns:android="http://schemas.android.com/apk/res/android"
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@android:color/transparent">
+    android:background="@color/background_app">
 
-    <com.kdt.mcgui.AccountSpinner
-        android:id="@+id/account_spinner"
+    <!-- The active fragment switches between the home hero and the ambient interior artwork. -->
+    <ImageView
+        android:id="@+id/background_art"
         android:layout_width="match_parent"
-        android:layout_height="@dimen/_42sdp"
+        android:layout_height="match_parent"
+        android:contentDescription="@null"
+        android:scaleType="centerCrop"
+        android:src="@drawable/bg_launcher" />
 
-        android:dropDownWidth="wrap_content"
-        android:dropDownVerticalOffset="@dimen/_42sdp"
-
-        app:layout_constraintTop_toTopOf="parent"
-        app:layout_constraintStart_toStartOf="parent"/>
-
-    <ImageButton
-        android:id="@+id/setting_button"
-        android:layout_width="@dimen/_52sdp"
-        android:layout_height="@dimen/_42sdp"
-        android:background="?attr/selectableItemBackground"
-        android:src="@drawable/ic_px_sliders"
-        android:scaleType="fitCenter"
-
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintTop_toTopOf="parent" />
-
-
-
-    <!-- Holding most of the dynamic content -->
-    <androidx.fragment.app.FragmentContainerView
-        android:id="@+id/container_fragment"
-        android:name="git.artdeell.mojo.fragments.MainMenuFragment"
+    <View
+        android:id="@+id/background_scrim"
         android:layout_width="match_parent"
-        android:layout_height="0dp"
-        app:layout_constraintBottom_toTopOf="@+id/progress_layout"
-        app:layout_constraintTop_toBottomOf="@+id/account_spinner" />
+        android:layout_height="match_parent"
+        android:background="@drawable/bg_scrim"
+        android:visibility="gone" />
 
-
-    <com.kdt.mcgui.ProgressLayout
-        android:id="@+id/progress_layout"
+    <androidx.constraintlayout.widget.ConstraintLayout
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:visibility="gone"
-        app:layout_constraintBottom_toBottomOf="parent" />
+        android:layout_height="match_parent">
 
+        <!-- A short floating rail keeps the cinematic home composition open. -->
+        <LinearLayout
+            android:id="@+id/nav_rail"
+            android:layout_width="@dimen/_50sdp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="@dimen/_24sdp"
+            android:background="@drawable/bg_nav_rail"
+            android:gravity="center_horizontal"
+            android:orientation="vertical"
+            android:paddingTop="@dimen/padding_moderate"
+            android:paddingBottom="@dimen/padding_moderate"
+            app:layout_constraintBottom_toBottomOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toTopOf="parent"
+            app:layout_constraintVertical_bias="0.41">
 
+            <!-- Kept for compatibility with existing view IDs; the wordmark sits in the top bar. -->
+            <ImageView
+                android:id="@+id/nav_logo"
+                android:layout_width="@dimen/_34sdp"
+                android:layout_height="@dimen/_34sdp"
+                android:contentDescription="@string/app_short_name"
+                android:src="@drawable/ic_nemesis_mark"
+                android:visibility="gone" />
 
+            <ImageButton
+                android:id="@+id/nav_home_button"
+                style="@style/Nemesis.NavButton"
+                android:contentDescription="@string/main_menu_home"
+                android:src="@drawable/ic_px_home"
+                app:tint="@color/nemesis_amber" />
 
-</androidx.constraintlayout.widget.ConstraintLayout>
+            <ImageButton
+                android:id="@+id/nav_instances_button"
+                style="@style/Nemesis.NavButton"
+                android:contentDescription="@string/main_menu_instances"
+                android:src="@drawable/ic_px_book"
+                app:tint="@color/primary_text" />
+
+            <ImageButton
+                android:id="@+id/nav_mods_button"
+                style="@style/Nemesis.NavButton"
+                android:contentDescription="@string/main_menu_mods"
+                android:src="@drawable/ic_px_folder"
+                app:tint="@color/primary_text" />
+
+            <ImageButton
+                android:id="@+id/nav_settings_button"
+                style="@style/Nemesis.NavButton"
+                android:contentDescription="@string/main_menu_settings"
+                android:src="@drawable/ic_sharp_settings_24"
+                app:tint="@color/primary_text" />
+        </LinearLayout>
+
+        <!-- Wordmark and account controls float over opposite corners of the artwork. -->
+        <TextView
+            android:id="@+id/launcher_title"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="@dimen/_24sdp"
+            android:layout_marginTop="@dimen/_28sdp"
+            android:letterSpacing="0.32"
+            android:text="@string/app_short_name"
+            android:textAllCaps="true"
+            android:textColor="@color/primary_text"
+            android:textSize="@dimen/_20ssp"
+            android:textStyle="normal"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toTopOf="parent" />
+
+        <TextView
+            android:id="@+id/launcher_subtitle"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="@dimen/padding_large"
+            android:text="@string/launcher_subtitle"
+            android:textColor="@color/secondary_text"
+            android:textSize="@dimen/_9ssp"
+            android:visibility="gone"
+            app:layout_constraintStart_toEndOf="@id/nav_rail"
+            app:layout_constraintTop_toBottomOf="@id/launcher_title" />
+
+        <com.kdt.mcgui.AccountSpinner
+            android:id="@+id/account_spinner"
+            android:layout_width="wrap_content"
+            android:layout_height="@dimen/_38sdp"
+            android:layout_marginEnd="@dimen/padding_moderate"
+            android:background="@drawable/bg_account_chip"
+            android:dropDownWidth="@dimen/_220sdp"
+            android:dropDownVerticalOffset="@dimen/_38sdp"
+            android:minWidth="@dimen/_100sdp"
+            android:paddingStart="@dimen/_4sdp"
+            android:paddingEnd="@dimen/_4sdp"
+            app:layout_constraintBottom_toBottomOf="@id/launcher_title"
+            app:layout_constraintEnd_toStartOf="@id/setting_button"
+            app:layout_constraintTop_toTopOf="@id/launcher_title" />
+
+        <ImageButton
+            android:id="@+id/setting_button"
+            android:layout_width="@dimen/_38sdp"
+            android:layout_height="@dimen/_38sdp"
+            android:layout_marginEnd="@dimen/_24sdp"
+            android:background="@drawable/bg_account_chip"
+            android:contentDescription="@string/mcl_setting_title"
+            android:padding="@dimen/_8sdp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_sharp_settings_24"
+            app:layout_constraintBottom_toBottomOf="@id/account_spinner"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintTop_toTopOf="@id/account_spinner"
+            app:tint="@color/primary_text" />
+
+        <!-- Main fragment occupies the content field; shell controls stay above it. -->
+        <androidx.fragment.app.FragmentContainerView
+            android:id="@+id/container_fragment"
+            android:name="git.artdeell.mojo.fragments.MainMenuFragment"
+            android:layout_width="0dp"
+            android:layout_height="0dp"
+            android:layout_marginTop="@dimen/padding_moderate"
+            app:layout_constraintBottom_toTopOf="@id/progress_layout"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintStart_toEndOf="@id/nav_rail"
+            app:layout_constraintTop_toBottomOf="@id/account_spinner" />
+
+        <com.kdt.mcgui.ProgressLayout
+            android:id="@+id/progress_layout"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:visibility="gone"
+            app:layout_constraintBottom_toBottomOf="parent"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintStart_toEndOf="@id/nav_rail" />
+
+    </androidx.constraintlayout.widget.ConstraintLayout>
+
+</FrameLayout>

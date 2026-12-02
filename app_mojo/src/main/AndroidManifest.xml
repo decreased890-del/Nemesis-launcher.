@@ -37,12 +37,13 @@
         android:process=":launcher"
         android:resizeableActivity="true"
         android:roundIcon="@mipmap/ic_launcher_round"
-        android:theme="@style/MojoLauncher.AppTheme"
+        android:theme="@style/Nemesis.AppTheme"
         android:networkSecurityConfig="@xml/netconfig"
         android:enableOnBackInvokedCallback="false"
         tools:ignore="UnusedAttribute">
         <activity
             android:name=".MissingStorageActivity"
+            android:screenOrientation="sensorLandscape"
             android:exported="false" />
 
         <meta-data
@@ -63,10 +64,13 @@
         <activity
             android:name=".LauncherActivity"
             android:label="@string/app_short_name"
+            android:screenOrientation="sensorLandscape"
+            android:configChanges="keyboardHidden|orientation|screenSize|smallestScreenSize|screenLayout|keyboard|navigation|uiMode"
             android:windowSoftInputMode="adjustResize"/>
         <activity
             android:name=".ImportControlActivity"
             android:configChanges="keyboard|keyboardHidden"
+            android:screenOrientation="sensorLandscape"
             android:exported="true"
             android:launchMode="singleInstance"
             android:windowSoftInputMode="stateVisible">
@@ -142,6 +146,10 @@
         <package android:name="git.mojo.angle"/>
         <package android:name="git.mojo.zink"/>
         <package android:name="git.mojo.mesa"/>
+        <!-- Nemesis Launcher packages (this app, for cross-variant discovery) -->
+        <package android:name="com.nemesis.launcher"/>
+        <package android:name="com.nemesis.launcher.debug"/>
+        <!-- Legacy MojoLauncher packages, kept for data migration -->
         <package android:name="git.artdeell.mojo"/>
         <package android:name="git.artdeell.mojo.debug"/>
         <package android:name="git.artdeell.mojo.pub"/>

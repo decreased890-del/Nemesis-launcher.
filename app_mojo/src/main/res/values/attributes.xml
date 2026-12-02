@@ -1,9 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <attr name="seekBarIncrement" format="integer" />
+    <attr name="preserveBackground" format="boolean" />
     <declare-styleable name="CustomSeekbar">
         <attr name="seekBarIncrement" />
         <!-- Redefine to be able to fetch the value -->
         <attr name="android:min" />
+    </declare-styleable>
+    <declare-styleable name="MineButton">
+        <attr name="preserveBackground" />
     </declare-styleable>
 </resources>
