@@ -46,6 +46,7 @@
     <dimen name="ui_btn_h">28dp</dimen>
     <dimen name="ui_btn_h_s">24dp</dimen>
     <dimen name="ui_row_h">34dp</dimen>
+    <dimen name="ui_pkg_row_h">52dp</dimen>
     <dimen name="ui_chip_h">26dp</dimen>
     <dimen name="ui_field_h">30dp</dimen>
     <dimen name="ui_icon_s">14dp</dimen>

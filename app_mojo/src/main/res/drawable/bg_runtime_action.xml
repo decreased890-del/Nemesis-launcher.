@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Solid green for an available action, soft green for the one that is already in effect. -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@drawable/bg_pill_green_soft" android:state_enabled="false" />
+    <item android:drawable="@drawable/bg_pill_green" />
+</selector>

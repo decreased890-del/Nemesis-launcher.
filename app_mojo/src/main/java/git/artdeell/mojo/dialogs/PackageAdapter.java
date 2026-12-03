@@ -66,6 +66,13 @@ public abstract class PackageAdapter<T extends RecyclerView.ViewHolder> extends 
             mContext = itemView.getContext();
         }
 
+        /** Marks the row as the entry that is currently in use. */
+        protected void setSelected(boolean selected) {
+            itemView.setBackgroundResource(selected
+                    ? R.drawable.bg_runtime_row_selected
+                    : R.drawable.bg_runtime_row);
+        }
+
         public abstract void bind(T entry, int pos);
     }
 }

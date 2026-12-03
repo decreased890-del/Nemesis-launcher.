@@ -103,6 +103,7 @@ public class DriverViewAdapter extends PackageAdapter<DriverViewAdapter.DriverVi
                 mExtraNameTextView.setText(mCurrentDriver.author + " - " + mCurrentDriver.driverVersion);
             }
             boolean isPreferred = isDefault(mCurrentDriver);
+            setSelected(isPreferred);
             mSetDefaultButton.setEnabled(!isPreferred);
             mSetDefaultButton.setText(isPreferred ? R.string.driver_config_already_used : R.string.driver_config_use);
         }

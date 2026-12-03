@@ -1,84 +1,97 @@
 <?xml version="1.0" encoding="utf-8"?>
-<androidx.constraintlayout.widget.ConstraintLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:app="http://schemas.android.com/apk/res-auto"
+<!-- Row of a package list (Java runtimes, Vulkan drivers): icon, name, version, status, action. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
-    android:layout_height="@dimen/_60sdp"
-    android:paddingHorizontal="@dimen/padding_medium"
-    >
+    android:layout_height="@dimen/ui_pkg_row_h"
+    android:background="@drawable/bg_runtime_row"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:paddingStart="10dp"
+    android:paddingEnd="10dp">
+
+    <FrameLayout
+        android:layout_width="32dp"
+        android:layout_height="32dp"
+        android:background="@drawable/bg_runtime_icon">
+
+        <ImageView
+            android:layout_width="17dp"
+            android:layout_height="17dp"
+            android:layout_gravity="center"
+            android:contentDescription="@null"
+            android:src="@drawable/ic_ui_cube"
+            android:tint="@color/ui_text_secondary" />
+    </FrameLayout>
+
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="10dp"
+        android:layout_weight="1"
+        android:orientation="vertical">
+
+        <TextView
+            android:id="@+id/selector_view_name"
+            style="@style/Nemesis.Ui.CardTitle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:textSize="12sp"
+            tools:text="jre-17" />
+
+        <TextView
+            android:id="@+id/selector_view_ext_name"
+            style="@style/Nemesis.Ui.Body"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="1dp"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:textColor="@color/ui_text_secondary"
+            android:textSize="9.5sp"
+            tools:text="17.0.8+7" />
+    </LinearLayout>
 
     <TextView
-        android:id="@+id/selector_view_ext_name"
-        android:layout_marginEnd="@dimen/_8sdp"
+        android:id="@+id/selector_view_installed"
         android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginStart="8dp"
-        android:layout_marginTop="8dp"
-
-        android:textSize="@dimen/_10ssp"
-        android:textColor="@color/secondary_text"
-        android:maxLines="1"
-        android:ellipsize="end"
-
-        app:layout_constraintStart_toStartOf="@+id/selector_view_name"
-        app:layout_constraintTop_toBottomOf="@+id/selector_view_name"
-
-        app:layout_constraintBottom_toBottomOf="parent"
-
-        tools:text="Blabla" />
-
-    <TextView
-        android:id="@+id/selector_view_name"
-        style="@style/TextAppearance.AppCompat.Body1"
-        android:layout_width="@dimen/_150sdp"
-        android:layout_height="wrap_content"
-
-
-        android:layout_marginEnd="@dimen/_8sdp"
-        android:textSize="@dimen/_12ssp"
-        android:textColor="@color/primary_text"
-        android:maxLines="1"
-        android:ellipsize="end"
-
-
-        app:layout_constraintBottom_toBottomOf="parent"
-
-        app:layout_constraintHorizontal_bias="0.0"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toTopOf="parent"
-
-        tools:text="Blabla" />
-
-    <ImageButton
-        android:id="@+id/selector_view_removebtn"
-        android:layout_width="@dimen/_35sdp"
-        android:layout_height="0dp"
-        android:background="?attr/selectableItemBackground"
-        android:paddingVertical="@dimen/padding_heavy"
-        android:scaleType="fitCenter"
-
-        android:src="@drawable/ic_px_trash"
-        android:visibility="gone"
-        app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintHorizontal_bias="0.654"
-        app:layout_constraintStart_toEndOf="@+id/selector_view_name"
-        app:layout_constraintTop_toTopOf="parent"
-        app:layout_constraintVertical_bias="1.0"
-        tools:visibility="visible" />
+        android:layout_height="22dp"
+        android:layout_marginStart="6dp"
+        android:background="@drawable/bg_pill_green_soft"
+        android:drawableStart="@drawable/ic_ui_check_circle"
+        android:drawablePadding="3dp"
+        android:gravity="center"
+        android:paddingStart="7dp"
+        android:paddingEnd="8dp"
+        android:text="@string/ui_runtime_installed"
+        android:textColor="@color/ui_green_text"
+        android:textSize="9sp" />
 
     <Button
         android:id="@+id/selector_view_setdefaultbtn"
+        style="@style/Nemesis.Ui.Button"
         android:layout_width="wrap_content"
-        android:layout_height="0dp"
-
-        android:background="?attr/selectableItemBackground"
+        android:layout_height="24dp"
+        android:layout_marginStart="6dp"
+        android:background="@drawable/bg_runtime_action"
+        android:paddingStart="12dp"
+        android:paddingEnd="12dp"
+        android:textColor="@color/ui_runtime_action_text"
+        android:textSize="9.5sp"
         android:visibility="gone"
-        app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintHorizontal_bias="0.65"
-        app:layout_constraintStart_toEndOf="@+id/selector_view_name"
-        app:layout_constraintTop_toTopOf="parent"
-        app:layout_constraintVertical_bias="0.0"
+        tools:text="Set default"
         tools:visibility="visible" />
-</androidx.constraintlayout.widget.ConstraintLayout>
+
+    <ImageButton
+        android:id="@+id/selector_view_removebtn"
+        android:layout_width="30dp"
+        android:layout_height="30dp"
+        android:layout_marginStart="6dp"
+        android:background="?attr/selectableItemBackgroundBorderless"
+        android:contentDescription="@string/multirt_delete_runtime"
+        android:padding="6dp"
+        android:scaleType="fitCenter"
+        android:src="@drawable/ic_ui_trash_red"
+        android:visibility="gone"
+        tools:visibility="visible" />
+</LinearLayout>

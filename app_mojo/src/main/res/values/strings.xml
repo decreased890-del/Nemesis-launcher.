@@ -926,4 +926,6 @@
     <string name="ui_crop_lock_vertical">Vertical Lock</string>
     <string name="ui_crop_save">Save</string>
     <string name="ui_crop_cancel">Cancel</string>
+    <string name="ui_runtime_title">Runtime Packages</string>
+    <string name="ui_runtime_installed">Installed</string>
 </resources>
