@@ -1,6 +1,7 @@
 package git.artdeell.mojo.prefs.screens;
 
 import android.Manifest;
+import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
 import android.view.LayoutInflater;
@@ -26,6 +27,7 @@ import java.io.IOException;
 import git.artdeell.mojo.LauncherActivity;
 import git.artdeell.mojo.MojoApplication;
 import git.artdeell.mojo.R;
+import git.artdeell.mojo.StorageFolderActivity;
 import git.artdeell.mojo.Tools;
 import git.artdeell.mojo.downloader.Downloader;
 import git.artdeell.mojo.prefs.LauncherPreferences;
@@ -137,6 +139,11 @@ public class LauncherPreferenceMiscellaneousFragment extends SettingsTabFragment
         });
         addCardToggle(col2, R.string.ui_settings_show_memory_warning, "showMemoryWarning", true);
         addCardToggle(col2, R.string.ui_settings_disable_blocklist, "disableServerBlocklist", true);
+        File storageRoot = Tools.getStorageRoot(requireContext());
+        addAction(col2, R.string.ui_settings_game_folder,
+                storageRoot == null ? null : storageRoot.getName(),
+                v -> startActivity(new Intent(requireContext(), StorageFolderActivity.class)
+                        .putExtra(StorageFolderActivity.EXTRA_RESTART, true)));
 
         // Column 3
         View experimental = LayoutInflater.from(requireContext())

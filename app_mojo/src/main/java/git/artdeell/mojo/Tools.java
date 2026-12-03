@@ -52,6 +52,7 @@ import git.artdeell.mojo.awt.AWTActivity;
 import git.artdeell.mojo.game.GameActivity;
 import git.artdeell.mojo.game.renderer.RenderSpec;
 import git.artdeell.mojo.instances.Instance;
+import git.artdeell.mojo.utils.StorageRoots;
 import git.artdeell.mojo.utils.lifecycle.ContextExecutor;
 import git.artdeell.mojo.utils.lifecycle.ContextExecutorTask;
 import git.artdeell.mojo.utils.HashUtils;
@@ -127,6 +128,9 @@ public final class Tools {
 
 
     private static @Nullable File getAppStorageRoot(Context ctx) {
+        // The user may have picked another directory for the game.
+        File customRoot = StorageRoots.getUsableCustomRoot(ctx);
+        if(customRoot != null) return customRoot;
         if(SDK_INT >= 29) {
             return ctx.getExternalFilesDir(null);
         }
@@ -159,6 +163,14 @@ public final class Tools {
      */
     public static boolean checkStorageRoot(Context context) {
         return getAppStorageRoot(context) != null;
+    }
+
+    /**
+     * @param context the context to read the picked directory with
+     * @return the directory the game data lives in, or null when it is not accessible
+     */
+    public static @Nullable File getStorageRoot(Context context) {
+        return getAppStorageRoot(context);
     }
 
     /**

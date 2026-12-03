@@ -11,6 +11,10 @@
         android:required="false" />
 
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Needed to keep the game directory in shared storage and to browse it. -->
+    <uses-permission
+        android:name="android.permission.MANAGE_EXTERNAL_STORAGE"
+        tools:ignore="ScopedStorage" />
     <uses-permission
         android:name="android.permission.WRITE_EXTERNAL_STORAGE"
         android:maxSdkVersion="28" />
@@ -36,6 +40,7 @@
         android:label="@string/app_short_name"
         android:process=":launcher"
         android:resizeableActivity="true"
+        android:requestLegacyExternalStorage="true"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:theme="@style/Nemesis.AppTheme"
         android:networkSecurityConfig="@xml/netconfig"
@@ -45,6 +50,13 @@
             android:name=".MissingStorageActivity"
             android:screenOrientation="sensorLandscape"
             android:exported="false" />
+
+        <activity
+            android:name=".StorageFolderActivity"
+            android:exported="false"
+            android:screenOrientation="sensorLandscape"
+            android:configChanges="keyboardHidden|orientation|screenSize|smallestScreenSize|screenLayout|keyboard|navigation|uiMode"
+            android:theme="@style/Nemesis.Ui.Dialog" />
 
         <meta-data
             android:name="android.max_aspect"
