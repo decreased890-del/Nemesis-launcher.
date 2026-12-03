@@ -183,9 +183,11 @@ public class MainMenuFragment extends Fragment {
                 R.string.main_share_logs,
                 R.string.mcl_button_open_directory
         };
+        final CharSequence[] items = new CharSequence[labels.length];
+        for (int i = 0; i < labels.length; i++) items[i] = getText(labels[i]);
         new AlertDialog.Builder(context)
                 .setTitle(R.string.main_menu_quick_actions)
-                .setItems(labels, (dialog, which) -> {
+                .setItems(items, (dialog, which) -> {
                     switch (which) {
                         case ACTION_NEWS:
                             Tools.openURL(requireActivity(), Tools.URL_HOME);
