@@ -1,91 +1,94 @@
 package git.artdeell.mojo.prefs.screens;
 
-
-import android.Manifest;
-import android.app.Activity;
-import android.content.SharedPreferences;
 import android.os.Bundle;
+import android.view.LayoutInflater;
 import android.view.View;
+import android.view.ViewGroup;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-import androidx.preference.Preference;
-import androidx.preference.PreferenceFragmentCompat;
+import androidx.fragment.app.Fragment;
+import androidx.fragment.app.FragmentManager;
 
-import git.artdeell.mojo.LauncherActivity;
 import git.artdeell.mojo.R;
-import git.artdeell.mojo.prefs.LauncherPreferences;
 
 /**
- * Preference for the main screen, any sub-screen should inherit this class for consistent behavior,
- * overriding only onCreatePreferences
+ * The settings screen: tabs on top, the selected tab below.
  */
-public class LauncherPreferenceFragment extends PreferenceFragmentCompat implements SharedPreferences.OnSharedPreferenceChangeListener {
-    protected Runnable mVisibilityUpdater = () -> {};
+public class LauncherPreferenceFragment extends Fragment {
+    public static final String TAG = "SETTINGS_FRAGMENT";
+
+    private static final String STATE_TAB = "tab";
+    private static final int[] TAB_IDS = {
+            R.id.settings_tab_video, R.id.settings_tab_controls,
+            R.id.settings_tab_java, R.id.settings_tab_misc
+    };
+    private static final Class<?>[] TAB_CLASSES = {
+            LauncherPreferenceVideoFragment.class, LauncherPreferenceControlFragment.class,
+            LauncherPreferenceJavaFragment.class, LauncherPreferenceMiscellaneousFragment.class
+    };
+    private static final String[] TAB_TAGS = {
+            "settings_video", "settings_controls", "settings_java", "settings_misc"
+    };
+
+    private int mTab;
+
+    @Nullable
+    @Override
+    public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container,
+                             @Nullable Bundle savedInstanceState) {
+        return inflater.inflate(R.layout.fragment_settings, container, false);
+    }
 
     @Override
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
-        view.setBackgroundResource(R.drawable.bg_screen_panel);
         super.onViewCreated(view, savedInstanceState);
-    }
-
-    @Override
-    public void onCreatePreferences(Bundle b, String str) {
-        mVisibilityUpdater = this::updateVisibility;
-        addPreferencesFromResource(R.xml.pref_main);
-        setupNotificationRequestPreference();
-    }
-
-    private void updateVisibility(){
-        requirePreference("notification_permission_request").setVisible(!getLauncherActivity().checkForPermission(33, Manifest.permission.POST_NOTIFICATIONS));
-    }
-
-    private void setupNotificationRequestPreference() {
-        Preference mRequestNotificationPermissionPreference = requirePreference("notification_permission_request");
-        Activity activity = getActivity();
-        if(activity instanceof LauncherActivity) {
-            mRequestNotificationPermissionPreference.setOnPreferenceClickListener(preference -> {
-                ((LauncherActivity) activity).askForPermission(33, Manifest.permission.POST_NOTIFICATIONS);
-                return true;
-            });
-        }else{
-            mRequestNotificationPermissionPreference.setVisible(false);
+        if (savedInstanceState != null) mTab = savedInstanceState.getInt(STATE_TAB, 0);
+        for (int i = 0; i < TAB_IDS.length; i++) {
+            final int tab = i;
+            view.findViewById(TAB_IDS[i]).setOnClickListener(v -> showTab(tab));
         }
-        updateVisibility();
+        Fragment restored = getChildFragmentManager().findFragmentById(R.id.settings_content);
+        if (restored == null) {
+            showTab(mTab);
+        } else {
+            mTab = tabOf(restored);
+            updateTabs(view);
+        }
+    }
+
+    private static int tabOf(Fragment fragment) {
+        for (int i = 0; i < TAB_CLASSES.length; i++) {
+            if (TAB_CLASSES[i].isInstance(fragment)) return i;
+        }
+        return 0;
+    }
+
+    private void showTab(int tab) {
+        mTab = tab;
+        FragmentManager manager = getChildFragmentManager();
+        if (manager.isStateSaved()) return;
+        Fragment fragment = manager.findFragmentByTag(TAB_TAGS[tab]);
+        if (fragment == null) {
+            try {
+                fragment = (Fragment) TAB_CLASSES[tab].newInstance();
+            } catch (Exception e) {
+                throw new IllegalStateException("Unable to create the settings tab", e);
+            }
+        }
+        manager.beginTransaction().replace(R.id.settings_content, fragment, TAB_TAGS[tab]).commit();
+        updateTabs(requireView());
+    }
+
+    private void updateTabs(View view) {
+        for (int i = 0; i < TAB_IDS.length; i++) {
+            view.findViewById(TAB_IDS[i]).setSelected(i == mTab);
+        }
     }
 
     @Override
-    public void onResume() {
-        super.onResume();
-        SharedPreferences sharedPreferences = getPreferenceManager().getSharedPreferences();
-        if(sharedPreferences != null) sharedPreferences.registerOnSharedPreferenceChangeListener(this);
-        mVisibilityUpdater.run();
-    }
-
-    @Override
-    public void onPause() {
-        SharedPreferences sharedPreferences = getPreferenceManager().getSharedPreferences();
-        if(sharedPreferences != null) sharedPreferences.unregisterOnSharedPreferenceChangeListener(this);
-        super.onPause();
-    }
-
-    @Override
-    public void onSharedPreferenceChanged(SharedPreferences p, String s) {
-        LauncherPreferences.loadPreferences(getContext());
-    }
-
-    protected Preference requirePreference(CharSequence key) {
-        Preference preference = findPreference(key);
-        if(preference != null) return preference;
-        throw new IllegalStateException("Preference "+key+" is null");
-    }
-    @SuppressWarnings("unchecked")
-    protected <T extends Preference> T requirePreference(CharSequence key, Class<T> preferenceClass) {
-        Preference preference = requirePreference(key);
-        if(preferenceClass.isInstance(preference)) return (T)preference;
-        throw new IllegalStateException("Preference "+key+" is not an instance of "+preferenceClass.getSimpleName());
-    }
-    protected LauncherActivity getLauncherActivity(){
-        return ((LauncherActivity) getActivity());
+    public void onSaveInstanceState(@NonNull Bundle outState) {
+        super.onSaveInstanceState(outState);
+        outState.putInt(STATE_TAB, mTab);
     }
 }
