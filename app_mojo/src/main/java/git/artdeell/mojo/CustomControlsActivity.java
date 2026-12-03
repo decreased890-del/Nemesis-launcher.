@@ -1,16 +1,16 @@
 package git.artdeell.mojo;
 
+import android.app.Dialog;
 import android.content.Intent;
 import android.graphics.Bitmap;
 import android.net.Uri;
 import android.os.Bundle;
 import android.provider.DocumentsContract;
-import android.view.View;
-import android.widget.ArrayAdapter;
-import android.widget.ListView;
+import android.view.ViewGroup;
+import android.view.Window;
+import android.widget.TextView;
 
 import androidx.activity.result.ActivityResultLauncher;
-import androidx.drawerlayout.widget.DrawerLayout;
 
 import com.google.gson.JsonSyntaxException;
 
@@ -22,13 +22,13 @@ import git.artdeell.mojo.input.EditorExitable;
 import git.artdeell.mojo.prefs.LauncherPreferences;
 import git.artdeell.mojo.utils.CropperUtils;
 
+import java.io.File;
 import java.io.IOException;
 
 
 public class CustomControlsActivity extends BaseActivity implements EditorExitable, CropperUtils.CropperReceiver {
-	private DrawerLayout mDrawerLayout;
-	private ListView mDrawerNavigationView;
 	private ControlLayout mControlLayout;
+	private TextView mTitleView;
 	private CropperUtils.CropperReceiver mCropperReceiver;
 	private ActivityResultLauncher<?> mCropperLauncher;
 
@@ -41,53 +41,94 @@ public class CustomControlsActivity extends BaseActivity implements EditorExitab
 		setContentView(R.layout.activity_custom_controls);
 
 		mControlLayout = findViewById(R.id.customctrl_controllayout);
-		mDrawerLayout = findViewById(R.id.customctrl_drawerlayout);
-		mDrawerNavigationView = findViewById(R.id.customctrl_navigation_view);
-		View mPullDrawerButton = findViewById(R.id.drawer_button);
+		mTitleView = findViewById(R.id.controls_title);
 
-		mPullDrawerButton.setOnClickListener(v -> mDrawerLayout.openDrawer(mDrawerNavigationView));
-		mDrawerLayout.setDrawerLockMode(DrawerLayout.LOCK_MODE_LOCKED_CLOSED);
+		findViewById(R.id.controls_back).setOnClickListener(v -> onBackPressed());
+		findViewById(R.id.controls_save).setOnClickListener(v -> mControlLayout.openSaveDialog(null));
+		findViewById(R.id.controls_add).setOnClickListener(v -> showMenuDialog());
 
-		mDrawerNavigationView.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_list_item_1,getResources().getStringArray(R.array.menu_customcontrol_customactivity)));
-		mDrawerNavigationView.setOnItemClickListener((parent, view, position, id) -> {
-			switch(position) {
-				case 0: mControlLayout.addControlButton(new ControlData("New")); break;
-				case 1: mControlLayout.addDrawer(new ControlDrawerData()); break;
-				case 2: mControlLayout.addJoystickButton(new ControlJoystickData()); break;
-				case 3: mControlLayout.openLoadDialog(); break;
-				case 4: mControlLayout.openSaveDialog(this); break;
-				case 5: mControlLayout.openSetDefaultDialog(); break;
-				case 6: // Saving the currently shown control
-					try {
-						Uri contentUri = DocumentsContract.buildDocumentUri(getString(R.string.storageProviderAuthorities), mControlLayout.saveToDirectory(mControlLayout.mLayoutFileName));
-
-						Intent shareIntent = new Intent();
-						shareIntent.setAction(Intent.ACTION_SEND);
-						shareIntent.putExtra(Intent.EXTRA_STREAM, contentUri);
-						shareIntent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-						shareIntent.setType("application/json");
-						startActivity(shareIntent);
-
-						Intent sendIntent = Intent.createChooser(shareIntent, mControlLayout.mLayoutFileName);
-						startActivity(sendIntent);
-					}catch (Exception e) {
-						Tools.showError(this, e);
-					}
-					break;
-			}
-			mDrawerLayout.closeDrawers();
-		});
 		mControlLayout.setModifiable(true);
+	}
+
+	private void updateTitle() {
+		String name = mControlLayout.mLayoutFileName;
+		if (name != null && !name.isEmpty()) {
+			mTitleView.setText(new File(name).getName());
+		} else {
+			mTitleView.setText(R.string.ui_controls_title);
+		}
+	}
+
+	/** The "+" menu: add controls, load, save, share. */
+	private void showMenuDialog() {
+		Dialog dialog = new Dialog(this, R.style.Nemesis_Ui_Dialog);
+		dialog.setContentView(R.layout.dialog_controls_menu);
+		Window window = dialog.getWindow();
+		if (window != null) {
+			window.setLayout(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+		}
+
+		dialog.findViewById(R.id.controls_menu_add_button).setOnClickListener(v -> {
+			mControlLayout.addControlButton(new ControlData("New"));
+			dialog.dismiss();
+		});
+		dialog.findViewById(R.id.controls_menu_add_drawer).setOnClickListener(v -> {
+			mControlLayout.addDrawer(new ControlDrawerData());
+			dialog.dismiss();
+		});
+		dialog.findViewById(R.id.controls_menu_add_joystick).setOnClickListener(v -> {
+			mControlLayout.addJoystickButton(new ControlJoystickData());
+			dialog.dismiss();
+		});
+		dialog.findViewById(R.id.controls_menu_load).setOnClickListener(v -> {
+			dialog.dismiss();
+			mControlLayout.openLoadDialog();
+			mControlLayout.post(this::updateTitle);
+		});
+		dialog.findViewById(R.id.controls_menu_save).setOnClickListener(v -> {
+			dialog.dismiss();
+			mControlLayout.openSaveDialog(null);
+		});
+		dialog.findViewById(R.id.controls_menu_default).setOnClickListener(v -> {
+			dialog.dismiss();
+			mControlLayout.openSetDefaultDialog();
+			mControlLayout.post(this::updateTitle);
+		});
+		dialog.findViewById(R.id.controls_menu_share).setOnClickListener(v -> {
+			dialog.dismiss();
+			shareLayout();
+		});
+		dialog.show();
+	}
+
+	private void shareLayout() {
+		try {
+			Uri contentUri = DocumentsContract.buildDocumentUri(getString(R.string.storageProviderAuthorities),
+					mControlLayout.saveToDirectory(mControlLayout.mLayoutFileName));
+
+			Intent shareIntent = new Intent();
+			shareIntent.setAction(Intent.ACTION_SEND);
+			shareIntent.putExtra(Intent.EXTRA_STREAM, contentUri);
+			shareIntent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+			shareIntent.setType("application/json");
+			startActivity(shareIntent);
+
+			Intent sendIntent = Intent.createChooser(shareIntent, mControlLayout.mLayoutFileName);
+			startActivity(sendIntent);
+		} catch (Exception e) {
+			Tools.showError(this, e);
+		}
 	}
 
 	@Override
 	public void onAttachedToWindow() {
-		mControlLayout.post(()->{
+		mControlLayout.post(() -> {
 			try {
 				mControlLayout.loadLayout(LauncherPreferences.PREF_DEFAULTCTRL_PATH);
-			}catch (IOException | JsonSyntaxException e) {
+			} catch (IOException | JsonSyntaxException e) {
 				Tools.showError(this, e);
 			}
+			updateTitle();
 		});
 	}
 
@@ -108,23 +149,23 @@ public class CustomControlsActivity extends BaseActivity implements EditorExitab
 
 	@Override
 	public float getAspectRatio() {
-		if(mCropperReceiver != null) return mCropperReceiver.getAspectRatio();
+		if (mCropperReceiver != null) return mCropperReceiver.getAspectRatio();
 		return 1f;
 	}
 
 	@Override
 	public int getTargetMaxSide() {
-		if(mCropperReceiver != null) return mCropperReceiver.getTargetMaxSide();
+		if (mCropperReceiver != null) return mCropperReceiver.getTargetMaxSide();
 		return 128;
 	}
 
 	@Override
 	public void onCropped(Bitmap contentBitmap) {
-		if(mCropperReceiver != null) mCropperReceiver.onCropped(contentBitmap);
+		if (mCropperReceiver != null) mCropperReceiver.onCropped(contentBitmap);
 	}
 
 	@Override
 	public void onFailed(Exception exception) {
-		if(mCropperReceiver != null) mCropperReceiver.onFailed(exception);
+		if (mCropperReceiver != null) mCropperReceiver.onFailed(exception);
 	}
 }

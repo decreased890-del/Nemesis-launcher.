@@ -7,14 +7,14 @@
     android:id="@+id/edit_layout"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:background="@drawable/bg_dialog_glass"
-    android:paddingHorizontal="@dimen/padding_moderate"
-    android:paddingVertical="@dimen/padding_moderate"
+    android:background="@null"
+    android:paddingHorizontal="2dp"
+    android:paddingVertical="6dp"
     app:layout_optimizationLevel="standard|dimensions|chains">
 
 
     <!-- EDIT NAME SECTION -->
-    <TextView
+    <TextView style="@style/Nemesis.Ui.Label"
         android:id="@+id/editName_textView"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
@@ -25,21 +25,21 @@
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toTopOf="parent" />
 
-    <EditText
+    <EditText style="@style/Nemesis.Ui.Field"
         android:id="@+id/editName_editText"
         android:layout_width="0dp"
-        android:layout_height="wrap_content"
-        android:gravity="center"
+        android:layout_height="30dp"
+        android:gravity="center_vertical"
         android:hint="Button Name"
         android:imeOptions="flagNoExtractUi"
         android:maxLines="1"
 
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@+id/editName_textView" />
+        app:layout_constraintTop_toBottomOf="@+id/editName_textView"  android:textColor="@color/ui_text"/>
 
     <!--  SIZE SECTION -->
-    <TextView
+    <TextView style="@style/Nemesis.Ui.Label"
         android:id="@+id/editSize_textView"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
@@ -51,29 +51,29 @@
         app:layout_constraintTop_toBottomOf="@id/editName_editText"
         tools:visibility="visible" />
 
-    <EditText
+    <EditText style="@style/Nemesis.Ui.Field"
         android:id="@+id/editSize_editTextX"
         android:layout_width="@dimen/_134sdp"
-        android:layout_height="wrap_content"
-        android:gravity="center"
+        android:layout_height="30dp"
+        android:gravity="center_vertical"
         android:imeOptions="flagNoExtractUi"
         android:inputType="numberDecimal"
 
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@+id/editSize_textView" />
+        app:layout_constraintTop_toBottomOf="@+id/editSize_textView"  android:textColor="@color/ui_text"/>
 
-    <EditText
+    <EditText style="@style/Nemesis.Ui.Field"
         android:id="@+id/editSize_editTextY"
         android:layout_width="0dp"
         android:layout_height="0dp"
-        android:gravity="center"
+        android:gravity="center_vertical"
         android:imeOptions="flagNoExtractUi"
         android:inputType="numberDecimal"
 
         app:layout_constraintBottom_toBottomOf="@+id/editSize_editTextX"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toEndOf="@id/editSize_editTextX"
-        app:layout_constraintTop_toTopOf="@+id/editSize_editTextX" />
+        app:layout_constraintTop_toTopOf="@+id/editSize_editTextX"  android:textColor="@color/ui_text"/>
 
     <TextView
         android:id="@+id/editSize_x_textView"
@@ -85,10 +85,10 @@
         app:layout_constraintBottom_toBottomOf="@+id/editSize_editTextX"
         app:layout_constraintEnd_toStartOf="@id/editSize_editTextY"
         app:layout_constraintStart_toEndOf="@id/editSize_editTextX"
-        app:layout_constraintTop_toTopOf="@+id/editSize_editTextX" />
+        app:layout_constraintTop_toTopOf="@+id/editSize_editTextX"  android:textColor="@color/ui_text_secondary" android:textSize="10.5sp"/>
 
     <!-- MAPPING SECTION -->
-    <TextView
+    <TextView style="@style/Nemesis.Ui.Label"
         android:id="@+id/editMapping_textView"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
@@ -116,7 +116,7 @@
 
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@+id/editMapping_textView" />
+        app:layout_constraintTop_toBottomOf="@+id/editMapping_textView"  android:textColor="@color/ui_text" android:textSize="10.5sp"/>
 
 
     <Spinner
@@ -132,7 +132,7 @@
 
         app:layout_constraintTop_toBottomOf="@+id/editMapping_textView"
         app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toStartOf="parent" />
+        app:layout_constraintStart_toStartOf="parent"  android:textColor="@color/ui_text" android:textSize="10.5sp"/>
 
     <Spinner
         android:id="@+id/editMapping_spinner_3"
@@ -146,7 +146,7 @@
 
         app:layout_constraintTop_toTopOf="@+id/mapping_3_textview"
         app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toStartOf="parent" />
+        app:layout_constraintStart_toStartOf="parent"  android:textColor="@color/ui_text" android:textSize="10.5sp"/>
 
 
     <Spinner
@@ -160,20 +160,19 @@
 
         app:layout_constraintTop_toTopOf="@+id/mapping_3_textview"
         app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toStartOf="parent" />
+        app:layout_constraintStart_toStartOf="parent"  android:textColor="@color/ui_text" android:textSize="10.5sp"/>
 
     <!-- Clickable textview linked to the spinners
         Spinners are hidden at the same place because the dropdown offset doesn't work
         Do those textview acts as the spinner idle state
     -->
 
-    <TextView
+    <TextView style="@style/Nemesis.Ui.Dropdown"
         android:id="@+id/mapping_1_textview"
-        style="?android:attr/spinnerItemStyle"
         android:layout_width="0dp"
         android:layout_height="@dimen/_30sdp"
-        android:ellipsize="marquee"
-        android:gravity="center"
+        android:ellipsize="end"
+        android:gravity="center_vertical"
         android:singleLine="true"
         android:textAlignment="inherit"
 
@@ -181,7 +180,7 @@
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toBottomOf="@id/editMapping_textView"
 
-        tools:text="HELLO" />
+        tools:text="HELLO"  android:textColor="@color/ui_text"/>
 
     <TextView
         android:id="@+id/editMapping_plus_1"
@@ -193,15 +192,14 @@
         app:layout_constraintBottom_toBottomOf="@+id/mapping_1_textview"
         app:layout_constraintEnd_toEndOf="@+id/mapping_1_textview"
         app:layout_constraintStart_toEndOf="@id/mapping_1_textview"
-        app:layout_constraintTop_toTopOf="@+id/mapping_1_textview" />
+        app:layout_constraintTop_toTopOf="@+id/mapping_1_textview"  android:textColor="@color/ui_text_secondary" android:textSize="10.5sp"/>
 
-    <TextView
+    <TextView style="@style/Nemesis.Ui.Dropdown"
         android:id="@+id/mapping_2_textview"
-        style="?android:attr/spinnerItemStyle"
         android:layout_width="0dp"
         android:layout_height="@dimen/_30sdp"
-        android:ellipsize="marquee"
-        android:gravity="center"
+        android:ellipsize="end"
+        android:gravity="center_vertical"
         android:singleLine="true"
         android:textAlignment="inherit"
 
@@ -209,15 +207,14 @@
         app:layout_constraintStart_toEndOf="@id/mapping_1_textview"
 
         app:layout_constraintTop_toTopOf="@+id/mapping_1_textview"
-        tools:text="HELLO" />
+        tools:text="HELLO"  android:textColor="@color/ui_text"/>
 
-    <TextView
+    <TextView style="@style/Nemesis.Ui.Dropdown"
         android:id="@+id/mapping_3_textview"
-        style="?android:attr/spinnerItemStyle"
         android:layout_width="0dp"
         android:layout_height="@dimen/_30sdp"
-        android:ellipsize="marquee"
-        android:gravity="center"
+        android:ellipsize="end"
+        android:gravity="center_vertical"
         android:singleLine="true"
         android:textAlignment="inherit"
 
@@ -225,7 +222,7 @@
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toBottomOf="@id/mapping_1_textview"
 
-        tools:text="HELLO" />
+        tools:text="HELLO"  android:textColor="@color/ui_text"/>
 
     <TextView
         android:id="@+id/editMapping_plus_3"
@@ -238,15 +235,14 @@
         app:layout_constraintBottom_toBottomOf="@+id/mapping_3_textview"
         app:layout_constraintEnd_toEndOf="@+id/mapping_3_textview"
         app:layout_constraintStart_toEndOf="@id/mapping_3_textview"
-        app:layout_constraintTop_toBottomOf="@+id/mapping_1_textview" />
+        app:layout_constraintTop_toBottomOf="@+id/mapping_1_textview"  android:textColor="@color/ui_text_secondary" android:textSize="10.5sp"/>
 
-    <TextView
+    <TextView style="@style/Nemesis.Ui.Dropdown"
         android:id="@+id/mapping_4_textview"
-        style="?android:attr/spinnerItemStyle"
         android:layout_width="0dp"
         android:layout_height="@dimen/_30sdp"
-        android:ellipsize="marquee"
-        android:gravity="center"
+        android:ellipsize="end"
+        android:gravity="center_vertical"
         android:singleLine="true"
         android:textAlignment="inherit"
 
@@ -254,11 +250,11 @@
         app:layout_constraintStart_toEndOf="@id/mapping_3_textview"
         app:layout_constraintTop_toTopOf="@id/mapping_3_textview"
 
-        tools:text="HELLO" />
+        tools:text="HELLO"  android:textColor="@color/ui_text"/>
 
 
     <!-- ORIENTATION SECTION -->
-    <TextView
+    <TextView style="@style/Nemesis.Ui.Label"
         android:id="@+id/editOrientation_textView"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
@@ -274,103 +270,105 @@
         android:id="@+id/editOrientation_spinner"
         android:layout_width="0dp"
         android:layout_height="@dimen/_30sdp"
-        android:background="@android:color/transparent"
+        android:background="@drawable/bg_dropdown"
 
 
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@+id/editOrientation_textView" />
+        app:layout_constraintTop_toBottomOf="@+id/editOrientation_textView"  android:textColor="@color/ui_text" android:textSize="10.5sp"/>
 
     <!-- TOGGLE SECTION -->
     <androidx.appcompat.widget.SwitchCompat
         android:id="@+id/checkboxToggle"
         android:layout_width="match_parent"
-        android:layout_height="@dimen/_36sdp"
+        android:layout_height="32dp"
         android:text="@string/customctrl_toggle"
 
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@id/editOrientation_spinner"/>
+        app:layout_constraintTop_toBottomOf="@id/editOrientation_spinner" android:thumb="@drawable/ui_toggle_thumb" android:track="@drawable/ui_toggle_track" app:thumbTint="@null" app:trackTint="@null"/>
 
     <!-- MOUSE PASS THROUGH SECTION -->
     <androidx.appcompat.widget.SwitchCompat
         android:id="@+id/checkboxPassThrough"
         android:layout_width="match_parent"
-        android:layout_height="@dimen/_36sdp"
+        android:layout_height="32dp"
         android:text="@string/customctrl_passthru"
 
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@id/checkboxToggle"/>
+        app:layout_constraintTop_toBottomOf="@id/checkboxToggle" android:thumb="@drawable/ui_toggle_thumb" android:track="@drawable/ui_toggle_track" app:thumbTint="@null" app:trackTint="@null"/>
 
     <!-- SWIPEABLE BUTTON SECTION -->
     <androidx.appcompat.widget.SwitchCompat
         android:id="@+id/checkboxSwipeable"
         android:layout_width="match_parent"
-        android:layout_height="@dimen/_36sdp"
+        android:layout_height="32dp"
         android:text="@string/customctrl_swipeable"
 
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@id/checkboxPassThrough"/>
+        app:layout_constraintTop_toBottomOf="@id/checkboxPassThrough" android:thumb="@drawable/ui_toggle_thumb" android:track="@drawable/ui_toggle_track" app:thumbTint="@null" app:trackTint="@null"/>
 
     <!-- FORWARD LOCK SECTION -->
     <androidx.appcompat.widget.SwitchCompat
         android:id="@+id/checkboxForwardLock"
         android:layout_width="match_parent"
-        android:layout_height="@dimen/_36sdp"
+        android:layout_height="32dp"
         android:text="@string/customctrl_forward_lock"
 
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@id/checkboxSwipeable"/>
+        app:layout_constraintTop_toBottomOf="@id/checkboxSwipeable" android:thumb="@drawable/ui_toggle_thumb" android:track="@drawable/ui_toggle_track" app:thumbTint="@null" app:trackTint="@null"/>
 
     <androidx.appcompat.widget.SwitchCompat
         android:id="@+id/checkboxAbsoluteFingerTracking"
         android:layout_width="match_parent"
-        android:layout_height="@dimen/_36sdp"
+        android:layout_height="32dp"
         android:text="@string/customctrl_absolute_tracking"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@id/checkboxForwardLock"/>
+        app:layout_constraintTop_toBottomOf="@id/checkboxForwardLock" android:thumb="@drawable/ui_toggle_thumb" android:track="@drawable/ui_toggle_track" app:thumbTint="@null" app:trackTint="@null"/>
 
     <!-- BACKGROUND IMAGE SECTION -->
     <fr.spse.extended_view.ExtendedTextView
         android:id="@+id/setBackgroundBitmap_textView"
         android:layout_width="0dp"
-        android:layout_height="@dimen/_35sdp"
-        android:background="?attr/selectableItemBackground"
+        android:layout_height="30dp"
+        android:background="@drawable/bg_dropdown"
         android:drawableEnd="@drawable/spinner_arrow_right"
         android:gravity="center_vertical"
-        android:paddingEnd="5dp"
+        android:paddingStart="10dp"
+        android:paddingEnd="10dp"
         android:text="@string/customctrl_background_bitmap"
         app:drawableEndIntegerScaling="true"
-        app:drawableEndSize="20dp"
+        app:drawableEndSize="12dp"
 
 
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@id/checkboxAbsoluteFingerTracking" />
+        app:layout_constraintTop_toBottomOf="@id/checkboxAbsoluteFingerTracking"  android:textColor="@color/ui_text" android:textSize="10.5sp"/>
 
     <!-- BACKGROUND COLOR SECTION -->
     <fr.spse.extended_view.ExtendedTextView
         android:id="@+id/editBackgroundColor_textView"
         android:layout_width="0dp"
-        android:layout_height="@dimen/_35sdp"
-        android:background="?attr/selectableItemBackground"
+        android:layout_height="30dp"
+        android:background="@drawable/bg_dropdown"
         android:drawableEnd="@drawable/spinner_arrow_right"
         android:gravity="center_vertical"
-        android:paddingEnd="5dp"
+        android:paddingStart="10dp"
+        android:paddingEnd="10dp"
         android:text="@string/customctrl_background_color"
         app:drawableEndIntegerScaling="true"
-        app:drawableEndSize="20dp"
+        app:drawableEndSize="12dp"
 
 
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@id/setBackgroundBitmap_textView" />
+        app:layout_constraintTop_toBottomOf="@id/setBackgroundBitmap_textView"  android:textColor="@color/ui_text" android:textSize="10.5sp"/>
 
     <fr.spse.extended_view.ExtendedTextView
         android:id="@+id/editBackgroundColorWarning_textView"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:background="?attr/selectableItemBackground"
-        android:drawableStart="?android:attr/alertDialogIcon"
+        android:drawableStart="@drawable/ic_ui_warning"
         android:gravity="center_vertical"
         android:padding="5dp"
         android:drawablePadding="5dp"
@@ -380,10 +378,10 @@
 
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@id/editBackgroundColor_textView" />
+        app:layout_constraintTop_toBottomOf="@id/editBackgroundColor_textView"  android:textColor="@color/ui_warning_text" android:textSize="9sp"/>
 
     <!-- STROKE WIDTH -->
-    <TextView
+    <TextView style="@style/Nemesis.Ui.Label"
         android:id="@+id/editStrokeWidth_textView"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
@@ -396,21 +394,21 @@
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toBottomOf="@id/editStrokeColor_textView" />
 
-    <SeekBar
+    <SeekBar style="@style/Nemesis.Ui.Slider"
         android:id="@+id/editStrokeWidth_seekbar"
         android:layout_width="0dp"
-        android:layout_height="@dimen/_36sdp"
+        android:layout_height="24dp"
 
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintHorizontal_bias="0.538"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toBottomOf="@+id/editStrokeWidth_textView" />
 
-    <TextView
+    <TextView style="@style/Nemesis.Ui.Meta"
         android:id="@+id/editStrokeWidth_textView_percent"
         android:layout_width="50dp"
         android:layout_height="0dp"
-        android:gravity="center"
+        android:gravity="center|end"
         android:text="100%"
 
         app:layout_constraintBottom_toBottomOf="@id/editStrokeWidth_textView"
@@ -421,22 +419,23 @@
     <fr.spse.extended_view.ExtendedTextView
         android:id="@+id/editStrokeColor_textView"
         android:layout_width="0dp"
-        android:layout_height="@dimen/_35sdp"
-        android:background="?attr/selectableItemBackground"
+        android:layout_height="30dp"
+        android:background="@drawable/bg_dropdown"
         android:drawableEnd="@drawable/spinner_arrow_right"
         android:gravity="center_vertical"
-        android:paddingEnd="5dp"
+        android:paddingStart="10dp"
+        android:paddingEnd="10dp"
         android:text="@string/customctrl_stroke_color"
         app:drawableEndIntegerScaling="true"
-        app:drawableEndSize="20dp"
+        app:drawableEndSize="12dp"
 
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@+id/editBackgroundColorWarning_textView" />
+        app:layout_constraintTop_toBottomOf="@+id/editBackgroundColorWarning_textView"  android:textColor="@color/ui_text" android:textSize="10.5sp"/>
 
 
     <!-- CORNER RADIUS SECTION -->
-    <TextView
+    <TextView style="@style/Nemesis.Ui.Label"
         android:id="@+id/editCornerRadius_textView"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
@@ -448,21 +447,21 @@
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toBottomOf="@id/editStrokeWidth_seekbar" />
 
-    <SeekBar
+    <SeekBar style="@style/Nemesis.Ui.Slider"
         android:id="@+id/editCornerRadius_seekbar"
         android:layout_width="0dp"
-        android:layout_height="@dimen/_36sdp"
+        android:layout_height="24dp"
 
 
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toBottomOf="@+id/editCornerRadius_textView" />
 
-    <TextView
+    <TextView style="@style/Nemesis.Ui.Meta"
         android:id="@+id/editCornerRadius_textView_percent"
         android:layout_width="50dp"
         android:layout_height="0dp"
-        android:gravity="center"
+        android:gravity="center|end"
         android:text="100%"
 
         app:layout_constraintBottom_toBottomOf="@id/editCornerRadius_textView"
@@ -470,7 +469,7 @@
         app:layout_constraintTop_toTopOf="@id/editCornerRadius_textView" />
 
     <!-- BUTTON OPACITY SECTION -->
-    <TextView
+    <TextView style="@style/Nemesis.Ui.Label"
         android:id="@+id/editButtonOpacity_textView"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
@@ -482,20 +481,20 @@
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toBottomOf="@+id/editCornerRadius_seekbar" />
 
-    <SeekBar
+    <SeekBar style="@style/Nemesis.Ui.Slider"
         android:id="@+id/editButtonOpacity_seekbar"
         android:layout_width="0dp"
-        android:layout_height="@dimen/_36sdp"
+        android:layout_height="24dp"
 
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toBottomOf="@id/editButtonOpacity_textView" />
 
-    <TextView
+    <TextView style="@style/Nemesis.Ui.Meta"
         android:id="@+id/editButtonOpacity_textView_percent"
         android:layout_width="50dp"
         android:layout_height="0dp"
-        android:gravity="center"
+        android:gravity="center|end"
         android:text="100%"
 
         app:layout_constraintBottom_toBottomOf="@id/editButtonOpacity_textView"
@@ -503,7 +502,7 @@
         app:layout_constraintTop_toTopOf="@id/editButtonOpacity_textView" />
 
     <!-- Button visibility -->
-    <TextView
+    <TextView style="@style/Nemesis.Ui.Label"
         android:id="@+id/visibility_textview"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -516,14 +515,14 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:text="@string/customctrl_visibility_ingame"
-        app:layout_constraintTop_toBottomOf="@+id/visibility_textview" />
+        app:layout_constraintTop_toBottomOf="@+id/visibility_textview"  android:buttonTint="@color/ui_green" android:minHeight="30dp" android:textColor="@color/ui_text" android:textSize="10.5sp"/>
 
     <CheckBox
         android:id="@+id/visibility_menu_checkbox"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:text="@string/customctrl_visibility_in_menus"
-        app:layout_constraintTop_toBottomOf="@+id/visibility_game_checkbox" />
+        app:layout_constraintTop_toBottomOf="@+id/visibility_game_checkbox"  android:buttonTint="@color/ui_green" android:minHeight="30dp" android:textColor="@color/ui_text" android:textSize="10.5sp"/>
 
 
 </androidx.constraintlayout.widget.ConstraintLayout>

@@ -891,4 +891,9 @@
     <string name="ui_pad_dir_down">Down</string>
     <string name="ui_pad_dir_right">Right</string>
     <string name="ui_pad_press">Press</string>
+    <string name="ui_controls_title">Control Layout</string>
+    <string name="ui_controls_layout">Layout</string>
+    <string name="ui_controls_properties">Button Properties</string>
+    <string name="ui_controls_done">Done</string>
+    <string name="ui_controls_reset">Reset</string>
 </resources>

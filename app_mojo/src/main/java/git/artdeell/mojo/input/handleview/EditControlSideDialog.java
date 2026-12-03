@@ -89,10 +89,51 @@ public class EditControlSideDialog extends SideDialogView {
 
     @Override
     protected void onInflate() {
+        setTitle(R.string.ui_controls_properties);
+        setButtonStyles(true, false);
+        setStartButtonListener(R.string.ui_controls_done, v -> closePanel());
+        setMiddleButtonListener(R.string.global_delete, v -> deleteCurrentButton());
+        setEndButtonListener(R.string.ui_controls_reset, v -> resetCurrentButton());
         bindLayout();
         buildColorSelector();
         loadAdapter();
         setupRealTimeListeners();
+    }
+
+    /** "Done": the panel and the handles around the button go away. */
+    private void closePanel() {
+        if (mCurrentlyEditedButton == null) return;
+        ControlLayout parent = mCurrentlyEditedButton.getControlLayoutParent();
+        if (parent != null) parent.removeEditWindow();
+    }
+
+    private void deleteCurrentButton() {
+        if (mCurrentlyEditedButton == null) return;
+        mCurrentlyEditedButton.removeButton();
+    }
+
+    /** Puts the look of the button back to the defaults, keeping its name, keys, size and position. */
+    private void resetCurrentButton() {
+        if (mCurrentlyEditedButton == null) return;
+        if (Tools.isValidString(mCurrentlyEditedButton.getProperties().bitmapTag)) {
+            removeBitmap(mCurrentlyEditedButton);
+        }
+        ControlData properties = mCurrentlyEditedButton.getProperties();
+        properties.opacity = 1;
+        properties.strokeWidth = 0;
+        properties.cornerRadius = 0;
+        properties.bgColor = 0x4D000000;
+        properties.strokeColor = 0xFFFFFFFF;
+        properties.isToggle = false;
+        properties.passThruEnabled = false;
+        properties.isSwipeable = false;
+        mCurrentlyEditedButton.setBackground();
+        mCurrentlyEditedButton.updateProperties();
+        mCurrentlyEditedButton.getControlView().setAlpha(1f);
+
+        internalChanges = true;
+        mCurrentlyEditedButton.loadEditValues(this);
+        internalChanges = false;
     }
 
     @Override
@@ -291,9 +332,9 @@ public class EditControlSideDialog extends SideDialogView {
         }
 
         // Orientation spinner
-        ArrayAdapter<ControlDrawerData.Orientation> adapter = new ArrayAdapter<>(mDialogContent.getContext(), android.R.layout.simple_spinner_item);
+        ArrayAdapter<ControlDrawerData.Orientation> adapter = new ArrayAdapter<>(mDialogContent.getContext(), R.layout.item_dropdown_value);
         adapter.addAll(ControlDrawerData.getOrientations());
-        adapter.setDropDownViewResource(android.R.layout.simple_list_item_single_choice);
+        adapter.setDropDownViewResource(R.layout.item_simple_list_1);
 
         mOrientationSpinner.setAdapter(adapter);
     }
