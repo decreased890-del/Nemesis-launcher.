@@ -188,8 +188,9 @@ public abstract class SettingsTabFragment extends Fragment {
         View row = inflate(parent, R.layout.item_settings_row_dropdown);
         ((TextView) row.findViewById(R.id.row_title)).setText(title);
         Spinner spinner = row.findViewById(R.id.row_spinner);
+        // item_dropdown_value is the TextView itself, so no inner view id is needed here.
         ArrayAdapter<String> adapter = new ArrayAdapter<>(requireContext(),
-                R.layout.item_dropdown_value, R.layout.item_simple_list_1, labels);
+                R.layout.item_dropdown_value, labels);
         adapter.setDropDownViewResource(R.layout.item_simple_list_1);
         spinner.setAdapter(adapter);
 

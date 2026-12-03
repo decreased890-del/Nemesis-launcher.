@@ -80,8 +80,10 @@ public class InstanceEditorFragment extends Fragment implements CropperUtils.Cro
         List<String> renderList = new ArrayList<>(list.rendererDisplayNames.length + 1);
         renderList.addAll(Arrays.asList(list.rendererDisplayNames));
         renderList.add(view.getContext().getString(R.string.global_default));
-        mDefaultRenderer.setAdapter(new ArrayAdapter<>(view.getContext(),
-                R.layout.item_dropdown_value, R.layout.item_simple_list_1, renderList));
+        ArrayAdapter<String> renderAdapter = new ArrayAdapter<>(view.getContext(),
+                R.layout.item_dropdown_value, renderList);
+        renderAdapter.setDropDownViewResource(R.layout.item_simple_list_1);
+        mDefaultRenderer.setAdapter(renderAdapter);
 
         // Set up behaviors
         view.findViewById(R.id.editor_back).setOnClickListener(v ->
