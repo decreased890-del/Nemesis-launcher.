@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content">
+
+    <LinearLayout
+        android:layout_width="190dp"
+        android:layout_height="wrap_content"
+        android:background="@drawable/bg_dialog_card"
+        android:gravity="center_horizontal"
+        android:orientation="vertical"
+        android:paddingStart="20dp"
+        android:paddingTop="20dp"
+        android:paddingEnd="20dp"
+        android:paddingBottom="18dp">
+
+        <ImageView
+            android:layout_width="44dp"
+            android:layout_height="44dp"
+            android:contentDescription="@null"
+            android:src="@drawable/ic_ui_check_circle" />
+
+        <TextView
+            style="@style/Nemesis.Ui.DialogTitle"
+            android:layout_marginTop="10dp"
+            android:text="@string/ui_login_success_title" />
+
+        <TextView
+            android:id="@+id/login_success_welcome"
+            style="@style/Nemesis.Ui.Meta"
+            android:layout_marginTop="3dp"
+            android:textSize="@dimen/ui_subtitle" />
+
+        <ImageView
+            android:layout_width="52dp"
+            android:layout_height="52dp"
+            android:layout_marginTop="12dp"
+            android:contentDescription="@null"
+            android:src="@drawable/ic_ui_steve_big" />
+
+        <androidx.appcompat.widget.AppCompatButton
+            android:id="@+id/login_success_continue"
+            style="@style/Nemesis.Ui.Button"
+            android:layout_width="match_parent"
+            android:layout_height="30dp"
+            android:layout_marginTop="14dp"
+            android:text="@string/ui_continue" />
+    </LinearLayout>
+</FrameLayout>

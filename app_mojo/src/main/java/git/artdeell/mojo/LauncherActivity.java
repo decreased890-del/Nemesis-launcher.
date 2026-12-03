@@ -1,6 +1,5 @@
 package git.artdeell.mojo;
 
-import static android.content.res.Configuration.ORIENTATION_PORTRAIT;
 import android.Manifest;
 import android.app.NotificationManager;
 import android.content.Context;
@@ -22,6 +21,9 @@ import androidx.appcompat.app.AlertDialog;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
 import androidx.core.content.res.ResourcesCompat;
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
 import androidx.fragment.app.Fragment;
 import androidx.fragment.app.FragmentContainerView;
 import androidx.fragment.app.FragmentManager;
@@ -32,6 +34,8 @@ import git.artdeell.mojo.authenticator.accounts.Accounts;
 import git.artdeell.mojo.extra.ExtraConstants;
 import git.artdeell.mojo.extra.ExtraCore;
 import git.artdeell.mojo.extra.ExtraListener;
+import git.artdeell.mojo.contracts.OpenDocumentWithExtension;
+import git.artdeell.mojo.fragments.GamepadMapperFragment;
 import git.artdeell.mojo.fragments.MainMenuFragment;
 import git.artdeell.mojo.fragments.MicrosoftLoginFragment;
 import git.artdeell.mojo.fragments.ProfileTypeSelectFragment;
@@ -51,7 +55,10 @@ import git.artdeell.mojo.services.ProgressServiceKeeper;
 import git.artdeell.mojo.tasks.mojson.MoJsonExtras;
 import git.artdeell.mojo.tasks.AsyncVersionList;
 import git.artdeell.mojo.tasks.mojson.MoJsonDownloader;
+import git.artdeell.mojo.utils.FileUtils;
 import git.artdeell.mojo.utils.NotificationUtils;
+
+import java.io.File;
 
 public class LauncherActivity extends BaseActivity {
     public static final String SETTING_FRAGMENT_TAG = "SETTINGS_FRAGMENT";
@@ -61,6 +68,19 @@ public class LauncherActivity extends BaseActivity {
             R.id.nav_home_button, R.id.nav_discover_button, R.id.nav_worlds_button,
             R.id.nav_mods_button, R.id.nav_skins_button, R.id.nav_settings_button
     };
+
+    /* Entries of the "more than a launcher" quick actions dialog */
+    private static final int ACTION_NEWS = 0;
+    private static final int ACTION_SOCIAL = 1;
+    private static final int ACTION_CUSTOM_CONTROLS = 2;
+    private static final int ACTION_INSTALL_JAR = 3;
+    private static final int ACTION_SHARE_LOGS = 4;
+    private static final int ACTION_OPEN_DIRECTORY = 5;
+
+    private final ActivityResultLauncher<Object> mModInstallerLauncher =
+            registerForActivityResult(new OpenDocumentWithExtension("jar"), data -> {
+                if (data != null) Tools.launchModInstaller(this, data);
+            });
 
     private FragmentContainerView mFragmentView;
     private ImageView mBackgroundArt;
@@ -163,12 +183,15 @@ public class LauncherActivity extends BaseActivity {
     };
     @Override
     protected boolean shouldIgnoreNotch() {
-        return getResources().getConfiguration().orientation == ORIENTATION_PORTRAIT;
+        // The launcher always runs in landscape: draw into the cutout area and pad the content
+        // for it (see onCreate), so there is never a black bar next to the sidebar.
+        return true;
     }
 
     @Override
     public boolean setFullscreen() {
-        return false;
+        // Hide both the status bar and the navigation bar.
+        return true;
     }
 
     @Override
@@ -186,8 +209,15 @@ public class LauncherActivity extends BaseActivity {
 
         IconCacheJanitor.runJanitor();
 
-        getWindow().setBackgroundDrawable(null);
+        // Whatever shows under a display cutout must look like the launcher, not a black bar.
+        getWindow().setBackgroundDrawableResource(R.color.background_app);
         bindViews();
+        // The system bars are hidden, but the camera cutout still covers part of the window.
+        ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.mojo_root), (v, insets) -> {
+            Insets cutout = insets.getInsets(WindowInsetsCompat.Type.displayCutout());
+            v.setPadding(cutout.left, cutout.top, cutout.right, cutout.bottom);
+            return insets;
+        });
         mRequestPermissionLauncher = this.registerForActivityResult(
                 new ActivityResultContracts.RequestPermission(),
                 isAllowed -> {
@@ -343,6 +373,58 @@ public class LauncherActivity extends BaseActivity {
                 .apply();
     }
 
+    private void showQuickActions() {
+        final int[] labels = {
+                R.string.main_menu_news,
+                R.string.mcl_button_social_media,
+                R.string.mcl_option_customcontrol,
+                R.string.main_install_jar_file,
+                R.string.main_share_logs,
+                R.string.mcl_button_open_directory
+        };
+        final CharSequence[] items = new CharSequence[labels.length];
+        for (int i = 0; i < labels.length; i++) items[i] = getText(labels[i]);
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.main_menu_quick_actions)
+                .setItems(items, (dialog, which) -> {
+                    switch (which) {
+                        case ACTION_NEWS:
+                            Tools.openURL(this, Tools.URL_HOME);
+                            break;
+                        case ACTION_SOCIAL:
+                            Tools.openURL(this, getString(R.string.social_media_invite));
+                            break;
+                        case ACTION_CUSTOM_CONTROLS:
+                            startActivity(new Intent(this, CustomControlsActivity.class));
+                            break;
+                        case ACTION_INSTALL_JAR:
+                            if (ProgressLayout.ensureNoOngoingTasks(this)) mModInstallerLauncher.launch(null);
+                            break;
+                        case ACTION_SHARE_LOGS:
+                            Tools.shareLog(this);
+                            break;
+                        case ACTION_OPEN_DIRECTORY:
+                            openGameDirectory();
+                            break;
+                    }
+                })
+                .show();
+    }
+
+    private void openGameDirectory() {
+        Instance instance = Instances.loadSelectedInstance();
+        if (instance == null) {
+            Toast.makeText(this, R.string.no_instance, Toast.LENGTH_LONG).show();
+            return;
+        }
+        File gameDirectory = instance.getGameDirectory();
+        if (FileUtils.ensureDirectorySilently(gameDirectory)) {
+            Tools.openPath(this, gameDirectory, false);
+        } else {
+            Toast.makeText(this, R.string.gamedir_open_failed, Toast.LENGTH_LONG).show();
+        }
+    }
+
     /** Sidebar shortcuts. The sidebar is persistent while the content swaps. */
     private void bindNavRail(){
         findViewById(R.id.nav_home_button).setOnClickListener(v -> Tools.backToMainMenu(this));
@@ -413,6 +495,13 @@ public class LauncherActivity extends BaseActivity {
         mBackgroundArt = findViewById(R.id.background_art);
         mBackgroundScrim = findViewById(R.id.background_scrim);
         mProgressLayout = findViewById(R.id.progress_layout);
+
+        // Bottom strip: quick actions and the hidden gamepad remapper shortcut.
+        findViewById(R.id.footer_more_button).setOnClickListener(v -> showQuickActions());
+        findViewById(R.id.home_footer_cup).setOnLongClickListener(v -> {
+            Tools.swapFragment(this, GamepadMapperFragment.class, GamepadMapperFragment.TAG, null);
+            return true;
+        });
 
         // The wordmark uses the bundled pixel font; load it explicitly so it also works on old APIs.
         TextView wordmark = findViewById(R.id.nav_logo_title);

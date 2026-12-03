@@ -1,0 +1,278 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Shared launcher UI palette (clean-light mockups). -->
+    <color name="ui_text">#24211D</color>
+    <color name="ui_text_secondary">#6E6862</color>
+    <color name="ui_text_hint">#9A938B</color>
+    <color name="ui_icon">#3F3B38</color>
+    <color name="ui_green">#2BA93B</color>
+    <color name="ui_green_dark">#1E8E30</color>
+    <color name="ui_green_soft">#DDF1E0</color>
+    <color name="ui_green_text">#1F7A32</color>
+    <color name="ui_danger">#D64545</color>
+    <color name="ui_danger_soft">#F8DAD7</color>
+    <color name="ui_warning_soft">#FBE6C8</color>
+    <color name="ui_warning_text">#A8640F</color>
+    <color name="ui_row_selected">#F1EFEA</color>
+    <color name="ui_field">#FBF9F6</color>
+    <color name="ui_track">#E4DFD7</color>
+    <color name="ui_stroke">#E7E1D9</color>
+    <color name="ui_card">#FFFFFF</color>
+    <color name="ui_card_soft">#FBF8F3</color>
+    <color name="ui_chip">#F3EEE6</color>
+    <color name="ui_grey_button">#D8D5D0</color>
+    <color name="ui_divider">#EEE9E2</color>
+
+    <!-- Launcher screen geometry. Base values target a 360dp-high landscape phone. -->
+    <dimen name="ui_title">25sp</dimen>
+    <dimen name="ui_subtitle">9.5sp</dimen>
+    <dimen name="ui_card_title">11sp</dimen>
+    <dimen name="ui_body">10sp</dimen>
+    <dimen name="ui_meta">9sp</dimen>
+    <dimen name="ui_small">8.5sp</dimen>
+    <dimen name="ui_button_text">9.5sp</dimen>
+    <dimen name="ui_header_top">50dp</dimen>
+    <dimen name="ui_back_size">34dp</dimen>
+    <dimen name="ui_back_top">47dp</dimen>
+    <dimen name="ui_screen_pad">20dp</dimen>
+    <dimen name="ui_gap_xs">4dp</dimen>
+    <dimen name="ui_gap_s">6dp</dimen>
+    <dimen name="ui_gap_m">10dp</dimen>
+    <dimen name="ui_gap_l">14dp</dimen>
+    <dimen name="ui_gap_xl">18dp</dimen>
+    <dimen name="ui_pad_card">14dp</dimen>
+    <dimen name="ui_pad_dialog">22dp</dimen>
+    <dimen name="ui_btn_h">28dp</dimen>
+    <dimen name="ui_btn_h_s">24dp</dimen>
+    <dimen name="ui_row_h">34dp</dimen>
+    <dimen name="ui_chip_h">26dp</dimen>
+    <dimen name="ui_field_h">30dp</dimen>
+    <dimen name="ui_icon_s">14dp</dimen>
+    <dimen name="ui_icon_m">18dp</dimen>
+    <dimen name="ui_icon_l">26dp</dimen>
+    <dimen name="ui_card_elev">2dp</dimen>
+    <dimen name="launcher_footer_strip">32dp</dimen>
+    <dimen name="launcher_account_dropdown_width">176dp</dimen>
+
+    <style name="Nemesis.Ui.Title">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:fontFamily">@font/inter_bold</item>
+        <item name="android:textSize">@dimen/ui_title</item>
+        <item name="android:textColor">@color/nemesis_hero_title</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:ellipsize">end</item>
+    </style>
+
+    <style name="Nemesis.Ui.Subtitle">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:textSize">@dimen/ui_subtitle</item>
+        <item name="android:textColor">@color/ui_text_secondary</item>
+    </style>
+
+    <style name="Nemesis.Ui.Body">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:textSize">@dimen/ui_body</item>
+        <item name="android:textColor">@color/ui_text</item>
+    </style>
+
+    <style name="Nemesis.Ui.Meta">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:textSize">@dimen/ui_meta</item>
+        <item name="android:textColor">@color/ui_text_secondary</item>
+    </style>
+
+    <style name="Nemesis.Ui.Label">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:fontFamily">@font/inter_semibold</item>
+        <item name="android:textSize">@dimen/ui_meta</item>
+        <item name="android:textColor">@color/ui_text</item>
+    </style>
+
+    <style name="Nemesis.Ui.CardTitle">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:fontFamily">@font/inter_semibold</item>
+        <item name="android:textSize">@dimen/ui_card_title</item>
+        <item name="android:textColor">@color/ui_text</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:ellipsize">end</item>
+    </style>
+
+    <style name="Nemesis.Ui.Button" parent="Widget.AppCompat.Button.Borderless">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">@dimen/ui_btn_h</item>
+        <item name="android:background">@drawable/bg_pill_green</item>
+        <item name="android:textColor">#FFFFFFFF</item>
+        <item name="android:fontFamily">@font/inter_semibold</item>
+        <item name="android:textSize">@dimen/ui_button_text</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="android:includeFontPadding">false</item>
+        <item name="android:gravity">center</item>
+        <item name="android:minWidth">0dp</item>
+        <item name="android:minHeight">0dp</item>
+        <item name="android:paddingStart">14dp</item>
+        <item name="android:paddingEnd">14dp</item>
+        <item name="android:stateListAnimator">@null</item>
+        <item name="android:elevation">0dp</item>
+    </style>
+
+    <style name="Nemesis.Ui.Button.Outline">
+        <item name="android:background">@drawable/bg_pill_outline</item>
+        <item name="android:textColor">@color/ui_text</item>
+    </style>
+
+    <style name="Nemesis.Ui.Button.Grey">
+        <item name="android:background">@drawable/bg_pill_grey</item>
+        <item name="android:textColor">#5A5652</item>
+    </style>
+
+    <style name="Nemesis.Ui.Button.Danger">
+        <item name="android:background">@drawable/bg_pill_danger</item>
+        <item name="android:textColor">#FFFFFFFF</item>
+    </style>
+
+    <style name="Nemesis.Ui.Button.Soft">
+        <item name="android:background">@drawable/bg_pill_soft</item>
+        <item name="android:textColor">@color/ui_green_text</item>
+    </style>
+
+    <style name="Nemesis.Ui.Button.Text">
+        <item name="android:background">?attr/selectableItemBackgroundBorderless</item>
+        <item name="android:textColor">@color/ui_text_secondary</item>
+    </style>
+
+    <style name="Nemesis.Ui.BackButton">
+        <item name="android:layout_width">@dimen/ui_back_size</item>
+        <item name="android:layout_height">@dimen/ui_back_size</item>
+        <item name="android:background">@drawable/bg_back_button</item>
+        <item name="android:padding">8dp</item>
+        <item name="android:scaleType">fitCenter</item>
+        <item name="android:src">@drawable/ic_ui_back</item>
+    </style>
+
+    <style name="Nemesis.Ui.Chip">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">@dimen/ui_chip_h</item>
+        <item name="android:background">@drawable/bg_chip_solid</item>
+        <item name="android:textColor">@color/ui_chip_text</item>
+        <item name="android:fontFamily">@font/inter_semibold</item>
+        <item name="android:textSize">@dimen/ui_meta</item>
+        <item name="android:includeFontPadding">false</item>
+        <item name="android:gravity">center</item>
+        <item name="android:paddingStart">12dp</item>
+        <item name="android:paddingEnd">12dp</item>
+        <item name="android:clickable">true</item>
+        <item name="android:focusable">true</item>
+    </style>
+
+    <style name="Nemesis.Ui.Chip.Soft">
+        <item name="android:background">@drawable/bg_chip_soft</item>
+        <item name="android:textColor">@color/ui_chip_text_soft</item>
+    </style>
+
+    <style name="Nemesis.Ui.Field">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">@dimen/ui_field_h</item>
+        <item name="android:background">@drawable/bg_search</item>
+        <item name="android:textSize">@dimen/ui_body</item>
+        <item name="android:textColor">@color/ui_text</item>
+        <item name="android:textColorHint">@color/ui_text_hint</item>
+        <item name="android:paddingStart">10dp</item>
+        <item name="android:paddingEnd">10dp</item>
+        <item name="android:gravity">center_vertical</item>
+        <item name="android:singleLine">true</item>
+        <item name="android:imeOptions">flagNoExtractUi</item>
+    </style>
+
+    <style name="Nemesis.Ui.Dropdown">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">@dimen/ui_field_h</item>
+        <item name="android:background">@drawable/bg_dropdown</item>
+        <item name="android:textSize">@dimen/ui_body</item>
+        <item name="android:textColor">@color/ui_text</item>
+        <item name="android:paddingStart">10dp</item>
+        <item name="android:paddingEnd">26dp</item>
+        <item name="android:gravity">center_vertical</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:ellipsize">end</item>
+    </style>
+
+    <style name="Nemesis.Ui.Card">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:background">@drawable/bg_glass_card</item>
+        <item name="android:elevation">@dimen/ui_card_elev</item>
+        <item name="android:padding">@dimen/ui_pad_card</item>
+    </style>
+
+    <style name="Nemesis.Ui.Toggle" parent="Widget.AppCompat.CompoundButton.Switch">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:thumb">@drawable/ui_toggle_thumb</item>
+        <item name="track">@drawable/ui_toggle_track</item>
+        <item name="thumbTint">@null</item>
+        <item name="trackTint">@null</item>
+        <item name="android:switchMinWidth">30dp</item>
+        <item name="android:switchPadding">0dp</item>
+        <item name="android:paddingStart">0dp</item>
+        <item name="android:paddingEnd">0dp</item>
+        <item name="android:background">@null</item>
+        <item name="android:clickable">false</item>
+        <item name="android:focusable">false</item>
+    </style>
+
+    <style name="Nemesis.Ui.Slider" parent="Widget.AppCompat.SeekBar">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:progressDrawable">@drawable/ui_seekbar_progress</item>
+        <item name="android:thumb">@drawable/ui_seekbar_thumb</item>
+        <item name="android:thumbOffset">0dp</item>
+        <item name="android:maxHeight">3dp</item>
+        <item name="android:minHeight">3dp</item>
+        <item name="android:splitTrack">false</item>
+        <item name="android:paddingStart">0dp</item>
+        <item name="android:paddingEnd">0dp</item>
+    </style>
+
+    <style name="Nemesis.Ui.Progress" parent="Widget.AppCompat.ProgressBar.Horizontal">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">6dp</item>
+        <item name="android:progressDrawable">@drawable/ui_progress</item>
+        <item name="android:indeterminateTint">@color/ui_green</item>
+        <item name="android:maxHeight">6dp</item>
+        <item name="android:minHeight">6dp</item>
+    </style>
+
+    <style name="Nemesis.Ui.DialogTitle">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:fontFamily">@font/inter_semibold</item>
+        <item name="android:textSize">16sp</item>
+        <item name="android:textColor">@color/ui_text</item>
+    </style>
+
+    <style name="Nemesis.Ui.Dialog" parent="Theme.AppCompat.Dialog">
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowIsFloating">true</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:windowContentOverlay">@null</item>
+        <item name="android:backgroundDimEnabled">true</item>
+        <item name="android:backgroundDimAmount">0.45</item>
+        <item name="android:textColorPrimary">@color/ui_text</item>
+        <item name="android:fontFamily">@font/inter_regular</item>
+        <item name="fontFamily">@font/inter_regular</item>
+    </style>
+
+    <style name="Nemesis.Ui.SectionHeading">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:fontFamily">@font/inter_semibold</item>
+        <item name="android:textSize">@dimen/ui_card_title</item>
+        <item name="android:textColor">@color/ui_text</item>
+    </style>
+</resources>

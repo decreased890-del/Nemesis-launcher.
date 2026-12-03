@@ -35,6 +35,17 @@
     <string name="home_footer_edition" translatable="false">MINECRAFT JAVA EDITION</string>
     <string name="home_footer_more">MORE THAN A LAUNCHER</string>
     <string name="home_skins_unavailable">Skins are not available yet</string>
+    <string name="ui_add_account_title">Add Account</string>
+    <string name="ui_add_account_subtitle">Choose how to sign in</string>
+    <string name="ui_add_account_microsoft">Microsoft Account</string>
+    <string name="ui_add_account_elyby">Ely.by Account</string>
+    <string name="ui_add_account_local">Local Account</string>
+    <string name="ui_add_account_note">Offline mode, no account required</string>
+    <string name="ui_local_account_title">Local Account</string>
+    <string name="ui_local_account_note">Note: Local accounts are for offline play only and cannot connect to online multiplayer servers.</string>
+    <string name="ui_login_success_title">Login Successful</string>
+    <string name="ui_login_success_welcome">Welcome back, %1$s</string>
+    <string name="ui_continue">Continue</string>
     <string name="home_tagline">Play your world. Anywhere. Anytime.</string>
 
     <!-- Action bar part -->

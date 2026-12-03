@@ -24,12 +24,14 @@ import android.widget.Toast;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AlertDialog;
+import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.widget.AppCompatSpinner;
 import androidx.core.content.res.ResourcesCompat;
 import androidx.lifecycle.Lifecycle;
 import androidx.lifecycle.LifecycleOwner;
 
 import git.artdeell.mojo.MojoApplication;
+import git.artdeell.mojo.fragments.LoginSuccessDialogFragment;
 import git.artdeell.mojo.Tools;
 import git.artdeell.mojo.authenticator.AuthType;
 import git.artdeell.mojo.authenticator.BackgroundLogin;
@@ -162,8 +164,10 @@ public class AccountSpinner extends AppCompatSpinner implements LoginListener, A
         mAdapter.addAll(accounts.accounts);
 
         if(accounts.accounts.isEmpty()) {
+            mAdapter.mSelectedPosition = 0;
             setSelection(0);
         } else {
+            mAdapter.mSelectedPosition = accounts.selectionIndex + 1;
             setSelection(accounts.selectionIndex + 1);
             refreshAccount(Objects.requireNonNull((Account) getSelectedItem()));
         }
@@ -197,6 +201,8 @@ public class AccountSpinner extends AppCompatSpinner implements LoginListener, A
     @Override
     protected void onDraw(@NonNull Canvas canvas) {
         super.onDraw(canvas);
+        // The bar is a login progress indicator: when no login is running there is nothing to show.
+        if (mLoginStep >= mMaxSteps) return;
         float bottom = getHeight() - mLoginBarPaint.getStrokeWidth()/2;
         float lineFillPercent = (mLoginStep / mMaxSteps);
         canvas.drawLine(0, bottom, lineFillPercent * getWidth(), bottom, mLoginBarPaint);
@@ -207,9 +213,15 @@ public class AccountSpinner extends AppCompatSpinner implements LoginListener, A
         mLoginStep = mMaxSteps;
         invalidate();
 
-        Toast.makeText(getContext(), R.string.main_login_done, Toast.LENGTH_SHORT).show();
         Accounts.setCurrent(account);
         reload();
+        Context context = getContext();
+        if(!(context instanceof AppCompatActivity)) return;
+        AppCompatActivity activity = (AppCompatActivity) context;
+        // The login screens are done: show the welcome dialog over the launcher home.
+        Tools.backToMainMenu(activity);
+        LoginSuccessDialogFragment.newInstance(account.username)
+                .show(activity.getSupportFragmentManager(), LoginSuccessDialogFragment.TAG);
     }
 
 
@@ -253,6 +265,8 @@ public class AccountSpinner extends AppCompatSpinner implements LoginListener, A
             return;
         }
         Accounts.setCurrent(account);
+        mAdapter.mSelectedPosition = i;
+        mAdapter.notifyDataSetChanged();
         refreshAccount(account);
         dismissPopup();
     }
@@ -269,6 +283,8 @@ public class AccountSpinner extends AppCompatSpinner implements LoginListener, A
     private class Adapter extends ArrayAdapter<Account> {
         private final HashMap<Integer, BitmapDrawable> mSkinHeadCache = new HashMap<>();
         private final LayoutInflater mInflater;
+        /* Position (within this adapter) of the account that is currently selected */
+        private int mSelectedPosition = 0;
 
 
         public Adapter(@NonNull Context context) {
@@ -282,7 +298,7 @@ public class AccountSpinner extends AppCompatSpinner implements LoginListener, A
             if(convertView == null) {
                 convertView = mInflater.inflate(R.layout.item_account_chip, parent, false);
             }
-            populateView(convertView, position, false);
+            populateChip(convertView, position);
             return convertView;
         }
 
@@ -291,61 +307,89 @@ public class AccountSpinner extends AppCompatSpinner implements LoginListener, A
             if(convertView == null) {
                 convertView = mInflater.inflate(R.layout.item_account, parent, false);
             }
-            populateView(convertView, position, true);
+            populateDropDown(convertView, position);
             return convertView;
         }
 
-        private void populateView(View view, int position, boolean isDropDown) {
-            Resources resources = getResources();
-            Resources.Theme theme = getContext().getTheme();
-
-            ExtendedTextView textview = view.findViewById(R.id.account_item);
-            ImageView deleteButton = view.findViewById(R.id.delete_account_button);
-
-            Drawable chevron = isDropDown ? null : ResourcesCompat.getDrawable(resources, R.drawable.ic_chevron_down, theme);
+        /** The collapsed row: avatar, name and a chevron. */
+        private void populateChip(View view, int position) {
+            ImageView avatar = view.findViewById(R.id.account_avatar);
+            TextView name = view.findViewById(R.id.account_item);
+            name.setTextColor(getResources().getColor(R.color.ui_text));
 
             if(position == 0) {
-                // "Add account" button
-                Drawable plusDrawable = ResourcesCompat.getDrawable(resources, R.drawable.ic_add, theme);
-                textview.setCompoundDrawables(plusDrawable, null, null, null);
-                textview.setText(R.string.main_add_account);
-                if(deleteButton != null) deleteButton.setVisibility(View.GONE);
-                // Only activate the listener behaviour when in drop-down mode
-                // or when there's no accounts
-                if(isDropDown || getCount() == 1) view.setOnClickListener(v-> createAccount());
+                avatar.setImageResource(R.drawable.ic_ui_plus_green);
+                avatar.setBackground(null);
+                avatar.setPadding(dp(5), dp(5), dp(5), dp(5));
+                name.setText(R.string.main_add_account);
+                // Only activate the listener behaviour when there's no account at all
+                if(getCount() == 1) view.setOnClickListener(v -> createAccount());
                 return;
             }
 
-            if(deleteButton != null) {
-                if(isDropDown) {
-                    deleteButton.setVisibility(View.VISIBLE);
-                    deleteButton.setOnClickListener((v)->showDeleteDialog(v.getContext(), position));
-                }else {
-                    deleteButton.setVisibility(View.GONE);
-                }
-            }
+            Account account = Objects.requireNonNull(getItem(position));
+            setAvatar(avatar, account);
+            name.setText(account.username);
+        }
 
+        /** The expanded list: avatar, status dot, name and either a check mark or a delete button. */
+        private void populateDropDown(View view, int position) {
+            ImageView avatar = view.findViewById(R.id.account_avatar);
+            View dot = view.findViewById(R.id.account_dot);
+            TextView name = view.findViewById(R.id.account_item);
+            ImageView check = view.findViewById(R.id.account_check);
+            ImageView deleteButton = view.findViewById(R.id.delete_account_button);
+
+            if(position == 0) {
+                // "Add account" button
+                avatar.setImageResource(R.drawable.ic_ui_plus_green);
+                avatar.setBackground(null);
+                avatar.setPadding(dp(4), dp(4), dp(4), dp(4));
+                dot.setVisibility(View.GONE);
+                check.setVisibility(View.GONE);
+                deleteButton.setVisibility(View.GONE);
+                name.setText(R.string.main_add_account);
+                name.setTextColor(getResources().getColor(R.color.ui_green_text));
+                view.setBackgroundResource(R.drawable.bg_row_add);
+                view.setOnClickListener(v -> createAccount());
+                return;
+            }
 
             Account account = Objects.requireNonNull(getItem(position));
+            boolean selected = position == mSelectedPosition;
 
-            int authTypeResource = account.authType.iconResource;
+            setAvatar(avatar, account);
+            name.setText(account.username);
+            name.setTextColor(getResources().getColor(R.color.ui_text));
+            dot.setVisibility(View.VISIBLE);
+            dot.setBackgroundResource(selected ? R.drawable.bg_circle_green : R.drawable.bg_circle_grey);
+            check.setVisibility(selected ? View.VISIBLE : View.GONE);
+            deleteButton.setVisibility(View.VISIBLE);
+            deleteButton.setOnClickListener((v) -> showDeleteDialog(v.getContext(), position));
+            view.setBackgroundResource(selected ? R.drawable.bg_row_selected : 0);
+        }
 
-            Drawable authType = null;
-            if(authTypeResource != 0) {
-                authType = ResourcesCompat.getDrawable(resources, authTypeResource, theme);
-            }
-
+        private void setAvatar(ImageView avatar, Account account) {
             int headCacheHash = System.identityHashCode(account);
             BitmapDrawable accountHead = mSkinHeadCache.get(headCacheHash);
             if (accountHead == null){
                 Bitmap accountSkinFace = account.getSkinFace();
-                accountHead = new BitmapDrawable(resources, toCircularBitmap(accountSkinFace));
+                if(accountSkinFace == null) {
+                    avatar.setImageResource(R.drawable.ic_ui_steve);
+                    avatar.setBackgroundResource(R.drawable.bg_circle_grey);
+                    avatar.setPadding(0, 0, 0, 0);
+                    return;
+                }
+                accountHead = new BitmapDrawable(getResources(), toCircularBitmap(accountSkinFace));
                 mSkinHeadCache.put(headCacheHash, accountHead);
             }
+            avatar.setBackgroundResource(R.drawable.bg_circle_grey);
+            avatar.setPadding(0, 0, 0, 0);
+            avatar.setImageDrawable(accountHead);
+        }
 
-            textview.setText(account.username);
-            // The chip shows a chevron, the drop-down shows the auth provider instead.
-            textview.setCompoundDrawablesRelative(accountHead, null, isDropDown ? authType : chevron, null);
+        private int dp(int value) {
+            return (int) (value * getResources().getDisplayMetrics().density + 0.5f);
         }
 
         /** Crop the skin face into a circle so it fits the rounded account chip. */

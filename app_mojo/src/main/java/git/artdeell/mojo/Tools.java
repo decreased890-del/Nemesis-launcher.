@@ -314,7 +314,9 @@ public final class Tools {
                 insetView.setPadding(0, 0, 0, 0);
                 v.setBackground(null);
             }
-            return WindowInsets.CONSUMED;
+            // When nothing was consumed here, let the content handle the remaining insets
+            // itself (the launcher pads its own root for the display cutout).
+            return insetMask == 0 ? windowInsets : WindowInsets.CONSUMED;
         });
         insetView.requestApplyInsets();
     }

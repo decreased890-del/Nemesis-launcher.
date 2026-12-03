@@ -2,6 +2,7 @@
 <androidx.constraintlayout.widget.ConstraintLayout
     xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/mojo_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@color/background_app">
@@ -35,7 +36,7 @@
         android:id="@+id/container_fragment"
         android:layout_width="0dp"
         android:layout_height="0dp"
-        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintBottom_toTopOf="@id/shell_footer_guide"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toEndOf="@id/sidebar"
         app:layout_constraintTop_toTopOf="parent" />
@@ -45,9 +46,66 @@
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:visibility="gone"
-        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintBottom_toTopOf="@id/shell_footer_guide"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toEndOf="@id/sidebar" />
+
+    <!-- Bottom strip shared by every launcher screen. -->
+    <androidx.constraintlayout.widget.Guideline
+        android:id="@+id/shell_footer_guide"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        app:layout_constraintGuide_end="@dimen/launcher_footer_strip" />
+
+    <LinearLayout
+        android:id="@+id/shell_footer"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="@dimen/launcher_content_margin"
+        android:layout_marginBottom="@dimen/launcher_footer_bottom"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintStart_toEndOf="@id/sidebar">
+
+        <ImageView
+            android:id="@+id/home_footer_cup"
+            android:layout_width="@dimen/launcher_footer_cup_width"
+            android:layout_height="@dimen/launcher_footer_cup_height"
+            android:contentDescription="@null"
+            android:src="@drawable/ic_footer_cup" />
+
+        <TextView
+            android:id="@+id/home_footer_edition"
+            style="@style/Nemesis.FooterText"
+            android:layout_marginStart="4dp"
+            android:text="@string/home_footer_edition" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/footer_more_button"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginEnd="@dimen/launcher_account_end"
+        android:layout_marginBottom="11dp"
+        android:clickable="true"
+        android:focusable="true"
+        android:orientation="vertical"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toEndOf="parent">
+
+        <TextView
+            style="@style/Nemesis.FooterText"
+            android:text="@string/home_footer_more"
+            android:textColor="@color/nemesis_footer_link" />
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:layout_marginTop="5dp"
+            android:background="@color/nemesis_footer_underline" />
+    </LinearLayout>
 
     <!-- Full-height navigation sidebar: wordmark, six destinations and the bed mascot. -->
     <LinearLayout
@@ -211,6 +269,9 @@
         android:layout_marginTop="@dimen/launcher_account_top"
         android:layout_marginEnd="@dimen/launcher_account_end"
         android:background="@null"
+        android:dropDownWidth="@dimen/launcher_account_dropdown_width"
+        android:dropDownVerticalOffset="2dp"
+        android:popupElevation="6dp"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintTop_toTopOf="parent" />
 
