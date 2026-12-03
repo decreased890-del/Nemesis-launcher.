@@ -1,156 +1,224 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- One row of the button mapping: name, current keys, and the editor that "Change" unfolds. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:layout_marginHorizontal="@dimen/padding_moderate"
-    android:layout_marginVertical="@dimen/padding_moderate"
-    android:orientation="vertical"
-    android:background="@drawable/bg_gamepad_mapping">
-    <androidx.constraintlayout.widget.ConstraintLayout
+    android:background="@drawable/bg_mapping_row"
+    android:orientation="vertical">
+
+    <LinearLayout
         android:id="@+id/controller_mapper_default_view"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:focusable="true">
+        android:layout_height="36dp"
+        android:clickable="true"
+        android:focusable="true"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="6dp"
+        android:paddingEnd="4dp">
 
-        <!-- Content description is set in ViewHolder -->
-        <ImageView
+        <TextView
             android:id="@+id/controller_mapper_button"
-            android:layout_width="55dp"
-            android:layout_height="55dp"
-            android:layout_marginStart="@dimen/padding_moderate"
-            android:layout_marginTop="@dimen/padding_small"
-            android:layout_marginBottom="@dimen/padding_small"
-            android:focusable="false"
-            app:layout_constraintBottom_toBottomOf="parent"
-            app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintTop_toTopOf="parent"
-            app:srcCompat="@drawable/button_a"
-            tools:ignore="ContentDescription" />
+            style="@style/Nemesis.Ui.Body"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:textSize="10.5sp"
+            tools:text="Button A" />
 
         <ImageView
-            android:id="@+id/controller_mapper_expand_button"
-            android:layout_width="@dimen/padding_large"
-            android:layout_height="@dimen/padding_large"
-            android:layout_marginEnd="@dimen/padding_heavy"
-            android:rotation="180"
-            android:focusable="false"
-            android:contentDescription="@string/controller_remapper_expand_entry"
-            app:layout_constraintBottom_toBottomOf="parent"
-            app:layout_constraintEnd_toEndOf="parent"
-            app:layout_constraintTop_toTopOf="parent"
-            app:srcCompat="@drawable/spinner_arrow" />
-        <!-- Set in code -->
+            android:layout_width="12dp"
+            android:layout_height="12dp"
+            android:layout_marginStart="6dp"
+            android:contentDescription="@null"
+            android:src="@drawable/ic_ui_arrow_right" />
+
         <TextView
             android:id="@+id/controller_mapper_keycode_label"
+            style="@style/Nemesis.Ui.Body"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_marginHorizontal="@dimen/padding_large"
-            android:maxLines="2"
-            android:minLines="1"
-            android:singleLine="false"
+            android:layout_marginStart="6dp"
+            android:layout_weight="1"
             android:ellipsize="end"
-            tools:text="MOUSE_LEFT"
-            app:layout_constraintBottom_toBottomOf="parent"
-            app:layout_constraintEnd_toStartOf="@+id/controller_mapper_expand_button"
-            app:layout_constraintStart_toEndOf="@+id/controller_mapper_button"
-            app:layout_constraintTop_toTopOf="parent" />
-    </androidx.constraintlayout.widget.ConstraintLayout>
-    <androidx.constraintlayout.widget.ConstraintLayout
+            android:singleLine="true"
+            android:textColor="@color/ui_text_secondary"
+            android:textSize="10.5sp"
+            tools:text="Space" />
+
+        <androidx.appcompat.widget.AppCompatButton
+            android:id="@+id/controller_mapper_expand_button"
+            style="@style/Nemesis.Ui.Button"
+            android:layout_width="wrap_content"
+            android:layout_height="22dp"
+            android:paddingStart="10dp"
+            android:paddingEnd="10dp"
+            android:text="@string/ui_controller_change"
+            android:textSize="9.5sp" />
+    </LinearLayout>
+
+    <LinearLayout
         android:id="@+id/controller_mapper_expanded_view"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_margin="@dimen/padding_medium"
+        android:orientation="vertical"
+        android:paddingStart="6dp"
+        android:paddingEnd="6dp"
+        android:paddingBottom="8dp"
         android:visibility="gone"
         tools:visibility="visible">
 
-        <Spinner
-            android:id="@+id/controller_mapper_key_spinner1"
-            android:layout_width="0dp"
-            android:layout_height="48dp"
-            android:layout_marginHorizontal="@dimen/padding_moderate"
-            android:background="@null"
-            app:layout_constraintTop_toTopOf="parent"
-            app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintEnd_toStartOf="@id/controller_mapper_plus_label1" />
-
-        <Spinner
-            android:id="@+id/controller_mapper_key_spinner2"
-            android:layout_width="0dp"
-            android:layout_height="48dp"
-            android:layout_marginHorizontal="@dimen/padding_moderate"
-            android:background="@null"
-            app:layout_constraintTop_toTopOf="parent"
-            app:layout_constraintEnd_toEndOf="parent"
-            app:layout_constraintStart_toEndOf="@id/controller_mapper_plus_label1"
-            />
-
-        <Spinner
-            android:id="@+id/controller_mapper_key_spinner3"
-            android:layout_width="0dp"
-            android:layout_height="48dp"
-            android:layout_marginTop="@dimen/padding_moderate"
-            android:layout_marginHorizontal="@dimen/padding_moderate"
-            android:background="@null"
-            app:layout_constraintTop_toBottomOf="@id/controller_mapper_key_spinner1"
-            app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintEnd_toStartOf="@id/controller_mapper_plus_label2"/>
-
-        <Spinner
-            android:id="@+id/controller_mapper_key_spinner4"
-            android:layout_width="0dp"
-            android:layout_height="48dp"
-            android:layout_marginTop="@dimen/padding_moderate"
-            android:layout_marginHorizontal="@dimen/padding_moderate"
-            android:background="@null"
-            app:layout_constraintTop_toBottomOf="@id/controller_mapper_key_spinner2"
-            app:layout_constraintEnd_toEndOf="parent"
-            app:layout_constraintStart_toEndOf="@id/controller_mapper_plus_label2"/>
-
-        <!-- A single "plus" sign does not need translation -->
-        <TextView
-            android:id="@+id/controller_mapper_plus_label1"
-            android:layout_width="wrap_content"
+        <LinearLayout
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="+"
-            android:textColor="@color/primary_text"
-            app:layout_constraintBottom_toBottomOf="@id/controller_mapper_key_spinner1"
-            app:layout_constraintEnd_toEndOf="@id/guideline3"
-            app:layout_constraintStart_toStartOf="@id/guideline3"
-            app:layout_constraintTop_toTopOf="@id/controller_mapper_key_spinner1"
-            tools:ignore="HardcodedText" />
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
 
-        <TextView
-            android:id="@+id/controller_mapper_plus_label2"
-            android:layout_width="wrap_content"
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/controller_mapper_caption1"
+                    style="@style/Nemesis.Ui.Meta"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:textColor="@color/ui_text_secondary"
+                    android:textSize="8.5sp"
+                    android:visibility="gone"
+                    tools:text="Up"
+                    tools:visibility="visible" />
+
+                <Spinner
+                    android:id="@+id/controller_mapper_key_spinner1"
+                    style="@style/Nemesis.Ui.Dropdown"
+                    android:layout_width="match_parent"
+                    android:layout_height="28dp" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/controller_mapper_plus_label1"
+                style="@style/Nemesis.Ui.Body"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="4dp"
+                android:layout_marginEnd="4dp"
+                android:text="+"
+                android:textColor="@color/ui_text_secondary"
+                tools:ignore="HardcodedText" />
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/controller_mapper_caption2"
+                    style="@style/Nemesis.Ui.Meta"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:textColor="@color/ui_text_secondary"
+                    android:textSize="8.5sp"
+                    android:visibility="gone"
+                    tools:text="Left" />
+
+                <Spinner
+                    android:id="@+id/controller_mapper_key_spinner2"
+                    style="@style/Nemesis.Ui.Dropdown"
+                    android:layout_width="match_parent"
+                    android:layout_height="28dp" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="+"
-            android:textColor="@color/primary_text"
-            app:layout_constraintBottom_toBottomOf="@id/controller_mapper_key_spinner3"
-            app:layout_constraintEnd_toEndOf="@id/guideline3"
-            app:layout_constraintStart_toStartOf="@id/guideline3"
-            app:layout_constraintTop_toTopOf="@id/controller_mapper_key_spinner3"
-            tools:ignore="HardcodedText" />
+            android:layout_marginTop="6dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
 
-        <androidx.constraintlayout.widget.Guideline
-            android:id="@+id/guideline3"
-            android:layout_width="wrap_content"
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/controller_mapper_caption3"
+                    style="@style/Nemesis.Ui.Meta"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:textColor="@color/ui_text_secondary"
+                    android:textSize="8.5sp"
+                    android:visibility="gone"
+                    tools:text="Down" />
+
+                <Spinner
+                    android:id="@+id/controller_mapper_key_spinner3"
+                    style="@style/Nemesis.Ui.Dropdown"
+                    android:layout_width="match_parent"
+                    android:layout_height="28dp" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/controller_mapper_plus_label2"
+                style="@style/Nemesis.Ui.Body"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="4dp"
+                android:layout_marginEnd="4dp"
+                android:text="+"
+                android:textColor="@color/ui_text_secondary"
+                tools:ignore="HardcodedText" />
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/controller_mapper_caption4"
+                    style="@style/Nemesis.Ui.Meta"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:textColor="@color/ui_text_secondary"
+                    android:textSize="8.5sp"
+                    android:visibility="gone"
+                    tools:text="Right" />
+
+                <Spinner
+                    android:id="@+id/controller_mapper_key_spinner4"
+                    style="@style/Nemesis.Ui.Dropdown"
+                    android:layout_width="match_parent"
+                    android:layout_height="28dp" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/controller_mapper_toggle_row"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="vertical"
-            app:layout_constraintGuide_percent="0.5" />
+            android:layout_marginTop="6dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
 
-        <androidx.appcompat.widget.SwitchCompat
-            android:id="@+id/controller_mapper_toggleable_switch"
-            android:layout_width="0dp"
-            android:layout_height="48dp"
-            android:text="@string/customctrl_toggle"
-            android:layout_marginTop="@dimen/padding_moderate"
-            android:layout_marginHorizontal="@dimen/padding_moderate"
-            android:paddingHorizontal="@dimen/padding_medium"
-            app:layout_constraintEnd_toEndOf="parent"
-            app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintTop_toBottomOf="@+id/controller_mapper_key_spinner3" />
-    </androidx.constraintlayout.widget.ConstraintLayout>
+            <TextView
+                style="@style/Nemesis.Ui.Body"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="@string/ui_controller_toggle"
+                android:textSize="10.5sp" />
+
+            <androidx.appcompat.widget.SwitchCompat
+                android:id="@+id/controller_mapper_toggleable_switch"
+                style="@style/Nemesis.Ui.Toggle"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content" />
+        </LinearLayout>
+    </LinearLayout>
 </LinearLayout>
-
