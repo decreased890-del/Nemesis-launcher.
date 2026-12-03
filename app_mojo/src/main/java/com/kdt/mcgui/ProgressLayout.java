@@ -245,9 +245,11 @@ public class ProgressLayout extends ConstraintLayout implements TaskCountListene
         if(mMinimized) {
             mCard.setVisibility(GONE);
             mPill.setVisibility(VISIBLE);
-            mPill.setText(cancelling
-                    ? R.string.ui_progress_cancelling
-                    : getContext().getString(R.string.progresslayout_tasks_in_progress, states.size()));
+            if(cancelling) {
+                mPill.setText(R.string.ui_progress_cancelling);
+            }else {
+                mPill.setText(getContext().getString(R.string.progresslayout_tasks_in_progress, states.size()));
+            }
         }else {
             mCard.setVisibility(VISIBLE);
             mPill.setVisibility(GONE);

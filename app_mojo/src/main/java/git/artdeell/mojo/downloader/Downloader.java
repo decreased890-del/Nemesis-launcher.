@@ -201,7 +201,7 @@ public class Downloader {
                 IOException exception = mThreadException.get();
                 if(exception != null) throw exception;
                 reportCountProgress(R.string.newerdl_inserting_metadata_count, reducedList.size());
-                publishSnapshot(downloads);
+                publishSnapshot(metadata);
             }
         }
     }
