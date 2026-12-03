@@ -1,5 +1,6 @@
 package git.artdeell.mojo.utils;
 
+import android.app.Dialog;
 import android.content.ContentResolver;
 import android.content.Context;
 import android.graphics.Bitmap;
@@ -8,16 +9,15 @@ import android.graphics.BitmapRegionDecoder;
 import android.net.Uri;
 import android.util.Log;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.Window;
-import android.view.WindowManager;
 import android.widget.Toast;
-import android.widget.ToggleButton;
 
 import androidx.activity.result.ActivityResultCaller;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
-import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.appcompat.widget.SwitchCompat;
 import androidx.fragment.app.Fragment;
 
 import git.artdeell.mojo.MojoApplication;
@@ -55,22 +55,25 @@ public class CropperUtils {
     private static void openCropperDialog(Context context, Uri selectedUri,
                                           final CropperReceiver cropperReceiver) {
         ContentResolver contentResolver = context.getContentResolver();
-        AlertDialog dialog = new AlertDialog.Builder(context)
-                .setTitle(R.string.cropper_title)
-                .setView(R.layout.dialog_cropper)
-                .setPositiveButton(android.R.string.ok, null)
-                .setNegativeButton(android.R.string.cancel, null)
-                .show();
+        Dialog dialog = new Dialog(context, R.style.Nemesis_Ui_Dialog);
+        dialog.setContentView(R.layout.dialog_cropper);
+        Window dialogWindow = dialog.getWindow();
+        if (dialogWindow != null) {
+            dialogWindow.setLayout(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        }
+        dialog.show();
+
         CropperView cropImageView = dialog.findViewById(R.id.crop_dialog_view);
         View finishProgressBar = dialog.findViewById(R.id.crop_dialog_progressbar);
         assert cropImageView != null;
         assert finishProgressBar != null;
         bindViews(dialog, cropImageView);
         cropImageView.setAspectRatio(cropperReceiver.getAspectRatio());
-        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
+        dialog.findViewById(R.id.crop_dialog_save).setOnClickListener(v->{
             dialog.dismiss();
             cropperReceiver.onCropped(cropImageView.crop(cropperReceiver.getTargetMaxSide()));
         });
+        dialog.findViewById(R.id.crop_dialog_cancel).setOnClickListener(v-> dialog.dismiss());
         MojoApplication.sExecutorService.execute(()->{
             CropperBehaviour cropperBehaviour = null;
             try {
@@ -83,17 +86,7 @@ public class CropperUtils {
         });
     }
 
-    // Fixes the chin that the dialog has on my huawei fon
-    private static void fixDialogHeight(AlertDialog dialog) {
-        Window dialogWindow = dialog.getWindow();
-        if(dialogWindow != null)
-            dialogWindow.setLayout(
-                    WindowManager.LayoutParams.MATCH_PARENT, // width
-                    WindowManager.LayoutParams.WRAP_CONTENT  // height
-            );
-    }
-
-    private static void finishSetup(AlertDialog dialog, View progressBar,
+    private static void finishSetup(Dialog dialog, View progressBar,
                                     CropperView cropImageView, CropperBehaviour cropperBehaviour) {
         if(cropperBehaviour == null) {
             dialog.dismiss();
@@ -102,10 +95,7 @@ public class CropperUtils {
         progressBar.setVisibility(View.GONE);
         cropImageView.setCropperBehaviour(cropperBehaviour);
         cropperBehaviour.applyImage();
-        cropImageView.post(()->{
-            fixDialogHeight(dialog);
-            cropImageView.requestLayout();
-        });
+        cropImageView.post(cropImageView::requestLayout);
     }
 
 
@@ -137,18 +127,18 @@ public class CropperUtils {
         }
     }
 
-    private static void bindViews(AlertDialog alertDialog, CropperView imageCropperView) {
-        ToggleButton horizontalLock = alertDialog.findViewById(R.id.crop_dialog_hlock);
-        ToggleButton verticalLock = alertDialog.findViewById(R.id.crop_dialog_vlock);
-        View reset = alertDialog.findViewById(R.id.crop_dialog_reset);
+    private static void bindViews(Dialog dialog, CropperView imageCropperView) {
+        SwitchCompat horizontalLock = dialog.findViewById(R.id.crop_dialog_hlock);
+        SwitchCompat verticalLock = dialog.findViewById(R.id.crop_dialog_vlock);
+        View reset = dialog.findViewById(R.id.crop_dialog_reset);
         assert horizontalLock != null;
         assert verticalLock != null;
         assert reset != null;
-        horizontalLock.setOnClickListener(v->
-                imageCropperView.horizontalLock = horizontalLock.isChecked()
+        horizontalLock.setOnCheckedChangeListener((buttonView, isChecked) ->
+                imageCropperView.horizontalLock = isChecked
         );
-        verticalLock.setOnClickListener(v->
-                imageCropperView.verticalLock = verticalLock.isChecked()
+        verticalLock.setOnCheckedChangeListener((buttonView, isChecked) ->
+                imageCropperView.verticalLock = isChecked
         );
         reset.setOnClickListener(v->
             imageCropperView.resetTransforms()

@@ -921,4 +921,9 @@
     <string name="ui_quick_virtual_mouse">Virtual Mouse</string>
     <string name="ui_quick_restart_hint">Applies after the game restarts</string>
     <string name="ui_quick_no_log">There is no log file yet</string>
+    <string name="ui_crop_title">Crop Image</string>
+    <string name="ui_crop_lock_horizontal">Horizontal Lock</string>
+    <string name="ui_crop_lock_vertical">Vertical Lock</string>
+    <string name="ui_crop_save">Save</string>
+    <string name="ui_crop_cancel">Cancel</string>
 </resources>
