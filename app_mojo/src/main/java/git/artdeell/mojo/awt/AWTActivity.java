@@ -76,6 +76,7 @@ public class AWTActivity extends BaseActivity implements View.OnTouchListener {
             File latestLogFile = new File(Tools.DIR_GAME_HOME, "latestlog.txt");
             if (!latestLogFile.exists() && !latestLogFile.createNewFile())
                 throw new IOException("Failed to create a new log file");
+            Logger.setLogFile(latestLogFile.getAbsolutePath());
             Logger.begin(latestLogFile.getAbsolutePath());
         }catch (IOException e) {
             Tools.showError(this, e, true);

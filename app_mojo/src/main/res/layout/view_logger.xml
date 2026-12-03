@@ -1,72 +1,142 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Log viewer: level chips, search, actions and the log itself. -->
 <merge xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:app="http://schemas.android.com/apk/res-auto">
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools">
 
-    <View
-        android:id="@+id/top_log_view"
-        android:layout_width="match_parent"
-        android:layout_height="70dp"
-        android:background="#F7FFFFFF"
-        app:layout_constraintTop_toTopOf="parent" />
-
-    <TextView
-        android:id="@+id/log_title"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:paddingHorizontal="25dp"
-        android:text="@string/log_view_label_log_output"
-        android:textAppearance="?android:attr/textAppearanceMedium"
-        app:layout_constraintBottom_toBottomOf="@+id/top_log_view"
-        app:layout_constraintStart_toStartOf="@+id/top_log_view"
-        app:layout_constraintTop_toTopOf="parent" />
-
-    <ToggleButton
-        android:id="@+id/content_log_toggle_autoscroll"
-        android:layout_width="wrap_content"
-        android:layout_height="0dp"
-        android:layout_marginHorizontal="10dp"
-        android:textOff="@string/log_view_button_scroll_off"
-        android:textOn="@string/log_view_button_scroll_on"
-        app:layout_constraintBottom_toBottomOf="@+id/top_log_view"
-        app:layout_constraintEnd_toStartOf="@+id/content_log_toggle_log"
-        app:layout_constraintTop_toTopOf="parent"/>
-
-    <ToggleButton
-        android:id="@+id/content_log_toggle_log"
-        android:layout_width="wrap_content"
-        android:layout_height="0dp"
-        android:layout_marginHorizontal="10dp"
-        android:textOff="@string/log_view_button_output_off"
-        android:textOn="@string/log_view_button_output_on"
-        app:layout_constraintBottom_toBottomOf="@+id/top_log_view"
-        app:layout_constraintEnd_toStartOf="@+id/log_view_cancel"
-        app:layout_constraintTop_toTopOf="parent" />
-
-    <ImageButton
-        android:id="@+id/log_view_cancel"
-        android:layout_width="70dp"
-        android:layout_height="70dp"
-        android:scaleType="centerCrop"
-        android:src="@android:drawable/ic_delete"
-        app:layout_constraintBottom_toBottomOf="@+id/top_log_view"
+    <LinearLayout
+        android:id="@+id/log_toolbar"
+        android:layout_width="0dp"
+        android:layout_height="44dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="14dp"
+        android:paddingEnd="14dp"
         app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintTop_toTopOf="parent" />
-
-    <com.kdt.DefocusableScrollView
-        android:id="@+id/content_log_scroll"
-        android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:alpha="0.8"
-        android:background="#FFF7F4EF"
-        app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintTop_toBottomOf="@+id/top_log_view">
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent">
 
         <TextView
-            android:id="@+id/content_log_view"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:textIsSelectable="true"/>
+            android:id="@+id/log_chip_all"
+            style="@style/Nemesis.Ui.Chip"
+            android:layout_width="wrap_content"
+            android:layout_height="28dp"
+            android:text="@string/ui_log_chip_all"
+            android:textSize="10.5sp" />
 
-    </com.kdt.DefocusableScrollView>
+        <TextView
+            android:id="@+id/log_chip_info"
+            style="@style/Nemesis.Ui.Chip"
+            android:layout_width="wrap_content"
+            android:layout_height="28dp"
+            android:layout_marginStart="8dp"
+            android:text="@string/ui_log_chip_info"
+            android:textSize="10.5sp" />
 
+        <TextView
+            android:id="@+id/log_chip_warn"
+            style="@style/Nemesis.Ui.Chip"
+            android:layout_width="wrap_content"
+            android:layout_height="28dp"
+            android:layout_marginStart="8dp"
+            android:text="@string/ui_log_chip_warn"
+            android:textSize="10.5sp" />
+
+        <TextView
+            android:id="@+id/log_chip_error"
+            style="@style/Nemesis.Ui.Chip"
+            android:layout_width="wrap_content"
+            android:layout_height="28dp"
+            android:layout_marginStart="8dp"
+            android:text="@string/ui_log_chip_error"
+            android:textSize="10.5sp" />
+
+        <View
+            android:layout_width="0dp"
+            android:layout_height="1dp"
+            android:layout_weight="1" />
+
+        <EditText
+            android:id="@+id/log_search"
+            android:layout_width="190dp"
+            android:layout_height="28dp"
+            android:background="@drawable/bg_search"
+            android:drawableStart="@drawable/ic_ui_search_s"
+            android:drawablePadding="6dp"
+            android:hint="@string/ui_log_search_hint"
+            android:imeOptions="flagNoExtractUi"
+            android:inputType="text"
+            android:maxLines="1"
+            android:paddingStart="10dp"
+            android:paddingEnd="10dp"
+            android:textColor="@color/ui_text"
+            android:textColorHint="@color/ui_text_hint"
+            android:textSize="10.5sp"
+            tools:ignore="Autofill" />
+
+        <ImageButton
+            android:id="@+id/log_copy"
+            android:layout_width="28dp"
+            android:layout_height="28dp"
+            android:layout_marginStart="8dp"
+            android:background="@drawable/bg_circle_white"
+            android:contentDescription="@string/ui_log_copy"
+            android:padding="7dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_ui_copy" />
+
+        <ImageButton
+            android:id="@+id/log_share"
+            android:layout_width="28dp"
+            android:layout_height="28dp"
+            android:layout_marginStart="8dp"
+            android:background="@drawable/bg_circle_white"
+            android:contentDescription="@string/ui_log_share"
+            android:padding="7dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_ui_share" />
+
+        <ImageButton
+            android:id="@+id/log_clear"
+            android:layout_width="28dp"
+            android:layout_height="28dp"
+            android:layout_marginStart="8dp"
+            android:background="@drawable/bg_circle_white"
+            android:contentDescription="@string/ui_log_clear"
+            android:padding="7dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_ui_trash" />
+
+        <ImageButton
+            android:id="@+id/log_close"
+            android:layout_width="28dp"
+            android:layout_height="28dp"
+            android:layout_marginStart="8dp"
+            android:background="@drawable/bg_circle_white"
+            android:contentDescription="@string/ui_log_close"
+            android:padding="7dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_ui_close" />
+    </LinearLayout>
+
+    <androidx.recyclerview.widget.RecyclerView
+        android:id="@+id/log_list"
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        android:layout_marginStart="12dp"
+        android:layout_marginTop="6dp"
+        android:layout_marginEnd="12dp"
+        android:layout_marginBottom="10dp"
+        android:background="@drawable/bg_card_white"
+        android:clipToPadding="false"
+        android:paddingTop="6dp"
+        android:paddingBottom="6dp"
+        android:scrollbarSize="3dp"
+        android:scrollbarThumbVertical="@color/ui_track"
+        android:scrollbars="vertical"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@id/log_toolbar"
+        tools:listitem="@layout/item_log_line" />
 </merge>

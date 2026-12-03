@@ -818,4 +818,18 @@
     <string name="ui_progress_step_natives">Natives</string>
     <string name="ui_progress_step_runtime">Runtime</string>
     <string name="ui_progress_step_counts">%1$s (%2$d/%3$d)</string>
+    <string name="ui_log_chip_all">All</string>
+    <string name="ui_log_chip_info">INFO</string>
+    <string name="ui_log_chip_warn">WARN</string>
+    <string name="ui_log_chip_error">ERROR</string>
+    <string name="ui_log_search_hint">Search logs...</string>
+    <string name="ui_log_copy">Copy logs</string>
+    <string name="ui_log_share">Share logs</string>
+    <string name="ui_log_clear">Clear logs</string>
+    <string name="ui_log_close">Close</string>
+    <string name="ui_log_copied">Logs copied to the clipboard</string>
+    <string name="ui_crash_title">Nemesis Launcher Crashed</string>
+    <string name="ui_crash_copy">Copy</string>
+    <string name="ui_crash_share">Share</string>
+    <string name="ui_crash_copied">Crash report copied to the clipboard</string>
 </resources>
