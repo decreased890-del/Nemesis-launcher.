@@ -150,8 +150,10 @@ public class LauncherPreferenceJavaFragment extends SettingsTabFragment {
         mRuntimeIndex = selectedIndex;
 
         mRuntimeSpinner.setOnItemSelectedListener(null);
-        mRuntimeSpinner.setAdapter(new ArrayAdapter<>(requireContext(), R.layout.item_dropdown_value,
-                android.R.id.text1, R.layout.item_simple_list_1, labels));
+        ArrayAdapter<String> adapter = new ArrayAdapter<>(requireContext(),
+                R.layout.item_dropdown_value, R.layout.item_simple_list_1, labels);
+        adapter.setDropDownViewResource(R.layout.item_simple_list_1);
+        mRuntimeSpinner.setAdapter(adapter);
         mRuntimeSpinner.setSelection(selectedIndex, false);
         mRuntimeSpinner.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
             @Override

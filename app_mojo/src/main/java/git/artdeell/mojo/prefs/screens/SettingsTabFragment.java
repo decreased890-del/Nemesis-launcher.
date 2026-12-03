@@ -44,6 +44,7 @@ public abstract class SettingsTabFragment extends Fragment {
         public final SeekBar seekBar;
         public final Spinner spinner;
         public final TextView value;
+        private CompoundButton.OnCheckedChangeListener listener;
 
         Row(View divider, View view, SwitchCompat toggle, SeekBar seekBar, Spinner spinner, TextView value) {
             this.divider = divider;
@@ -52,6 +53,11 @@ public abstract class SettingsTabFragment extends Fragment {
             this.seekBar = seekBar;
             this.spinner = spinner;
             this.value = value;
+        }
+
+        void setToggleListener(CompoundButton.OnCheckedChangeListener listener) {
+            this.listener = listener;
+            toggle.setOnCheckedChangeListener(listener);
         }
 
         public void setVisible(boolean visible) {
@@ -70,7 +76,6 @@ public abstract class SettingsTabFragment extends Fragment {
         /** Changes the state of the switch without firing its listener. */
         public void setCheckedSilently(boolean checked) {
             if (toggle == null) return;
-            CompoundButton.OnCheckedChangeListener listener = toggle.getOnCheckedChangeListener();
             toggle.setOnCheckedChangeListener(null);
             toggle.setChecked(checked);
             toggle.setOnCheckedChangeListener(listener);
@@ -112,13 +117,14 @@ public abstract class SettingsTabFragment extends Fragment {
         ((TextView) row.findViewById(R.id.row_title)).setText(title);
         SwitchCompat toggle = row.findViewById(R.id.row_switch);
         toggle.setChecked(prefs().getBoolean(key, defaultValue));
-        toggle.setOnCheckedChangeListener((button, checked) -> {
+        Row result = addRow(parent, row, toggle, null, null, null, true);
+        result.setToggleListener((button, checked) -> {
             prefs().edit().putBoolean(key, checked).apply();
             reloadPreferences();
             if (onChanged != null) onChanged.run();
         });
         row.setOnClickListener(v -> toggle.setChecked(!toggle.isChecked()));
-        return addRow(parent, row, toggle, null, null, null, true);
+        return result;
     }
 
     /** Adds a switch card whose state is not stored in the preferences. */
@@ -128,9 +134,10 @@ public abstract class SettingsTabFragment extends Fragment {
         ((TextView) row.findViewById(R.id.row_title)).setText(title);
         SwitchCompat toggle = row.findViewById(R.id.row_switch);
         toggle.setChecked(checked);
-        toggle.setOnCheckedChangeListener(listener);
+        Row result = addRow(parent, row, toggle, null, null, null, false);
+        result.setToggleListener(listener);
         row.setOnClickListener(v -> toggle.setChecked(!toggle.isChecked()));
-        return addRow(parent, row, toggle, null, null, null, false);
+        return result;
     }
 
     /** Adds a switch card bound to a boolean preference. */
@@ -181,8 +188,10 @@ public abstract class SettingsTabFragment extends Fragment {
         View row = inflate(parent, R.layout.item_settings_row_dropdown);
         ((TextView) row.findViewById(R.id.row_title)).setText(title);
         Spinner spinner = row.findViewById(R.id.row_spinner);
-        spinner.setAdapter(new ArrayAdapter<>(requireContext(), R.layout.item_dropdown_value,
-                android.R.id.text1, R.layout.item_simple_list_1, labels));
+        ArrayAdapter<String> adapter = new ArrayAdapter<>(requireContext(),
+                R.layout.item_dropdown_value, R.layout.item_simple_list_1, labels);
+        adapter.setDropDownViewResource(R.layout.item_simple_list_1);
+        spinner.setAdapter(adapter);
 
         final int[] lastIndex = {indexOf(values, selected)};
         spinner.setSelection(lastIndex[0], false);
