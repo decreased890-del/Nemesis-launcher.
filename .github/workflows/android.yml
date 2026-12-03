@@ -119,7 +119,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -x
-          gh release create preview             --prerelease             --title "Nemesis Launcher Preview"             --notes "Nemesis Launcher cinematic UI preview build.\nBranch: ${{ github.ref_name }}\nCommit: ${{ github.sha }}"             out/app-debug-full.apk             out/app-debug-noruntime.apk
+          gh release delete preview --yes --cleanup-tag || true
+          gh release create preview --prerelease --target "${{ github.sha }}" --title "Nemesis Launcher Preview" --notes "Nemesis Launcher clean-light UI build.\nBranch: ${{ github.ref_name }}\nCommit: ${{ github.sha }}" out/app-debug-full.apk out/app-debug-noruntime.apk
 
       - name: Release Nightly APK
         if: github.repository_owner == 'MojoLauncher' && github.ref_name == 'v3_openjdk'
