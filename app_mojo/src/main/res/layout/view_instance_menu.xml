@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Overflow menu of an instance card. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="@drawable/bg_dialog_card"
+    android:orientation="vertical"
+    android:padding="5dp">
+
+    <TextView
+        android:id="@+id/instance_menu_edit"
+        style="@style/Nemesis.Ui.Body"
+        android:layout_width="match_parent"
+        android:layout_height="30dp"
+        android:background="?attr/selectableItemBackground"
+        android:drawablePadding="8dp"
+        android:gravity="center_vertical"
+        android:paddingStart="9dp"
+        android:paddingEnd="9dp"
+        android:text="@string/ui_instance_edit"
+        app:drawableStartCompat="@drawable/ic_ui_pencil_s"
+        xmlns:app="http://schemas.android.com/apk/res-auto" />
+
+    <TextView
+        android:id="@+id/instance_menu_delete"
+        style="@style/Nemesis.Ui.Body"
+        android:layout_width="match_parent"
+        android:layout_height="30dp"
+        android:background="?attr/selectableItemBackground"
+        android:drawablePadding="8dp"
+        android:gravity="center_vertical"
+        android:paddingStart="9dp"
+        android:paddingEnd="9dp"
+        android:text="@string/ui_instance_delete"
+        android:textColor="@color/ui_danger"
+        app:drawableStartCompat="@drawable/ic_ui_trash_red"
+        xmlns:app="http://schemas.android.com/apk/res-auto" />
+</LinearLayout>

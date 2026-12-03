@@ -118,10 +118,18 @@ public class Instances {
      * @param instance new selected instance
      */
     public static void setSelectedInstance(DisplayInstance instance) {
+        setSelectedInstanceRoot(instance.mInstanceRoot.getName());
+    }
+
+    /**
+     * Select the instance stored in the directory with the given name.
+     * @param directoryName name of the instance directory
+     */
+    public static void setSelectedInstanceRoot(String directoryName) {
         LauncherPreferences.DEFAULT_PREF.edit()
                 .putString(
                         LauncherPreferences.PREF_KEY_CURRENT_INSTANCE,
-                        instance.mInstanceRoot.getName()
+                        directoryName
                 ).apply();
     }
 

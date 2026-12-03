@@ -1,0 +1,90 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- "Select Instance" screen: title, create button, search field and a two column grid of cards. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:paddingStart="@dimen/launcher_content_margin"
+    android:paddingTop="@dimen/launcher_content_top"
+    android:paddingEnd="@dimen/launcher_content_margin">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <TextView
+            android:id="@+id/instance_list_title"
+            style="@style/Nemesis.Ui.Title"
+            android:layout_width="0dp"
+            android:layout_weight="1"
+            android:text="@string/ui_select_instance"
+            android:textSize="23sp" />
+
+        <androidx.appcompat.widget.AppCompatButton
+            android:id="@+id/instance_list_create"
+            style="@style/Nemesis.Ui.Button"
+            android:layout_width="wrap_content"
+            android:layout_height="26dp"
+            android:drawableStart="@drawable/ic_ui_plus_white"
+            android:drawablePadding="6dp"
+            android:paddingStart="12dp"
+            android:paddingEnd="14dp"
+            android:text="@string/ui_create_instance"
+            android:textSize="10.5sp" />
+    </LinearLayout>
+
+    <EditText
+        android:id="@+id/instance_list_search"
+        android:layout_width="match_parent"
+        android:layout_height="24dp"
+        android:layout_marginTop="12dp"
+        android:background="@drawable/bg_search"
+        android:drawableStart="@drawable/ic_ui_search_s"
+        android:drawablePadding="8dp"
+        android:hint="@string/ui_search_instances"
+        android:imeOptions="flagNoExtractUi"
+        android:inputType="text"
+        android:maxLines="1"
+        android:paddingStart="11dp"
+        android:paddingEnd="11dp"
+        android:textColor="@color/ui_text"
+        android:textColorHint="@color/ui_text_hint"
+        android:textSize="@dimen/ui_body"
+        tools:ignore="Autofill" />
+
+    <com.kdt.DefocusableScrollView
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_marginTop="15dp"
+        android:layout_weight="1"
+        android:clipToPadding="false"
+        android:paddingBottom="10dp"
+        android:scrollbars="none">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
+
+            <GridLayout
+                android:id="@+id/instance_list_grid"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:columnCount="2"
+                android:orientation="horizontal" />
+
+            <TextView
+                android:id="@+id/instance_list_empty"
+                style="@style/Nemesis.Ui.Meta"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="24dp"
+                android:gravity="center"
+                android:text="@string/ui_no_instances"
+                android:visibility="gone" />
+        </LinearLayout>
+    </com.kdt.DefocusableScrollView>
+</LinearLayout>

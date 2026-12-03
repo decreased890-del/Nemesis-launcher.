@@ -36,6 +36,8 @@ import git.artdeell.mojo.extra.ExtraCore;
 import git.artdeell.mojo.extra.ExtraListener;
 import git.artdeell.mojo.contracts.OpenDocumentWithExtension;
 import git.artdeell.mojo.fragments.GamepadMapperFragment;
+import git.artdeell.mojo.fragments.InstanceEditorFragment;
+import git.artdeell.mojo.fragments.InstanceListFragment;
 import git.artdeell.mojo.fragments.MainMenuFragment;
 import git.artdeell.mojo.fragments.MicrosoftLoginFragment;
 import git.artdeell.mojo.fragments.ProfileTypeSelectFragment;
@@ -435,8 +437,8 @@ public class LauncherActivity extends BaseActivity {
             swapNavFragment(SearchModFragment.class, SearchModFragment.TAG, modpackArguments(true));
         });
         findViewById(R.id.nav_worlds_button).setOnClickListener(v -> {
-            if(getCurrentFragment() instanceof ProfileTypeSelectFragment) return;
-            swapNavFragment(ProfileTypeSelectFragment.class, ProfileTypeSelectFragment.TAG, null);
+            if(getCurrentFragment() instanceof InstanceListFragment) return;
+            swapNavFragment(InstanceListFragment.class, InstanceListFragment.TAG, null);
         });
         findViewById(R.id.nav_mods_button).setOnClickListener(v -> {
             if(isBrowsing(false)) return;
@@ -475,7 +477,9 @@ public class LauncherActivity extends BaseActivity {
         int activeId = R.id.nav_home_button;
         if(fragment instanceof LauncherPreferenceFragment) {
             activeId = R.id.nav_settings_button;
-        } else if(fragment instanceof ProfileTypeSelectFragment) {
+        } else if(fragment instanceof InstanceListFragment
+                || fragment instanceof ProfileTypeSelectFragment
+                || fragment instanceof InstanceEditorFragment) {
             activeId = R.id.nav_worlds_button;
         } else if(fragment instanceof SearchModFragment) {
             activeId = ((SearchModFragment) fragment).isModpack()

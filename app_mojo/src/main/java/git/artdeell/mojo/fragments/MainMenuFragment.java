@@ -105,13 +105,14 @@ public class MainMenuFragment extends Fragment {
         });
 
         editProfileButton.setOnClickListener(v -> mVersionSpinner.openProfileEditor(requireActivity()));
-        addInstanceButton.setOnClickListener(v -> openInstanceList());
+        addInstanceButton.setOnClickListener(v -> Tools.swapFragment(requireActivity(),
+                ProfileTypeSelectFragment.class, ProfileTypeSelectFragment.TAG, null));
         viewAllButton.setOnClickListener(v -> openInstanceList());
         playButton.setOnClickListener(v -> ExtraCore.setValue(ExtraConstants.LAUNCH_GAME, true));
     }
 
     private void openInstanceList() {
-        Tools.swapFragment(requireActivity(), ProfileTypeSelectFragment.class, ProfileTypeSelectFragment.TAG, null);
+        Tools.swapFragment(requireActivity(), InstanceListFragment.class, InstanceListFragment.TAG, null);
     }
 
     private String displayVersion(String versionId) {

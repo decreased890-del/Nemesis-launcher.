@@ -1,238 +1,308 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- "Edit Instance" screen. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@drawable/bg_screen_panel"
-    android:orientation="vertical">
-
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1"
-        android:baselineAligned="false"
-        android:orientation="horizontal"
-        android:padding="@dimen/padding_large">
-
-        <!-- Identity / icon -->
-        <LinearLayout
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_weight="0.8"
-            android:background="@drawable/bg_glass_card"
-            android:gravity="center_horizontal"
-            android:orientation="vertical"
-            android:padding="@dimen/padding_large">
-
-            <TextView
-                style="@style/Nemesis.SectionTitle"
-                android:text="@string/profiles_profile_name" />
-
-            <FrameLayout
-                android:layout_width="@dimen/_100sdp"
-                android:layout_height="@dimen/_100sdp"
-                android:layout_marginTop="@dimen/padding_large">
-
-                <ImageView
-                    android:id="@+id/vprof_editor_instance_icon"
-                    android:layout_width="match_parent"
-                    android:layout_height="match_parent"
-                    android:background="@drawable/bg_outline_button"
-                    android:contentDescription="@string/profiles_profile_icon"
-                    android:padding="@dimen/profile_editor_image_padding"
-                    tools:src="@tools:sample/avatars" />
-
-                <ImageView
-                    android:layout_width="@dimen/_20sdp"
-                    android:layout_height="@dimen/_20sdp"
-                    android:layout_gravity="bottom|end"
-                    android:background="@drawable/background_icon_edit"
-                    android:contentDescription="@null"
-                    android:padding="@dimen/_2sdp"
-                    android:src="@drawable/ic_px_edit"
-                    app:tint="@color/nemesis_amber" />
-            </FrameLayout>
-
-            <EditText
-                android:id="@+id/vprof_editor_instance_name"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="@dimen/padding_large"
-                android:background="@drawable/background_line"
-                android:ems="10"
-                android:hint="@string/unnamed"
-                android:inputType="textPersonName"
-                android:paddingHorizontal="@dimen/padding_heavy"
-                android:textAlignment="center"
-                android:textColor="@color/primary_text"
-                android:textSize="@dimen/_13ssp" />
-
-            <CheckBox
-                android:id="@+id/vprof_editor_data_checkbox_container"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="@dimen/padding_heavy"
-                android:background="@drawable/background_line"
-                android:button="@null"
-                android:drawableEnd="?android:attr/listChoiceIndicatorMultiple"
-                android:paddingHorizontal="@dimen/padding_heavy"
-                android:text="@string/instance_shared_data_off"
-                android:textColor="@color/checkbox_text_color"
-                android:textSize="@dimen/_11ssp" />
-        </LinearLayout>
-
-        <!-- Configuration -->
-        <ScrollView
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_marginStart="@dimen/padding_large"
-            android:layout_weight="1.4"
-            android:scrollbars="none">
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:background="@drawable/bg_glass_card"
-                android:orientation="vertical"
-                android:padding="@dimen/padding_large">
-
-                <TextView
-                    style="@style/Nemesis.SectionTitle"
-                    android:text="@string/profiles_profile_version" />
-
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="@dimen/padding_moderate"
-                    android:orientation="horizontal">
-
-                    <TextView
-                        android:id="@+id/vprof_editor_version_spinner"
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:background="@drawable/background_line"
-                        android:hint="@string/version_select_hint"
-                        android:paddingHorizontal="@dimen/padding_heavy"
-                        android:paddingVertical="@dimen/padding_moderate"
-                        android:textColor="@color/primary_text"
-                        android:textSize="@dimen/_13ssp" />
-
-                    <Button
-                        android:id="@+id/vprof_editor_version_button"
-                        android:layout_width="wrap_content"
-                        android:layout_height="match_parent"
-                        android:layout_marginStart="@dimen/padding_moderate"
-                        android:text="@string/global_select"
-                        android:textColor="@color/on_amber" />
-                </LinearLayout>
-
-                <TextView
-                    style="@style/Nemesis.SectionTitle"
-                    android:layout_marginTop="@dimen/padding_large"
-                    android:text="@string/default_control" />
-
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="@dimen/padding_moderate"
-                    android:orientation="horizontal">
-
-                    <TextView
-                        android:id="@+id/vprof_editor_ctrl_spinner"
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:background="@drawable/background_line"
-                        android:hint="@string/use_global_default"
-                        android:paddingHorizontal="@dimen/padding_heavy"
-                        android:paddingVertical="@dimen/padding_moderate"
-                        android:textColor="@color/primary_text"
-                        android:textSize="@dimen/_13ssp" />
-
-                    <Button
-                        android:id="@+id/vprof_editor_ctrl_button"
-                        android:layout_width="wrap_content"
-                        android:layout_height="match_parent"
-                        android:layout_marginStart="@dimen/padding_moderate"
-                        android:text="@string/global_select"
-                        android:textColor="@color/on_amber" />
-                </LinearLayout>
-
-                <TextView
-                    style="@style/Nemesis.SectionTitle"
-                    android:layout_marginTop="@dimen/padding_large"
-                    android:text="@string/pedit_java_runtime" />
-
-                <Spinner
-                    android:id="@+id/vprof_editor_spinner_runtime"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="@dimen/padding_moderate"
-                    android:background="@drawable/background_line"
-                    android:paddingVertical="@dimen/padding_moderate"
-                    android:spinnerMode="dropdown" />
-
-                <TextView
-                    style="@style/Nemesis.SectionTitle"
-                    android:layout_marginTop="@dimen/padding_large"
-                    android:text="@string/pedit_renderer" />
-
-                <Spinner
-                    android:id="@+id/vprof_editor_instance_renderer"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="@dimen/padding_moderate"
-                    android:background="@drawable/background_line"
-                    android:dropDownWidth="match_parent"
-                    android:paddingVertical="@dimen/padding_moderate"
-                    android:spinnerMode="dropdown" />
-
-                <TextView
-                    style="@style/Nemesis.SectionTitle"
-                    android:layout_marginTop="@dimen/padding_large"
-                    android:text="@string/pvc_jvmArgs" />
-
-                <EditText
-                    android:id="@+id/vprof_editor_jre_args"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="@dimen/padding_moderate"
-                    android:background="@drawable/background_line"
-                    android:ems="10"
-                    android:hint="@string/use_global_default"
-                    android:inputType="text"
-                    android:paddingHorizontal="@dimen/padding_heavy"
-                    android:paddingVertical="@dimen/padding_moderate"
-                    android:textColor="@color/primary_text"
-                    android:textSize="@dimen/_13ssp" />
-            </LinearLayout>
-        </ScrollView>
-    </LinearLayout>
+    android:orientation="vertical"
+    android:paddingStart="@dimen/launcher_content_margin"
+    android:paddingTop="@dimen/ui_back_top"
+    android:paddingEnd="@dimen/launcher_content_margin">
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:background="@color/background_bottom_bar"
-        android:gravity="end"
-        android:orientation="horizontal"
-        android:padding="@dimen/padding_moderate">
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
 
-        <com.kdt.mcgui.MineButton
-            android:id="@+id/vprof_editor_delete_button"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginEnd="@dimen/padding_moderate"
-            android:background="@drawable/bg_danger_button"
-            android:text="@string/global_delete"
-            android:textColor="@color/nemesis_danger"
-            app:preserveBackground="true" />
+        <ImageView
+            android:id="@+id/editor_back"
+            style="@style/Nemesis.Ui.BackButton"
+            android:contentDescription="@string/preference_back_title" />
 
-        <com.kdt.mcgui.MineButton
+        <TextView
+            style="@style/Nemesis.Ui.ScreenTitle"
+            android:layout_width="0dp"
+            android:layout_marginStart="10dp"
+            android:layout_weight="1"
+            android:text="@string/ui_edit_instance" />
+
+        <androidx.appcompat.widget.AppCompatButton
             android:id="@+id/vprof_editor_save_button"
-            android:layout_width="@dimen/_140sdp"
-            android:layout_height="wrap_content"
-            android:text="@string/global_save" />
+            style="@style/Nemesis.Ui.Button"
+            android:layout_width="56dp"
+            android:layout_height="26dp"
+            android:paddingStart="0dp"
+            android:paddingEnd="0dp"
+            android:text="@string/global_save"
+            android:textSize="11sp" />
     </LinearLayout>
+
+    <com.kdt.DefocusableScrollView
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_marginTop="20dp"
+        android:layout_weight="1"
+        android:clipToPadding="false"
+        android:paddingBottom="10dp"
+        android:scrollbars="none">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:baselineAligned="false"
+            android:orientation="horizontal">
+
+            <!-- Identity: icon and name -->
+            <LinearLayout
+                android:layout_width="176dp"
+                android:layout_height="wrap_content"
+                android:background="@drawable/bg_card_white"
+                android:orientation="vertical"
+                android:paddingStart="14dp"
+                android:paddingTop="16dp"
+                android:paddingEnd="14dp"
+                android:paddingBottom="18dp">
+
+                <FrameLayout
+                    android:layout_width="91dp"
+                    android:layout_height="91dp"
+                    android:layout_gravity="center_horizontal">
+
+                    <ImageView
+                        android:id="@+id/vprof_editor_instance_icon"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:background="@drawable/bg_icon_frame"
+                        android:contentDescription="@string/profiles_profile_icon"
+                        android:padding="7dp"
+                        android:scaleType="fitCenter"
+                        tools:src="@drawable/ic_ui_grass" />
+
+                    <ImageView
+                        android:layout_width="23dp"
+                        android:layout_height="23dp"
+                        android:layout_gravity="bottom|end"
+                        android:layout_marginEnd="-7dp"
+                        android:layout_marginBottom="-7dp"
+                        android:background="@drawable/bg_pencil_button"
+                        android:contentDescription="@null"
+                        android:elevation="3dp"
+                        android:padding="5.5dp"
+                        android:src="@drawable/ic_ui_pencil_s" />
+                </FrameLayout>
+
+                <TextView
+                    style="@style/Nemesis.Ui.Label"
+                    android:layout_width="match_parent"
+                    android:layout_marginTop="15dp"
+                    android:text="@string/ui_instance_name"
+                    android:textSize="10sp" />
+
+                <EditText
+                    android:id="@+id/vprof_editor_instance_name"
+                    android:layout_width="match_parent"
+                    android:layout_height="24dp"
+                    android:layout_marginTop="6dp"
+                    android:background="@drawable/bg_field"
+                    android:hint="@string/unnamed"
+                    android:imeOptions="flagNoExtractUi"
+                    android:inputType="textPersonName"
+                    android:maxLines="1"
+                    android:paddingStart="10dp"
+                    android:paddingEnd="10dp"
+                    android:textColor="@color/ui_text"
+                    android:textColorHint="@color/ui_text_hint"
+                    android:textSize="@dimen/ui_body"
+                    tools:ignore="Autofill" />
+            </LinearLayout>
+
+            <!-- Configuration -->
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="15dp"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:baselineAligned="false"
+                    android:orientation="horizontal">
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="0.39"
+                        android:orientation="vertical">
+
+                        <TextView
+                            style="@style/Nemesis.Ui.Label"
+                            android:text="@string/ui_version"
+                            android:textSize="10sp" />
+
+                        <TextView
+                            android:id="@+id/vprof_editor_version_spinner"
+                            style="@style/Nemesis.Ui.Dropdown"
+                            android:layout_width="match_parent"
+                            android:layout_height="25dp"
+                            android:layout_marginTop="7dp"
+                            android:clickable="true"
+                            android:focusable="true"
+                            tools:text="1.21.5" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="18dp"
+                        android:layout_weight="0.39"
+                        android:orientation="vertical">
+
+                        <TextView
+                            style="@style/Nemesis.Ui.Label"
+                            android:text="@string/ui_renderer"
+                            android:textSize="10sp" />
+
+                        <Spinner
+                            android:id="@+id/vprof_editor_instance_renderer"
+                            android:layout_width="match_parent"
+                            android:layout_height="25dp"
+                            android:layout_marginTop="7dp"
+                            android:background="@drawable/bg_dropdown"
+                            android:popupBackground="@drawable/bg_dialog_card"
+                            android:spinnerMode="dropdown" />
+                    </LinearLayout>
+
+                    <View
+                        android:layout_width="0dp"
+                        android:layout_height="1dp"
+                        android:layout_weight="0.22" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="13dp"
+                    android:baselineAligned="false"
+                    android:orientation="horizontal">
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="0.39"
+                        android:orientation="vertical">
+
+                        <TextView
+                            style="@style/Nemesis.Ui.Label"
+                            android:text="@string/ui_java_runtime"
+                            android:textSize="10sp" />
+
+                        <Spinner
+                            android:id="@+id/vprof_editor_spinner_runtime"
+                            android:layout_width="match_parent"
+                            android:layout_height="25dp"
+                            android:layout_marginTop="7dp"
+                            android:background="@drawable/bg_dropdown"
+                            android:popupBackground="@drawable/bg_dialog_card"
+                            android:spinnerMode="dropdown" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="18dp"
+                        android:layout_weight="0.39"
+                        android:orientation="vertical">
+
+                        <TextView
+                            style="@style/Nemesis.Ui.Label"
+                            android:text="@string/ui_control_layout"
+                            android:textSize="10sp" />
+
+                        <TextView
+                            android:id="@+id/vprof_editor_ctrl_spinner"
+                            style="@style/Nemesis.Ui.Dropdown"
+                            android:layout_width="match_parent"
+                            android:layout_height="25dp"
+                            android:layout_marginTop="7dp"
+                            android:clickable="true"
+                            android:focusable="true"
+                            tools:text="Touch Controls Default" />
+                    </LinearLayout>
+
+                    <View
+                        android:layout_width="0dp"
+                        android:layout_height="1dp"
+                        android:layout_weight="0.22" />
+                </LinearLayout>
+
+                <TextView
+                    style="@style/Nemesis.Ui.Label"
+                    android:layout_marginTop="13dp"
+                    android:text="@string/ui_jvm_arguments"
+                    android:textSize="10sp" />
+
+                <EditText
+                    android:id="@+id/vprof_editor_jre_args"
+                    android:layout_width="match_parent"
+                    android:layout_height="57dp"
+                    android:layout_marginTop="7dp"
+                    android:background="@drawable/bg_card_white"
+                    android:gravity="top|start"
+                    android:hint="@string/use_global_default"
+                    android:imeOptions="flagNoExtractUi"
+                    android:inputType="textMultiLine"
+                    android:paddingStart="10dp"
+                    android:paddingTop="7dp"
+                    android:paddingEnd="10dp"
+                    android:paddingBottom="7dp"
+                    android:textColor="@color/ui_text"
+                    android:textColorHint="@color/ui_text_hint"
+                    android:textSize="@dimen/ui_body"
+                    tools:ignore="Autofill" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="26dp"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        style="@style/Nemesis.Ui.Label"
+                        android:layout_width="0dp"
+                        android:layout_weight="1"
+                        android:text="@string/ui_shared_data"
+                        android:textSize="10sp" />
+
+                    <androidx.appcompat.widget.SwitchCompat
+                        android:id="@+id/vprof_editor_data_checkbox_container"
+                        style="@style/Nemesis.Ui.Toggle"
+                        android:layout_marginEnd="32dp" />
+                </LinearLayout>
+
+                <!-- Kept for the existing listeners: the fields themselves are clickable now. -->
+                <Button
+                    android:id="@+id/vprof_editor_version_button"
+                    android:layout_width="0dp"
+                    android:layout_height="0dp"
+                    android:visibility="gone" />
+
+                <Button
+                    android:id="@+id/vprof_editor_ctrl_button"
+                    android:layout_width="0dp"
+                    android:layout_height="0dp"
+                    android:visibility="gone" />
+
+                <Button
+                    android:id="@+id/vprof_editor_delete_button"
+                    android:layout_width="0dp"
+                    android:layout_height="0dp"
+                    android:visibility="gone" />
+            </LinearLayout>
+        </LinearLayout>
+    </com.kdt.DefocusableScrollView>
 </LinearLayout>

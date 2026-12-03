@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Collapsed (selected) row of a drop-down: the spinner draws the field and the chevron. -->
+<TextView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@android:id/text1"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:ellipsize="end"
+    android:fontFamily="@font/inter_regular"
+    android:gravity="center_vertical"
+    android:maxLines="1"
+    android:paddingStart="10dp"
+    android:paddingEnd="26dp"
+    android:textColor="@color/ui_text"
+    android:textSize="10.5sp"
+    tools:text="OpenGL 4.5 Core" />
