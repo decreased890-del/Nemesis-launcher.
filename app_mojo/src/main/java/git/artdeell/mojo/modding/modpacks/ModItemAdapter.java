@@ -6,19 +6,21 @@ import android.graphics.Bitmap;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
-import android.view.ViewStub;
 import android.widget.Button;
 import android.widget.ImageView;
-import android.widget.Spinner;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
-import androidx.constraintlayout.widget.ConstraintLayout;
 import androidx.core.graphics.drawable.RoundedBitmapDrawable;
 import androidx.core.graphics.drawable.RoundedBitmapDrawableFactory;
 import androidx.recyclerview.widget.RecyclerView;
 
-import com.kdt.SimpleArrayAdapter;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Set;
+import java.util.WeakHashMap;
+import java.util.concurrent.Future;
 
 import git.artdeell.mojo.MojoApplication;
 import git.artdeell.mojo.R;
@@ -27,47 +29,41 @@ import git.artdeell.mojo.modding.modpacks.api.ModpackApi;
 import git.artdeell.mojo.modding.modpacks.imagecache.ImageReceiver;
 import git.artdeell.mojo.modding.modpacks.imagecache.ModIconCache;
 import git.artdeell.mojo.modding.modpacks.models.Constants;
-import git.artdeell.mojo.modding.modpacks.models.ModDetail;
 import git.artdeell.mojo.modding.modpacks.models.ModItem;
 import git.artdeell.mojo.modding.modpacks.models.SearchFilters;
 import git.artdeell.mojo.modding.modpacks.models.SearchResult;
 import git.artdeell.mojo.progresskeeper.TaskCountListener;
 
-import java.util.Arrays;
-import java.util.Collections;
-import java.util.Set;
-import java.util.WeakHashMap;
-import java.util.concurrent.Future;
-
+/** Grid of mod(pack) cards with paging. */
 public class ModItemAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> implements TaskCountListener {
     private static final ModItem[] MOD_ITEMS_EMPTY = new ModItem[0];
     private static final int VIEW_TYPE_MOD_ITEM = 0;
     public static final int VIEW_TYPE_LOADING = 1;
+    public static final int SOURCE_ALL = -1;
 
-    /* Used when versions haven't loaded yet, default text to reduce layout shifting */
-    private final SimpleArrayAdapter<String> mLoadingAdapter = new SimpleArrayAdapter<>(Collections.singletonList("Loading"));
     /* This my seem horribly inefficient but it is in fact the most efficient way without effectively writing a weak collection from scratch */
     private final Set<ViewHolder> mViewHolderSet = Collections.newSetFromMap(new WeakHashMap<>());
     private final ModIconCache mIconCache = new ModIconCache();
     private final SearchResultCallback mSearchResultCallback;
-    private ModItem[] mModItems;
+    private final ItemCallback mItemCallback;
+    private final List<ModItem> mVisibleItems = new ArrayList<>();
+    private ModItem[] mModItems = MOD_ITEMS_EMPTY;
     private final ModpackApi mModpackApi;
-
-    /* Cache for ever so slightly rounding the image for the corner not to stick out of the layout */
-    private final float mCornerDimensionCache;
+    private final float mCornerRadius;
 
     private Future<?> mTaskInProgress;
     private SearchFilters mSearchFilters;
     private SearchResult mCurrentResult;
     private boolean mLastPage;
     private boolean mTasksRunning;
+    private int mSourceFilter = SOURCE_ALL;
 
-
-    public ModItemAdapter(Resources resources, ModpackApi api, SearchResultCallback callback) {
-        mCornerDimensionCache = resources.getDimension(R.dimen._1sdp) / 250;
+    public ModItemAdapter(Resources resources, ModpackApi api, SearchResultCallback callback,
+                          ItemCallback itemCallback) {
+        mCornerRadius = 5 * resources.getDisplayMetrics().density;
         mModpackApi = api;
-        mModItems = new ModItem[]{};
         mSearchResultCallback = callback;
+        mItemCallback = itemCallback;
     }
 
     public void performSearchQuery(SearchFilters searchFilters) {
@@ -81,6 +77,24 @@ public class ModItemAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
                 .startOnExecutor(MojoApplication.sExecutorService);
     }
 
+    /** Show results of a single api only, or every source with {@link #SOURCE_ALL} */
+    @SuppressLint("NotifyDataSetChanged")
+    public void setSourceFilter(int source) {
+        if(mSourceFilter == source) return;
+        mSourceFilter = source;
+        rebuildVisibleItems();
+        notifyDataSetChanged();
+    }
+
+    private void rebuildVisibleItems() {
+        mVisibleItems.clear();
+        for(ModItem item : mModItems) {
+            if(mSourceFilter == SOURCE_ALL || item.apiSource == mSourceFilter) {
+                mVisibleItems.add(item);
+            }
+        }
+    }
+
     @NonNull
     @Override
     public RecyclerView.ViewHolder onCreateViewHolder(ViewGroup viewGroup, int viewType) {
@@ -88,11 +102,9 @@ public class ModItemAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
         View view;
         switch (viewType) {
             case VIEW_TYPE_MOD_ITEM:
-                // Create a new view, which defines the UI of the list item
                 view = layoutInflater.inflate(R.layout.view_mod, viewGroup, false);
                 return new ViewHolder(view);
             case VIEW_TYPE_LOADING:
-                // Create a new view, which is actually just the progress bar
                 view = layoutInflater.inflate(R.layout.view_loading, viewGroup, false);
                 return new LoadingViewHolder(view);
             default:
@@ -104,7 +116,7 @@ public class ModItemAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
     public void onBindViewHolder(@NonNull RecyclerView.ViewHolder holder, int position) {
         switch (getItemViewType(position)) {
             case VIEW_TYPE_MOD_ITEM:
-                ((ModItemAdapter.ViewHolder)holder).setStateLimited(mModItems[position]);
+                ((ViewHolder)holder).bind(mVisibleItems.get(position));
                 break;
             case VIEW_TYPE_LOADING:
                 loadMoreResults();
@@ -116,8 +128,8 @@ public class ModItemAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
 
     @Override
     public int getItemCount() {
-        if(mLastPage || mModItems.length == 0) return mModItems.length;
-        return mModItems.length+1;
+        if(mLastPage || mVisibleItems.isEmpty()) return mVisibleItems.size();
+        return mVisibleItems.size()+1;
     }
 
     private void loadMoreResults() {
@@ -128,7 +140,7 @@ public class ModItemAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
 
     @Override
     public int getItemViewType(int position) {
-        if(position < mModItems.length) return VIEW_TYPE_MOD_ITEM;
+        if(position < mVisibleItems.size()) return VIEW_TYPE_MOD_ITEM;
         return VIEW_TYPE_LOADING;
     }
 
@@ -143,201 +155,77 @@ public class ModItemAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
         return false;
     }
 
-
-    /**
-     * Basic viewholder with expension capabilities
-     */
+    /** Card of a single mod(pack) */
     public class ViewHolder extends RecyclerView.ViewHolder {
-
-        private ModDetail mModDetail = null;
-        private ModItem mModItem = null;
-        private final TextView mTitle, mDescription;
-        private final ImageView mIconView, mSourceView;
-        private View mExtendedLayout;
-        private Spinner mExtendedSpinner;
-        private Button mExtendedButton;
-        private TextView mExtendedErrorTextView;
-        private Future<?> mExtensionFuture;
-        private Bitmap mThumbnailBitmap;
+        private final TextView mTitle, mAuthor, mLoaderChip, mStats;
+        private final ImageView mIconView;
+        private final Button mInstallButton;
         private ImageReceiver mImageReceiver;
-        private boolean mInstallEnabled;
-
-        /* Used to display available versions of the mod(pack) */
-        private final SimpleArrayAdapter<String> mVersionAdapter = new SimpleArrayAdapter<>(null);
 
         public ViewHolder(View view) {
             super(view);
             mViewHolderSet.add(this);
-            view.setOnClickListener(v -> {
-                if(!hasExtended()){
-                    // Inflate the ViewStub
-                    mExtendedLayout = ((ViewStub)v.findViewById(R.id.mod_limited_state_stub)).inflate();
-                    mExtendedButton = mExtendedLayout.findViewById(R.id.mod_extended_select_version_button);
-                    mExtendedSpinner = mExtendedLayout.findViewById(R.id.mod_extended_version_spinner);
-                    mExtendedErrorTextView = mExtendedLayout.findViewById(R.id.mod_extended_error_textview);
-
-                    mExtendedButton.setOnClickListener(v1 -> mModpackApi.handleModpackInstallation(
-                            mExtendedButton.getContext().getApplicationContext(),
-                            mModDetail,
-                            mExtendedSpinner.getSelectedItemPosition()));
-                    mExtendedSpinner.setAdapter(mLoadingAdapter);
-                } else {
-                    if(isExtended()) closeDetailedView();
-                    else openDetailedView();
-                }
-
-                if(isExtended() && mModDetail == null && mExtensionFuture == null) { // only reload if no reloads are in progress
-                    setDetailedStateDefault();
-                    /*
-                     * Why do we do this?
-                     * The reason is simple: multithreading is difficult as hell to manage
-                     * Let me explain:
-                     */
-                    mExtensionFuture = new SelfReferencingFuture(myFuture -> {
-                        /*
-                         * While we are sitting in the function below doing networking, the view might have already gotten recycled.
-                         * If we didn't use a Future, we would have extended a ViewHolder with completely unrelated content
-                         * or with an error that has never actually happened
-                         */
-                        mModDetail = mModpackApi.getModDetails(mModItem);
-                        System.out.println(mModDetail);
-                        Tools.runOnUiThread(() -> {
-                            /*
-                             * Once we enter here, the state we're in is already defined - no view shuffling can happen on the UI
-                             * thread while we are on the UI thread ourselves. If we were cancelled, this means that the future
-                             * we were supposed to have no longer makes sense, so we return and do not alter the state (since we might
-                             * alter the state of an unrelated item otherwise)
-                             */
-                            if(myFuture.isCancelled()) return;
-                            /*
-                             * We do not null the future before returning since this field might already belong to a different item with its
-                             * own Future, which we don't want to interfere with.
-                             * But if the future is not cancelled, it is the right one for this ViewHolder, and we don't need it anymore, so
-                             * let's help GC clean it up once we exit!
-                             */
-                            mExtensionFuture = null;
-                            setStateDetailed(mModDetail);
-                        });
-                    }).startOnExecutor(MojoApplication.sExecutorService);
-                }
-            });
-
-            // Define click listener for the ViewHolder's View
             mTitle = view.findViewById(R.id.mod_title_textview);
-            mDescription = view.findViewById(R.id.mod_body_textview);
+            mAuthor = view.findViewById(R.id.mod_body_textview);
+            mLoaderChip = view.findViewById(R.id.mod_loader_chip);
+            mStats = view.findViewById(R.id.mod_stats_textview);
             mIconView = view.findViewById(R.id.mod_thumbnail_imageview);
-            mSourceView = view.findViewById(R.id.mod_source_imageview);
+            mInstallButton = view.findViewById(R.id.mod_install_button);
         }
 
-        /** Display basic info about the moditem */
-        public void setStateLimited(ModItem item) {
-            mModDetail = null;
-            if(mThumbnailBitmap != null) {
-                mIconView.setImageBitmap(null);
-                mThumbnailBitmap.recycle();
-            }
+        void bind(ModItem item) {
             if(mImageReceiver != null) {
                 mIconCache.cancelImage(mImageReceiver);
-            }
-            if(mExtensionFuture != null) {
-                /*
-                 * Since this method reinitializes the ViewHolder for a new mod, this Future stops being ours, so we cancel it
-                 * and null it. The rest is handled above
-                 */
-                mExtensionFuture.cancel(true);
-                mExtensionFuture = null;
-            }
-
-            mModItem = item;
-            // here the previous reference to the image receiver will disappear
-            mImageReceiver = bm->{
                 mImageReceiver = null;
-                mThumbnailBitmap = bm;
+            }
+            mIconView.setImageDrawable(null);
+            mImageReceiver = bm -> {
+                mImageReceiver = null;
+                if(bm == null) return;
                 RoundedBitmapDrawable drawable = RoundedBitmapDrawableFactory.create(mIconView.getResources(), bm);
+                drawable.setCornerRadius(mCornerRadius);
                 mIconView.setImageDrawable(drawable);
             };
-            mIconCache.getImage(mImageReceiver, mModItem.getIconCacheTag(), mModItem.imageUrl);
-            mSourceView.setImageResource(getSourceDrawable(item.apiSource));
+            mIconCache.getImage(mImageReceiver, item.getIconCacheTag(), item.imageUrl);
+
             mTitle.setText(item.title);
-            mDescription.setText(item.description);
+            String author = item.author == null || item.author.isEmpty() ? item.description : item.author;
+            mAuthor.setText(author == null ? "" : author);
 
-            if(hasExtended()){
-                closeDetailedView();
+            if(item.loader == null || item.loader.isEmpty()) {
+                mLoaderChip.setVisibility(View.GONE);
+            }else {
+                mLoaderChip.setVisibility(View.VISIBLE);
+                mLoaderChip.setText(item.loader);
+                // Fabric and Quilt get the green chip, like the design does
+                mLoaderChip.setSelected("Fabric".equals(item.loader) || "Quilt".equals(item.loader));
             }
-        }
 
-        /** Display extended info/interaction about a modpack */
-        private void setStateDetailed(ModDetail detailedItem) {
-            if(detailedItem != null) {
-                setInstallEnabled(true);
-                mExtendedErrorTextView.setVisibility(View.GONE);
-                mVersionAdapter.setObjects(Arrays.asList(detailedItem.versionNames));
-                mExtendedSpinner.setAdapter(mVersionAdapter);
-            } else {
-                closeDetailedView();
-                setInstallEnabled(false);
-                mExtendedErrorTextView.setVisibility(View.VISIBLE);
-                mExtendedSpinner.setAdapter(null);
-                mVersionAdapter.setObjects(null);
+            StringBuilder stats = new StringBuilder();
+            if(item.modCount > 0) {
+                stats.append("• ").append(ModpackFormat.formatCount(item.modCount));
+                if(ModpackFormat.isRounded(item.modCount)) stats.append('+');
+                stats.append(" Mods");
             }
-        }
-
-        private void openDetailedView() {
-            mExtendedLayout.setVisibility(View.VISIBLE);
-            mDescription.setMaxLines(99);
-
-            // We need to align to the longer section
-            int futureBottom = mDescription.getBottom() + Tools.mesureTextviewHeight(mDescription) - mDescription.getHeight();
-            ConstraintLayout.LayoutParams params = (ConstraintLayout.LayoutParams) mExtendedLayout.getLayoutParams();
-            params.topToBottom = futureBottom > mIconView.getBottom() ? R.id.mod_body_textview : R.id.mod_thumbnail_imageview;
-            mExtendedLayout.setLayoutParams(params);
-        }
-
-        private void closeDetailedView(){
-            mExtendedLayout.setVisibility(View.GONE);
-            mDescription.setMaxLines(3);
-        }
-
-        private void setDetailedStateDefault() {
-            setInstallEnabled(false);
-            mExtendedSpinner.setAdapter(mLoadingAdapter);
-            mExtendedErrorTextView.setVisibility(View.GONE);
-            openDetailedView();
-        }
-
-        private boolean hasExtended(){
-            return mExtendedLayout != null;
-        }
-
-        private boolean isExtended(){
-            return hasExtended() && mExtendedLayout.getVisibility() == View.VISIBLE;
-        }
-
-        private int getSourceDrawable(int apiSource) {
-            switch (apiSource) {
-                case Constants.SOURCE_CURSEFORGE:
-                    return R.drawable.ic_curseforge;
-                case Constants.SOURCE_MODRINTH:
-                    return R.drawable.ic_modrinth;
-                default:
-                    throw new RuntimeException("Unknown API source");
+            if(item.downloads > 0) {
+                if(stats.length() != 0) stats.append("  ");
+                stats.append("• ").append(ModpackFormat.formatCount(item.downloads));
+                if(ModpackFormat.isRounded(item.downloads)) stats.append('+');
+                stats.append(" Downloads");
             }
-        }
+            mStats.setText(stats);
 
-        private void setInstallEnabled(boolean enabled) {
-            mInstallEnabled = enabled;
+            itemView.setOnClickListener(v -> mItemCallback.onModItemClicked(item));
+            mInstallButton.setOnClickListener(v -> mItemCallback.onModItemInstallClicked(item));
             updateInstallButtonState();
         }
 
-        private void updateInstallButtonState() {
-            if(mExtendedButton != null)
-                mExtendedButton.setEnabled(mInstallEnabled && !mTasksRunning);
+        void updateInstallButtonState() {
+            mInstallButton.setEnabled(!mTasksRunning);
         }
     }
 
-    /**
-     * The view holder used to hold the progress bar at the end of the list
-     */
+    /** The view holder used to hold the progress bar at the end of the list */
     private static class LoadingViewHolder extends RecyclerView.ViewHolder {
         public LoadingViewHolder(View view) {
             super(view);
@@ -349,8 +237,8 @@ public class ModItemAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
         private final SearchResult mPreviousResult;
 
         private SearchApiTask(SearchFilters searchFilters, SearchResult previousResult) {
-            this.mSearchFilters = searchFilters;
-            this.mPreviousResult = previousResult;
+            mSearchFilters = searchFilters;
+            mPreviousResult = previousResult;
         }
 
         @SuppressLint("NotifyDataSetChanged")
@@ -373,7 +261,7 @@ public class ModItemAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
                 }else if(finalModItems.length == 0) {
                     if(mPreviousResult != null) {
                         mLastPage = true;
-                        notifyItemChanged(mModItems.length);
+                        notifyDataSetChanged();
                         mSearchResultCallback.onSearchFinished();
                         return;
                     }
@@ -384,18 +272,11 @@ public class ModItemAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
                 mCurrentResult = result;
                 if(finalModItems == null) {
                     mModItems = MOD_ITEMS_EMPTY;
-                    notifyDataSetChanged();
-                    return;
-                }
-                if(mPreviousResult != null) {
-                    int prevLength = mModItems.length;
-                    mModItems = finalModItems;
-                    notifyItemChanged(prevLength);
-                    notifyItemRangeInserted(prevLength+1, mModItems.length);
                 }else {
                     mModItems = finalModItems;
-                    notifyDataSetChanged();
                 }
+                rebuildVisibleItems();
+                notifyDataSetChanged();
             });
         }
     }
@@ -405,5 +286,16 @@ public class ModItemAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
         int ERROR_NO_RESULTS = 1;
         void onSearchFinished();
         void onSearchError(int error);
+    }
+
+    /** Card interactions */
+    public interface ItemCallback {
+        void onModItemClicked(ModItem item);
+        void onModItemInstallClicked(ModItem item);
+    }
+
+    /** Kept for callers that only need the source constants */
+    public static boolean isKnownSource(int source) {
+        return source == Constants.SOURCE_MODRINTH || source == Constants.SOURCE_CURSEFORGE;
     }
 }

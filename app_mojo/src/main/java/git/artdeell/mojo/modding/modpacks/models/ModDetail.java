@@ -12,6 +12,14 @@ public class ModDetail extends ModItem {
     public String[] versionUrls;
     /* SHA 1 hashes, null if a hash is unavailable */
     public String[] versionHashes;
+    /* Per version metadata shown on the versions screen */
+    public String[] versionDates;
+    /** "release", "beta" or "alpha" */
+    public String[] versionTypes;
+    public long[] versionSizes;
+    public long[] versionDownloads;
+    /** Size of the newest version in bytes, 0 when unknown */
+    public long size;
     public ModDetail(ModItem item, String[] versionNames, String[] mcVersionNames, String[] versionUrls, String[] hashes) {
         super(item.apiSource, item.isModpack, item.id, item.title, item.description, item.imageUrl);
         this.versionNames = versionNames;

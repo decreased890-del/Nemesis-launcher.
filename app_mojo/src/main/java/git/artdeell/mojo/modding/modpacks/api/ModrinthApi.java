@@ -1,6 +1,7 @@
 package git.artdeell.mojo.modding.modpacks.api;
 
 import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.kdt.mcgui.ProgressLayout;
 
@@ -60,6 +61,8 @@ public class ModrinthApi implements ModpackApi{
         facetString.append(String.format("[\"project_type:%s\"]", searchFilters.isModpack ? "modpack" : "mod"));
         if(searchFilters.mcVersion != null && !searchFilters.mcVersion.isEmpty())
             facetString.append(String.format(",[\"versions:%s\"]", searchFilters.mcVersion));
+        if(searchFilters.loader != null && !searchFilters.loader.isEmpty())
+            facetString.append(String.format(",[\"categories:%s\"]", searchFilters.loader.toLowerCase(java.util.Locale.ROOT)));
         facetString.append("]");
         params.put("facets", facetString.toString());
         params.put("query", searchFilters.name);
@@ -84,6 +87,21 @@ public class ModrinthApi implements ModpackApi{
                     hit.get("description").getAsString(),
                     hit.get("icon_url").getAsString()
             );
+            JsonElement author = hit.get("author");
+            if (author != null && !author.isJsonNull()) items[i].author = author.getAsString();
+            JsonElement downloads = hit.get("downloads");
+            if (downloads != null && !downloads.isJsonNull()) items[i].downloads = downloads.getAsLong();
+            items[i].loader = findLoader(hit.getAsJsonArray("categories"));
+            JsonArray gallery = hit.getAsJsonArray("gallery");
+            if (gallery != null && gallery.size() != 0) {
+                String[] urls = new String[gallery.size()];
+                for (int g = 0; g < gallery.size(); g++) {
+                    urls[g] = gallery.get(g).isJsonObject()
+                            ? gallery.get(g).getAsJsonObject().get("url").getAsString()
+                            : gallery.get(g).getAsString();
+                }
+                items[i].gallery = urls;
+            }
         }
         if(modrinthSearchResult == null) modrinthSearchResult = new ModrinthSearchResult();
         modrinthSearchResult.previousOffset += responseHits.size();
@@ -102,12 +120,24 @@ public class ModrinthApi implements ModpackApi{
         String[] mcNames = new String[response.size()];
         String[] urls = new String[response.size()];
         String[] hashes = new String[response.size()];
+        String[] dates = new String[response.size()];
+        String[] types = new String[response.size()];
+        long[] sizes = new long[response.size()];
+        long[] versionDownloads = new long[response.size()];
 
         for (int i=0; i<response.size(); ++i) {
             JsonObject version = response.get(i).getAsJsonObject();
             names[i] = version.get("name").getAsString();
             mcNames[i] = version.get("game_versions").getAsJsonArray().get(0).getAsString();
             urls[i] = version.get("files").getAsJsonArray().get(0).getAsJsonObject().get("url").getAsString();
+            JsonElement datePublished = version.get("date_published");
+            if (datePublished != null && !datePublished.isJsonNull()) dates[i] = datePublished.getAsString();
+            JsonElement versionType = version.get("version_type");
+            if (versionType != null && !versionType.isJsonNull()) types[i] = versionType.getAsString();
+            JsonElement fileSize = version.get("files").getAsJsonArray().get(0).getAsJsonObject().get("size");
+            if (fileSize != null && !fileSize.isJsonNull()) sizes[i] = fileSize.getAsLong();
+            JsonElement downloads = version.get("downloads");
+            if (downloads != null && !downloads.isJsonNull()) versionDownloads[i] = downloads.getAsLong();
             // Assume there may not be hashes, in case the API changes
             JsonObject hashesMap = version.getAsJsonArray("files").get(0).getAsJsonObject()
                     .get("hashes").getAsJsonObject();
@@ -119,7 +149,31 @@ public class ModrinthApi implements ModpackApi{
             hashes[i] = hashesMap.get("sha1").getAsString();
         }
 
-        return new ModDetail(item, names, mcNames, urls, hashes);
+        ModDetail detail = new ModDetail(item, names, mcNames, urls, hashes);
+        detail.versionDates = dates;
+        detail.versionTypes = types;
+        detail.versionSizes = sizes;
+        detail.versionDownloads = versionDownloads;
+        if (sizes.length != 0) detail.size = sizes[0];
+        return detail;
+    }
+
+    /** @return the mod loader advertised in the categories, or null */
+    private static String findLoader(JsonArray categories) {
+        if (categories == null) return null;
+        for (int i = 0; i < categories.size(); i++) {
+            String category = categories.get(i).getAsString().toLowerCase(java.util.Locale.ROOT);
+            switch (category) {
+                case "forge": return "Forge";
+                case "fabric": return "Fabric";
+                case "quilt": return "Quilt";
+                case "neoforge": return "NeoForge";
+                case "liteloader": return "LiteLoader";
+                case "rift": return "Rift";
+                default: break;
+            }
+        }
+        return null;
     }
 
     @Override

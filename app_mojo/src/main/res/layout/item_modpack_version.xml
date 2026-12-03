@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Row of the mod(pack) version list. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="37dp"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:paddingStart="14dp"
+    android:paddingEnd="14dp">
+
+    <TextView
+        android:id="@+id/version_item_name"
+        style="@style/Nemesis.Ui.Body"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:ellipsize="end"
+        android:fontFamily="@font/inter_bold"
+        android:maxLines="1"
+        android:textSize="11sp"
+        tools:text="v1.20.1-1.4.2" />
+
+    <TextView
+        android:id="@+id/version_item_chip"
+        android:layout_width="wrap_content"
+        android:layout_height="15dp"
+        android:layout_marginStart="8dp"
+        android:background="@drawable/bg_badge_green"
+        android:fontFamily="@font/inter_semibold"
+        android:gravity="center"
+        android:includeFontPadding="false"
+        android:paddingStart="6dp"
+        android:paddingEnd="6dp"
+        android:textColor="@color/ui_green_text"
+        android:textSize="8.5sp"
+        tools:text="Latest" />
+
+    <TextView
+        android:id="@+id/version_item_date"
+        style="@style/Nemesis.Ui.Body"
+        android:layout_width="110dp"
+        android:layout_height="wrap_content"
+        android:gravity="center"
+        android:maxLines="1"
+        android:textSize="10sp"
+        tools:text="Oct 26, 2023" />
+
+    <TextView
+        android:id="@+id/version_item_size"
+        style="@style/Nemesis.Ui.Body"
+        android:layout_width="80dp"
+        android:layout_height="wrap_content"
+        android:gravity="center"
+        android:maxLines="1"
+        android:textSize="10sp"
+        tools:text="25.4 MB" />
+
+    <TextView
+        android:id="@+id/version_item_downloads"
+        style="@style/Nemesis.Ui.Body"
+        android:layout_width="100dp"
+        android:layout_height="wrap_content"
+        android:gravity="center"
+        android:maxLines="1"
+        android:textSize="10sp"
+        tools:text="1.2M Downloads" />
+
+    <androidx.appcompat.widget.AppCompatButton
+        android:id="@+id/version_item_download"
+        style="@style/Nemesis.Ui.Button"
+        android:layout_width="82dp"
+        android:layout_height="22dp"
+        android:layout_marginStart="12dp"
+        android:paddingStart="0dp"
+        android:paddingEnd="0dp"
+        android:text="@string/ui_download"
+        android:textSize="10sp" />
+
+    <View
+        android:layout_width="0dp"
+        android:layout_height="1dp"
+        android:layout_weight="1" />
+</LinearLayout>

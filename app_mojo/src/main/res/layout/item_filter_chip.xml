@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Filter chip (Releases / Snapshots / …). -->
+<TextView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="wrap_content"
+    android:layout_height="22dp"
+    android:layout_marginEnd="6dp"
+    android:background="@drawable/bg_chip_soft"
+    android:clickable="true"
+    android:focusable="true"
+    android:fontFamily="@font/inter_semibold"
+    android:gravity="center"
+    android:includeFontPadding="false"
+    android:paddingStart="13dp"
+    android:paddingEnd="13dp"
+    android:textColor="@color/ui_chip_text_soft"
+    android:textSize="10sp"
+    tools:text="Releases" />

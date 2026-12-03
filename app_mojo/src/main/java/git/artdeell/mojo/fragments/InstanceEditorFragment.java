@@ -139,7 +139,8 @@ public class InstanceEditorFragment extends Fragment implements CropperUtils.Cro
     }
 
     private View.OnClickListener getVersionSelectListener() {
-        return v -> VersionSelectorDialog.open(v.getContext(), false, (id, snapshot)-> mDefaultVersion.setText(id));
+        return v -> VersionSelectorDialog.open(this, false, mDefaultVersion.getText().toString(),
+                (id, snapshot) -> mDefaultVersion.setText(id));
     }
 
     private static String nullToEmpty(String in) {

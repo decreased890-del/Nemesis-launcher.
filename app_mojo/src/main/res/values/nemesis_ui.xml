@@ -32,7 +32,7 @@
     <dimen name="ui_small">8.5sp</dimen>
     <dimen name="ui_button_text">9.5sp</dimen>
     <dimen name="ui_header_top">50dp</dimen>
-    <dimen name="ui_back_size">34dp</dimen>
+    <dimen name="ui_back_size">27dp</dimen>
     <dimen name="ui_back_top">47dp</dimen>
     <dimen name="ui_screen_pad">20dp</dimen>
     <dimen name="ui_gap_xs">4dp</dimen>
@@ -160,7 +160,7 @@
         <item name="android:layout_width">@dimen/ui_back_size</item>
         <item name="android:layout_height">@dimen/ui_back_size</item>
         <item name="android:background">@drawable/bg_back_button</item>
-        <item name="android:padding">8dp</item>
+        <item name="android:padding">6dp</item>
         <item name="android:scaleType">fitCenter</item>
         <item name="android:src">@drawable/ic_ui_back</item>
     </style>

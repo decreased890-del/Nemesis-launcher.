@@ -69,6 +69,10 @@ public class CurseforgeApi implements ModpackApi{
         params.put("sortOrder", "desc");
         if(searchFilters.mcVersion != null && !searchFilters.mcVersion.isEmpty())
             params.put("gameVersion", searchFilters.mcVersion);
+        if(searchFilters.loader != null && !searchFilters.loader.isEmpty()) {
+            Integer modLoaderType = getModLoaderType(searchFilters.loader);
+            if(modLoaderType != null) params.put("modLoaderType", modLoaderType);
+        }
         if(previousPageResult != null)
             params.put("index", curseforgeSearchResult.previousOffset);
 
@@ -93,6 +97,23 @@ public class CurseforgeApi implements ModpackApi{
                     dataElement.get("name").getAsString(),
                     dataElement.get("summary").getAsString(),
                     dataElement.getAsJsonObject("logo").get("thumbnailUrl").getAsString());
+            JsonArray authors = dataElement.getAsJsonArray("authors");
+            if (authors != null && authors.size() != 0) {
+                JsonElement authorName = authors.get(0).getAsJsonObject().get("name");
+                if (authorName != null && !authorName.isJsonNull()) modItem.author = authorName.getAsString();
+            }
+            JsonElement downloadCount = dataElement.get("downloadCount");
+            if (downloadCount != null && !downloadCount.isJsonNull()) modItem.downloads = downloadCount.getAsLong();
+            modItem.loader = findLoader(dataElement);
+            JsonArray screenshots = dataElement.getAsJsonArray("screenshots");
+            if (screenshots != null && screenshots.size() != 0) {
+                String[] urls = new String[screenshots.size()];
+                for (int s = 0; s < screenshots.size(); s++) {
+                    JsonElement thumbnail = screenshots.get(s).getAsJsonObject().get("thumbnailUrl");
+                    urls[s] = thumbnail == null || thumbnail.isJsonNull() ? null : thumbnail.getAsString();
+                }
+                modItem.gallery = urls;
+            }
             modItemList.add(modItem);
         }
         if(curseforgeSearchResult == null) curseforgeSearchResult = new CurseforgeSearchResult();
@@ -117,6 +138,10 @@ public class CurseforgeApi implements ModpackApi{
         String[] mcVersionNames = new String[length];
         String[] versionUrls = new String[length];
         String[] hashes = new String[length];
+        String[] dates = new String[length];
+        String[] types = new String[length];
+        long[] sizes = new long[length];
+        long[] versionDownloads = new long[length];
         for(int i = 0; i < allModDetails.size(); i++) {
             JsonObject modDetail = allModDetails.get(i);
             versionNames[i] = modDetail.get("displayName").getAsString();
@@ -135,8 +160,74 @@ public class CurseforgeApi implements ModpackApi{
             }
 
             hashes[i] = getSha1FromModData(modDetail);
+
+            JsonElement fileDate = modDetail.get("fileDate");
+            if (fileDate != null && !fileDate.isJsonNull()) dates[i] = fileDate.getAsString();
+            JsonElement releaseType = modDetail.get("releaseType");
+            if (releaseType != null && !releaseType.isJsonNull()) {
+                switch (releaseType.getAsInt()) {
+                    case 1: types[i] = "release"; break;
+                    case 2: types[i] = "beta"; break;
+                    case 3: types[i] = "alpha"; break;
+                    default: break;
+                }
+            }
+            JsonElement fileLength = modDetail.get("fileLength");
+            if (fileLength != null && !fileLength.isJsonNull()) sizes[i] = fileLength.getAsLong();
+            JsonElement downloadCount = modDetail.get("downloadCount");
+            if (downloadCount != null && !downloadCount.isJsonNull()) versionDownloads[i] = downloadCount.getAsLong();
         }
-        return new ModDetail(item, versionNames, mcVersionNames, versionUrls, hashes);
+        ModDetail detail = new ModDetail(item, versionNames, mcVersionNames, versionUrls, hashes);
+        detail.versionDates = dates;
+        detail.versionTypes = types;
+        detail.versionSizes = sizes;
+        detail.versionDownloads = versionDownloads;
+        if (sizes.length != 0) detail.size = sizes[0];
+        return detail;
+    }
+
+    /** @return the CurseForge modLoaderType id of a loader name, or null */
+    private static Integer getModLoaderType(String loader) {
+        switch (loader) {
+            case "Forge": return 1;
+            case "Fabric": return 4;
+            case "Quilt": return 5;
+            case "NeoForge": return 6;
+            default: return null;
+        }
+    }
+
+    /** @return the mod loader of the newest file, or null */
+    private static String findLoader(JsonObject dataElement) {
+        JsonArray latestFiles = dataElement.getAsJsonArray("latestFiles");
+        if (latestFiles != null) {
+            for (int i = 0; i < latestFiles.size(); i++) {
+                JsonElement modLoader = latestFiles.get(i).getAsJsonObject().get("modLoader");
+                if (modLoader == null || modLoader.isJsonNull()) continue;
+                switch (modLoader.getAsInt()) {
+                    case 1: return "Forge";
+                    case 3: return "LiteLoader";
+                    case 4: return "Fabric";
+                    case 5: return "Quilt";
+                    case 6: return "NeoForge";
+                    default: break;
+                }
+            }
+        }
+        JsonArray categories = dataElement.getAsJsonArray("categories");
+        if (categories == null) return null;
+        for (int i = 0; i < categories.size(); i++) {
+            JsonElement name = categories.get(i).getAsJsonObject().get("name");
+            if (name == null || name.isJsonNull()) continue;
+            switch (name.getAsString().toLowerCase(java.util.Locale.ROOT)) {
+                case "forge": return "Forge";
+                case "fabric": return "Fabric";
+                case "quilt": return "Quilt";
+                case "neoforge": return "NeoForge";
+                default: break;
+            }
+        }
+        return null;
     }
 
     @Override

@@ -149,6 +149,8 @@ public class InstanceListFragment extends Fragment {
     private void bindCard(View card, DisplayInstance instance) {
         ImageView thumbnail = card.findViewById(R.id.instance_card_thumb);
         thumbnail.setImageDrawable(InstanceIconProvider.fetchIcon(getResources(), instance));
+        // Rounded thumbnail corners on every supported platform version
+        thumbnail.setClipToOutline(true);
 
         String name = Tools.validOrNullString(instance.name);
         ((TextView) card.findViewById(R.id.instance_card_name))
