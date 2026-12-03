@@ -56,15 +56,17 @@
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:text="@string/modloader_dl_failed_to_load_list"
-                android:textColor="@color/nemesis_danger"
+                android:textColor="#B3261E"
                 android:textStyle="bold" />
 
             <Button
                 android:id="@+id/forge_installer_retry_button"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:background="@drawable/bg_outline_button"
+                android:paddingHorizontal="@dimen/padding_large"
                 android:text="@string/global_retry"
-                android:textColor="@color/on_amber" />
+                android:textColor="@color/nemesis_green" />
         </LinearLayout>
 
         <ProgressBar

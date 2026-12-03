@@ -82,7 +82,7 @@ public class RTRecyclerViewAdapter extends PackageAdapter<RTRecyclerViewAdapter.
                 mExtraNameTextView.setText(mContext.getString(R.string.multirt_runtime_incompatiblearch, runtime.arch));
             }
             mNameTextView.setText(runtime.name);
-            mExtraNameTextView.setTextColor(Color.RED);
+            mExtraNameTextView.setTextColor(Color.parseColor("#B3261E"));
             mSetDefaultButton.setVisibility(View.GONE);
         }
 

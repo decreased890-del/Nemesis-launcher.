@@ -15,6 +15,8 @@
         style="@style/TextAppearance.AppCompat.Large"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:textColor="@color/primary_text"
+        android:textStyle="bold"
         android:padding="@dimen/padding_moderate"
         android:visibility="gone"
         app:layout_constraintStart_toStartOf="parent"
@@ -50,6 +52,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_alignParentStart="true"
+            android:textColor="@color/secondary_text"
             android:visibility="gone"
 
             tools:visibility="visible"
@@ -62,6 +65,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_alignParentEnd="true"
+            android:textColor="@color/nemesis_green"
             android:visibility="gone"
 
             tools:text="Confirm"

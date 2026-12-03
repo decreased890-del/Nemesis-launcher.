@@ -11,7 +11,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:text="@string/search_modpack_download_error"
-        android:textColor="@color/nemesis_danger"
+        android:textColor="#B3261E"
         android:visibility="gone"
         app:layout_constraintTop_toTopOf="parent" />
 

@@ -213,7 +213,7 @@ public class AccountSpinner extends AppCompatSpinner implements LoginListener, A
 
     @Override
     public void onLoginError(Throwable errorMessage) {
-        mLoginBarPaint.setColor(Color.RED);
+        mLoginBarPaint.setColor(Color.parseColor("#B3261E"));
         invalidate();
 
         Context context = getContext();
