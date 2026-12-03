@@ -1,34 +1,44 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Cinematic hero palette -->
-    <color name="nemesis_amber">#F5A623</color>
-    <color name="nemesis_amber_light">#FFC45E</color>
-    <color name="nemesis_amber_dark">#C77E0A</color>
-    <color name="nemesis_teal">#3FA7A0</color>
-    <color name="nemesis_danger">#E5484D</color>
+    <!-- Nemesis clean-light palette, sampled from the selected design. -->
+    <color name="nemesis_green">#24A338</color>
+    <color name="nemesis_green_light">#43C453</color>
+    <color name="nemesis_green_dark">#1B7F2B</color>
+    <color name="nemesis_green_faint">#1424A338</color>
+    <color name="nemesis_green_soft">#E3F4E6</color>
+    <color name="nemesis_danger">#D64545</color>
+    <color name="nemesis_warning">#D98A1F</color>
+    <color name="nemesis_teal">#2E8B84</color>
 
-    <!-- Surfaces. Translucent panels sit on top of the cinematic background. -->
-    <color name="background_app">#101216</color>
-    <color name="background_status_bar">#CC101216</color>
-    <color name="background_bottom_bar">#E614161B</color>
-    <color name="background_overlay">#9920242B</color>
-    <color name="surface_card">#B3181B21</color>
-    <color name="surface_card_solid">#F2181B21</color>
-    <color name="surface_card_stroke">#33FFFFFF</color>
-    <color name="surface_input">#990B0D11</color>
+    <!-- Light surfaces: warm off-white backdrop, pure white cards. -->
+    <color name="background_app">#F8F5F0</color>
+    <color name="background_status_bar">#F8F5F0</color>
+    <color name="background_bottom_bar">#F2FFFFFF</color>
+    <color name="background_overlay">#66000000</color>
+    <color name="surface_base">#F3EFE9</color>
+    <color name="surface_card">#FFFFFFFF</color>
+    <color name="surface_card_solid">#FFFFFFFF</color>
+    <color name="surface_card_raised">#FFFFFF</color>
+    <color name="surface_card_stroke">#E7E1D9</color>
+    <color name="surface_input">#F7F4EF</color>
     <color name="scrim">#80000000</color>
 
     <!-- Text -->
-    <color name="primary_text">#F5F7FA</color>
-    <color name="secondary_text">#B8BEC9</color>
-    <color name="hint_text">#8A919E</color>
-    <color name="on_amber">#1A1206</color>
+    <color name="primary_text">#24211D</color>
+    <color name="secondary_text">#6E6862</color>
+    <color name="hint_text">#9A938B</color>
+    <color name="on_green">#FFFFFF</color>
+    <color name="on_amber">#FFFFFF</color>
 
-    <!-- Legacy aliases kept so existing layouts/drawables adapt automatically -->
-    <color name="minebutton_color">@color/nemesis_amber</color>
-    <color name="minebutton_secondary">#2A2E36</color>
-    <color name="divider">#26FFFFFF</color>
-    <color name="icon_outline_color">#F5F7FA</color>
-    <color name="control_button_color">#4CC4C4C4</color>
-    <color name="control_button_pressed_color">#4D000000</color>
+    <!-- Legacy aliases keep every layout/drawable on the light theme. -->
+    <color name="nemesis_amber">@color/nemesis_green</color>
+    <color name="nemesis_amber_light">@color/nemesis_green_light</color>
+    <color name="nemesis_amber_dark">@color/nemesis_green_dark</color>
+    <color name="nemesis_amber_faint">@color/nemesis_green_faint</color>
+    <color name="minebutton_color">@color/nemesis_green</color>
+    <color name="minebutton_secondary">#EDE9E3</color>
+    <color name="divider">#E7E1D9</color>
+    <color name="icon_outline_color">#3A3630</color>
+    <color name="control_button_color">#663A3630</color>
+    <color name="control_button_pressed_color">#33000000</color>
 </resources>

@@ -224,8 +224,10 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginEnd="@dimen/padding_moderate"
+            android:background="@drawable/bg_danger_button"
             android:text="@string/global_delete"
-            android:textColor="@color/nemesis_danger" />
+            android:textColor="@color/nemesis_danger"
+            app:preserveBackground="true" />
 
         <com.kdt.mcgui.MineButton
             android:id="@+id/vprof_editor_save_button"

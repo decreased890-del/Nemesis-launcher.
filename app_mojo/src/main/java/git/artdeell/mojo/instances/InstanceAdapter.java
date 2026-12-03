@@ -94,10 +94,9 @@ public class InstanceAdapter extends BaseAdapter {
 
         // Set selected background if needed
         if(idx == mSelectionIndex && displaySelection) {
-            extendedTextView.setBackgroundColor(ColorUtils.setAlphaComponent(
-                    android.graphics.Color.parseColor("#F5A623"), 60));
+            extendedTextView.setBackgroundResource(R.drawable.bg_instance_selected);
         }else {
-            extendedTextView.setBackgroundColor(Color.TRANSPARENT);
+            extendedTextView.setBackgroundResource(R.drawable.bg_glass_card_solid);
         }
     }
 
@@ -105,7 +104,7 @@ public class InstanceAdapter extends BaseAdapter {
         ExtendedTextView extendedTextView = (ExtendedTextView) v;
         extendedTextView.setCompoundDrawablesRelative(extra.icon, null, extendedTextView.getCompoundsDrawables()[2], null);
         extendedTextView.setText(extra.name);
-        extendedTextView.setBackgroundColor(Color.TRANSPARENT);
+        extendedTextView.setBackgroundResource(R.drawable.bg_glass_card_solid);
     }
 
     public void setView(View v, int index, boolean displaySelection) {

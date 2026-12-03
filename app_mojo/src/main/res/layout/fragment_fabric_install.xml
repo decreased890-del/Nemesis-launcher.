@@ -11,11 +11,10 @@
         android:id="@+id/fabric_installer_panel"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:layout_marginStart="@dimen/_120sdp"
-        android:layout_marginEnd="@dimen/_120sdp"
         android:background="@drawable/bg_glass_card"
         android:orientation="vertical"
         android:padding="@dimen/padding_extra_large"
+        app:layout_constraintWidth_max="560dp"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
@@ -124,15 +123,17 @@
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:text="@string/modloader_dl_failed_to_load_list"
-                android:textColor="@color/nemesis_danger"
+                android:textColor="#B3261E"
                 android:textStyle="bold" />
 
             <Button
                 android:id="@+id/fabric_installer_retry_button"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:background="@drawable/bg_outline_button"
+                android:paddingHorizontal="@dimen/padding_large"
                 android:text="@string/global_retry"
-                android:textColor="@color/on_amber" />
+                android:textColor="@color/nemesis_green" />
         </LinearLayout>
 
         <com.kdt.mcgui.MineButton

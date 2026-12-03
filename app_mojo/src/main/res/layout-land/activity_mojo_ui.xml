@@ -29,9 +29,9 @@
         <!-- A short floating rail keeps the cinematic home composition open. -->
         <LinearLayout
             android:id="@+id/nav_rail"
-            android:layout_width="@dimen/_50sdp"
+            android:layout_width="@dimen/_62sdp"
             android:layout_height="wrap_content"
-            android:layout_marginStart="@dimen/_24sdp"
+            android:layout_marginStart="@dimen/padding_large"
             android:background="@drawable/bg_nav_rail"
             android:gravity="center_horizontal"
             android:orientation="vertical"
@@ -51,33 +51,33 @@
                 android:src="@drawable/ic_nemesis_mark"
                 android:visibility="gone" />
 
-            <ImageButton
+            <TextView
                 android:id="@+id/nav_home_button"
-                style="@style/Nemesis.NavButton"
-                android:contentDescription="@string/main_menu_home"
-                android:src="@drawable/ic_px_home"
-                app:tint="@color/nemesis_amber" />
+                style="@style/Nemesis.NavItem"
+                android:drawableTop="@drawable/ic_px_home"
+                android:text="@string/main_menu_home"
+                app:drawableTint="@color/nemesis_green" />
 
-            <ImageButton
+            <TextView
                 android:id="@+id/nav_instances_button"
-                style="@style/Nemesis.NavButton"
-                android:contentDescription="@string/main_menu_instances"
-                android:src="@drawable/ic_px_book"
-                app:tint="@color/primary_text" />
+                style="@style/Nemesis.NavItem"
+                android:drawableTop="@drawable/ic_px_book"
+                android:text="@string/main_menu_instances"
+                app:drawableTint="@color/primary_text" />
 
-            <ImageButton
+            <TextView
                 android:id="@+id/nav_mods_button"
-                style="@style/Nemesis.NavButton"
-                android:contentDescription="@string/main_menu_mods"
-                android:src="@drawable/ic_px_folder"
-                app:tint="@color/primary_text" />
+                style="@style/Nemesis.NavItem"
+                android:drawableTop="@drawable/ic_px_folder"
+                android:text="@string/main_menu_mods"
+                app:drawableTint="@color/primary_text" />
 
-            <ImageButton
+            <TextView
                 android:id="@+id/nav_settings_button"
-                style="@style/Nemesis.NavButton"
-                android:contentDescription="@string/main_menu_settings"
-                android:src="@drawable/ic_sharp_settings_24"
-                app:tint="@color/primary_text" />
+                style="@style/Nemesis.NavItem"
+                android:drawableTop="@drawable/ic_sharp_settings_24"
+                android:text="@string/main_menu_settings"
+                app:drawableTint="@color/primary_text" />
         </LinearLayout>
 
         <!-- Wordmark and account controls float over opposite corners of the artwork. -->
@@ -91,8 +91,8 @@
             android:text="@string/app_short_name"
             android:textAllCaps="true"
             android:textColor="@color/primary_text"
-            android:textSize="@dimen/_20ssp"
-            android:textStyle="normal"
+            android:textSize="@dimen/_22ssp"
+            android:textStyle="bold"
             app:layout_constraintStart_toStartOf="parent"
             app:layout_constraintTop_toTopOf="parent" />
 
@@ -104,7 +104,7 @@
             android:text="@string/launcher_subtitle"
             android:textColor="@color/secondary_text"
             android:textSize="@dimen/_9ssp"
-            android:visibility="gone"
+            android:visibility="visible"
             app:layout_constraintStart_toEndOf="@id/nav_rail"
             app:layout_constraintTop_toBottomOf="@id/launcher_title" />
 

@@ -7,14 +7,16 @@
         <item name="android:windowContentOverlay">@null</item>
         <item name="android:windowBackground">@color/background_app</item>
         <item name="android:statusBarColor">@color/background_status_bar</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
         <item name="android:navigationBarColor">@color/background_app</item>
         <item name="android:textColorPrimary">@color/primary_text</item>
         <item name="android:textColorSecondary">@color/secondary_text</item>
         <item name="colorAccent">@color/nemesis_amber</item>
         <item name="colorControlActivated">@color/nemesis_amber</item>
-        <item name="colorControlHighlight">#33F5A623</item>
-        <item name="colorControlNormal">#66FFFFFF</item>
-        <item name="android:colorControlNormal">#66FFFFFF</item>
+        <item name="colorControlHighlight">#3324A338</item>
+        <item name="colorControlNormal">#663A3630</item>
+        <item name="android:colorControlNormal">#663A3630</item>
         <item name="android:colorEdgeEffect">@color/nemesis_amber</item>
         <item name="preferenceTheme">@style/PreferenceThemeOverlay.v14.Material</item>
         <item name="android:textSize">@dimen/_12ssp</item>
@@ -62,10 +64,10 @@
         <item name="switchMinWidth">40dp</item>
     </style>
 
-    <!-- Amber action button used by ordinary Button/MineButton widgets. -->
+    <!-- Green action button used by ordinary Button/MineButton widgets. -->
     <style name="Nemesis.Button" parent="Widget.AppCompat.Button">
         <item name="android:background">@drawable/bg_amber_button</item>
-        <item name="android:textColor">@color/on_amber</item>
+        <item name="android:textColor">@color/on_green</item>
         <item name="android:textAllCaps">true</item>
         <item name="android:letterSpacing">0.06</item>
         <item name="android:stateListAnimator">@null</item>
@@ -99,6 +101,22 @@
         <item name="android:padding">@dimen/padding_moderate</item>
         <item name="android:drawablePadding">@dimen/padding_small</item>
         <item name="preserveBackground">true</item>
+    </style>
+
+
+    <!-- Labeled left-sidebar navigation item (icon above caption). -->
+    <style name="Nemesis.NavItem">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginTop">2dp</item>
+        <item name="android:layout_marginBottom">2dp</item>
+        <item name="android:background">?attr/selectableItemBackgroundBorderless</item>
+        <item name="android:paddingTop">8dp</item>
+        <item name="android:paddingBottom">8dp</item>
+        <item name="android:gravity">center</item>
+        <item name="android:drawablePadding">3dp</item>
+        <item name="android:textColor">@color/primary_text</item>
+        <item name="android:textSize">9sp</item>
     </style>
 
     <!-- Left navigation rail button. -->
