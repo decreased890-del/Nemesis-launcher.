@@ -111,17 +111,12 @@
     <string name="ui_category_quests">Quests</string>
     <string name="ui_category_optimization">Optimization</string>
     <string name="ui_loader_all">All</string>
-    <string name="ui_loader_forge">Forge</string>
-    <string name="ui_loader_fabric">Fabric</string>
-    <string name="ui_loader_quilt">Quilt</string>
-    <string name="ui_loader_neoforge">NeoForge</string>
     <string name="ui_mod_detail_by">by %1$s</string>
     <string name="ui_mod_detail_mods">%1$s mods</string>
     <string name="ui_mod_detail_downloads">%1$s downloads</string>
     <string name="ui_tab_description">Description</string>
     <string name="ui_tab_versions">Versions</string>
     <string name="ui_tab_gallery">Gallery</string>
-    <string name="ui_search_versions">Search versions...</string>
     <string name="ui_segment_release">Release</string>
     <string name="ui_segment_beta">Beta</string>
     <string name="ui_segment_alpha">Alpha</string>
