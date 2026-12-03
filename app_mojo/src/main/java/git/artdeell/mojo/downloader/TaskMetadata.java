@@ -11,6 +11,14 @@ public class TaskMetadata {
     public final int mirrorType;
     public long size;
     public String sha1Hash;
+    /** State of the task within its downloader, one of the STATE_* constants. */
+    public volatile int state = STATE_PENDING;
+    /** Whether this file is the game client jar. */
+    public boolean gameJar;
+
+    public static final int STATE_PENDING = 0;
+    public static final int STATE_ACTIVE = 1;
+    public static final int STATE_DONE = 2;
 
     public TaskMetadata(File path, URL url, int mirrorType) {
         this.path = path;

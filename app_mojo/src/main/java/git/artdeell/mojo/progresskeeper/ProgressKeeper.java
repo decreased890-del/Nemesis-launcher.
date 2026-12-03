@@ -2,12 +2,14 @@ package git.artdeell.mojo.progresskeeper;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.Iterator;
 import java.util.List;
 
 public class ProgressKeeper {
     private static final HashMap<String, List<ProgressListener>> sProgressListeners = new HashMap<>();
-    private static final HashMap<String, ProgressState> sProgressStates = new HashMap<>();
+    private static final LinkedHashMap<String, ProgressState> sProgressStates = new LinkedHashMap<>();
+    private static final HashMap<String, String> sTitles = new HashMap<>();
     private static final List<TaskCountListener> sTaskCountListeners = new ArrayList<>();
 
     public static synchronized void submitProgress(String progressRecord, int progress, int resid, Object... va) {
@@ -17,6 +19,7 @@ public class ProgressKeeper {
         if(shouldCallEnded) {
             shouldCallStarted = false;
             sProgressStates.remove(progressRecord);
+            sTitles.remove(progressRecord);
         }else if(shouldCallStarted){
             sProgressStates.put(progressRecord, (progressState = new ProgressState()));
         }
@@ -34,6 +37,53 @@ public class ProgressKeeper {
                     else if(shouldCallEnded) listener.onProgressEnded();
                     else listener.onProgressUpdated(progress, resid, va);
             }
+    }
+
+    /** Sets the human readable title of a task. */
+    public static synchronized void setTitle(String progressRecord, String title) {
+        if(title == null) sTitles.remove(progressRecord);
+        else sTitles.put(progressRecord, title);
+    }
+
+    public static synchronized String getTitle(String progressRecord) {
+        return sTitles.get(progressRecord);
+    }
+
+    /** Attaches UI defined information to a running task. */
+    public static synchronized void setDetail(String progressRecord, Object detail) {
+        ProgressState state = sProgressStates.get(progressRecord);
+        if(state != null) state.detail = detail;
+    }
+
+    /** Asks a task to stop. Only the tasks that check {@link #isCancelled(String)} honour it. */
+    public static synchronized void cancel(String progressRecord) {
+        ProgressState state = sProgressStates.get(progressRecord);
+        if(state != null) state.cancelled = true;
+    }
+
+    public static synchronized boolean isCancelled(String progressRecord) {
+        ProgressState state = sProgressStates.get(progressRecord);
+        return state != null && state.cancelled;
+    }
+
+    /** A running task and its key. */
+    public static class Entry {
+        public final String key;
+        public final ProgressState state;
+
+        Entry(String key, ProgressState state) {
+            this.key = key;
+            this.state = state;
+        }
+    }
+
+    /** Snapshot of the running tasks, in the order they were started. */
+    public static synchronized List<Entry> getStates() {
+        List<Entry> entries = new ArrayList<>(sProgressStates.size());
+        for(java.util.Map.Entry<String, ProgressState> entry : sProgressStates.entrySet()) {
+            entries.add(new Entry(entry.getKey(), entry.getValue()));
+        }
+        return entries;
     }
 
     private static void updateTaskCount(int count) {

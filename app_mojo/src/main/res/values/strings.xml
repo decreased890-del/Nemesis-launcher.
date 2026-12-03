@@ -797,4 +797,25 @@
     <string name="ui_settings_freedreno">Freedreno sysmem</string>
     <string name="ui_settings_force_opensl">Also force OpenSL</string>
     <string name="ui_settings_ubwc">UBWC workaround</string>
+    <string name="ui_progress_downloading">Downloading Minecraft %1$s</string>
+    <string name="ui_progress_downloading_generic">Downloading Minecraft</string>
+    <string name="ui_progress_installing">Installing %1$s</string>
+    <string name="ui_progress_installing_generic">Installing modpack</string>
+    <string name="ui_progress_title_instance_install">Installing mod loader</string>
+    <string name="ui_progress_title_unpack_runtime">Unpacking Java runtime</string>
+    <string name="ui_progress_title_authenticate">Signing in</string>
+    <string name="ui_progress_title_version_list">Updating version list</string>
+    <string name="ui_progress_title_extract">Extracting game files</string>
+    <string name="ui_progress_title_migration">Importing data</string>
+    <string name="ui_progress_title_driver">Installing driver</string>
+    <string name="ui_progress_cancel">Cancel</string>
+    <string name="ui_progress_hide">Hide</string>
+    <string name="ui_progress_cancelling">Cancelling…</string>
+    <string name="ui_progress_step_manifest">Version manifest</string>
+    <string name="ui_progress_step_client">Client JAR</string>
+    <string name="ui_progress_step_libraries">Libraries</string>
+    <string name="ui_progress_step_assets">Assets</string>
+    <string name="ui_progress_step_natives">Natives</string>
+    <string name="ui_progress_step_runtime">Runtime</string>
+    <string name="ui_progress_step_counts">%1$s (%2$d/%3$d)</string>
 </resources>

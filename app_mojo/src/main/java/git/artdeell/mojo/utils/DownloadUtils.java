@@ -78,6 +78,10 @@ public class DownloadUtils {
             if (buffer == null) buffer = new byte[65535];
 
             while ((current = readStr.read(buffer)) != -1) {
+                if (monitor instanceof git.artdeell.mojo.progresskeeper.DownloaderProgressWrapper
+                        && ((git.artdeell.mojo.progresskeeper.DownloaderProgressWrapper) monitor).isCancelled()) {
+                    throw new git.artdeell.mojo.downloader.DownloadCancelledException();
+                }
                 overall += current;
                 fos.write(buffer, 0, current);
                 monitor.updateProgress(overall, length);

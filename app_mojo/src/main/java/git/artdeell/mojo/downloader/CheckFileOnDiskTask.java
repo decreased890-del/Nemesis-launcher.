@@ -28,7 +28,7 @@ public class CheckFileOnDiskTask extends DownloaderTask {
         boolean checkResult = checkFile();
         if(checkResult) {
             if(!mAfterDownload) mDownloader.addSize(mMetadata.size);
-            mDownloader.fileComplete();
+            mDownloader.fileComplete(mMetadata);
         }else {
             if(!mAfterDownload) ensureUrlAndSubmit();
             else throw new VerificationException("Failed to verify "+mMetadata.toString());

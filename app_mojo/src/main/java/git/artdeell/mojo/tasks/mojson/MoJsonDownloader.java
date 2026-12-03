@@ -91,6 +91,7 @@ public class MoJsonDownloader extends Downloader {
     public void start(@Nullable AssetManager assetManager, @Nullable JVersionList.Version version,
                       @NonNull String realVersion, // this was there for a reason
                       @NonNull MoJsonExtras.DoneListener listener) {
+        ProgressLayout.setTitle(ProgressLayout.DOWNLOAD_GAME, realVersion);
         sExecutorService.execute(() -> {
             try {
                 downloadGame(assetManager, version, realVersion);
@@ -101,7 +102,9 @@ public class MoJsonDownloader extends Downloader {
                 throw e; // log fatal errors to Google Play
             } catch (InterruptedException ignored) {
             } catch (Exception e) {
-                listener.onDownloadFailed(e);
+                // a download cancelled by the user is not a failure
+                if(!(e instanceof git.artdeell.mojo.downloader.DownloadCancelledException))
+                    listener.onDownloadFailed(e);
             }
             ProgressLayout.clearProgress(ProgressLayout.DOWNLOAD_GAME);
         });
@@ -514,6 +517,7 @@ public class MoJsonDownloader extends Downloader {
                 clientInfo.sha1,
                 clientInfo.size
         );
+        mScheduledDownloadTasks.get(mScheduledDownloadTasks.size() - 1).gameJar = true;
         // Store the path of the JAR to copy it into our new version folder later.
         mSourceJarFile = clientJar;
     }

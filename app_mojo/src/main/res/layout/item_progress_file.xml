@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- File row of the install list: icon, name and status. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="27dp"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:paddingStart="8dp"
+    android:paddingEnd="8dp">
+
+    <ImageView
+        android:layout_width="15dp"
+        android:layout_height="15dp"
+        android:contentDescription="@null"
+        android:src="@drawable/ic_ui_box" />
+
+    <TextView
+        android:id="@+id/file_name"
+        style="@style/Nemesis.Ui.Body"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="10dp"
+        android:layout_weight="1"
+        android:ellipsize="middle"
+        android:maxLines="1"
+        android:textSize="10.5sp"
+        tools:text="Just Enough Items" />
+
+    <FrameLayout
+        android:layout_width="14dp"
+        android:layout_height="14dp">
+
+        <ImageView
+            android:id="@+id/step_done"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:contentDescription="@null"
+            android:src="@drawable/ic_ui_check_circle"
+            android:visibility="gone" />
+
+        <ProgressBar
+            android:id="@+id/step_active"
+            style="?android:attr/progressBarStyleSmall"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:indeterminate="true"
+            android:indeterminateTint="@color/ui_green"
+            android:visibility="gone" />
+
+        <View
+            android:id="@+id/step_pending"
+            android:layout_width="8dp"
+            android:layout_height="8dp"
+            android:layout_gravity="center"
+            android:background="@drawable/bg_circle_grey"
+            android:visibility="gone" />
+    </FrameLayout>
+</LinearLayout>

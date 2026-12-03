@@ -217,7 +217,7 @@ public class ModrinthApi implements ModpackApi{
             try {
                 new ModrinthDownloader().startDownloads(modrinthIndex.files, instanceDestination);
             }catch (InterruptedException e) {
-                throw new IOException("NIY: InterruptedException", e);
+                throw new git.artdeell.mojo.downloader.DownloadCancelledException();
             }
             ProgressLayout.setProgress(ProgressLayout.INSTALL_MODPACK, 0, R.string.modpack_download_applying_overrides, 1, 2);
             ZipUtils.zipExtract(modpackZipFile, "overrides/", instanceDestination);

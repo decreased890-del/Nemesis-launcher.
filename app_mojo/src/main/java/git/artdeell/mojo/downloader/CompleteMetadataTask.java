@@ -26,7 +26,7 @@ public class CompleteMetadataTask extends DownloaderTask {
         if(mMetadata.size == -1) {
             mDownloader.disableSizeCounter();
         }
-        mDownloader.fileComplete();
+        mDownloader.fileComplete(mMetadata);
     }
 
     private void getLibrarySha1Hash() {

@@ -117,6 +117,8 @@ public class InstanceInstaller implements ContextExecutorTask {
         MojoApplication.sExecutorService.execute(()->{
             try {
                 threadedStart();
+            }catch (git.artdeell.mojo.downloader.DownloadCancelledException e) {
+                // cancelled by the user: nothing to report
             }catch (Exception e) {
                 Tools.showErrorRemote(e);
             }

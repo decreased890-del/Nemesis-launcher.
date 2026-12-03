@@ -13,6 +13,8 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.InterruptedIOException;
 import java.io.OutputStream;
+import java.util.ArrayDeque;
+import java.util.Iterator;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
@@ -27,6 +29,8 @@ import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicReference;
 
 import git.artdeell.mojo.R;
+import git.artdeell.mojo.progresskeeper.ProgressKeeper;
+import git.artdeell.mojo.tasks.mojson.mirrors.DownloadMirror;
 import git.artdeell.mojo.utils.FileUtils;
 
 public class Downloader {
@@ -43,8 +47,79 @@ public class Downloader {
     private ExecutorService mDownloadService;
     private ExecutorService mVerifyService;
 
+    private static final int BUCKET_JAR = 0;
+    private static final int BUCKET_LIBRARIES = 1;
+    private static final int BUCKET_ASSETS = 2;
+    private static final int BUCKET_COUNT = 3;
+    private static final int SNAPSHOT_INTERVAL_MS = 200;
+    private static final int SNAPSHOT_ROWS = 5;
+
+    private final AtomicInteger[] mBucketTotal = new AtomicInteger[BUCKET_COUNT];
+    private final AtomicInteger[] mBucketDone = new AtomicInteger[BUCKET_COUNT];
+    private final ArrayDeque<TaskMetadata> mCompleted = new ArrayDeque<>();
+    private long mLastSnapshot;
+
     public Downloader(String mProgressKey) {
         this.mProgressKey = mProgressKey;
+        for(int i = 0; i < BUCKET_COUNT; i++) {
+            mBucketTotal[i] = new AtomicInteger();
+            mBucketDone[i] = new AtomicInteger();
+        }
+    }
+
+    private static int bucketOf(TaskMetadata metadata) {
+        if(metadata.gameJar) return BUCKET_JAR;
+        if(metadata.mirrorType == DownloadMirror.DOWNLOAD_CLASS_ASSETS) return BUCKET_ASSETS;
+        return BUCKET_LIBRARIES;
+    }
+
+    private static String nameOf(TaskMetadata metadata) {
+        return metadata.path == null ? "" : metadata.path.getName();
+    }
+
+    /** Publishes what the progress UI shows next to the bar. */
+    private void publishSnapshot(ArrayList<? extends TaskMetadata> metadata) {
+        long now = System.currentTimeMillis();
+        if(now - mLastSnapshot < SNAPSHOT_INTERVAL_MS) return;
+        mLastSnapshot = now;
+
+        String[] names = new String[SNAPSHOT_ROWS];
+        int[] states = new int[SNAPSHOT_ROWS];
+        int count = 0;
+        // most recent completions first
+        synchronized (mCompleted) {
+            Iterator<TaskMetadata> iterator = mCompleted.descendingIterator();
+            while(iterator.hasNext() && count < 2) {
+                TaskMetadata element = iterator.next();
+                names[count] = nameOf(element);
+                states[count] = TaskMetadata.STATE_DONE;
+                count++;
+            }
+        }
+        // then the files being downloaded
+        for(TaskMetadata element : metadata) {
+            if(count >= 4) break;
+            if(element.state == TaskMetadata.STATE_ACTIVE) {
+                names[count] = nameOf(element);
+                states[count] = TaskMetadata.STATE_ACTIVE;
+                count++;
+            }
+        }
+        // and finally the queued ones
+        for(TaskMetadata element : metadata) {
+            if(count >= SNAPSHOT_ROWS) break;
+            if(element.state == TaskMetadata.STATE_PENDING) {
+                names[count] = nameOf(element);
+                states[count] = TaskMetadata.STATE_PENDING;
+                count++;
+            }
+        }
+        int[] buckets = new int[BUCKET_COUNT * 2];
+        for(int i = 0; i < BUCKET_COUNT; i++) {
+            buckets[i * 2] = mBucketDone[i].get();
+            buckets[i * 2 + 1] = mBucketTotal[i].get();
+        }
+        ProgressKeeper.setDetail(mProgressKey, new DownloadSnapshot(names, states, count, buckets));
     }
 
     protected void runDownloads(ArrayList<? extends TaskMetadata> downloads) throws IOException, InterruptedException {
@@ -63,6 +138,15 @@ public class Downloader {
         mThreadException.set(null);
         mDownloadedFileCounter.set(0);
         mDownloadedSizeCounter.set(0);
+        // everything is going to be verified (and counted) again below
+        for(int i = 0; i < BUCKET_COUNT; i++) {
+            mBucketDone[i].set(0);
+            mBucketTotal[i].set(0);
+        }
+        synchronized (mCompleted) {
+            mCompleted.clear();
+        }
+        for(TaskMetadata element : metadata) element.state = TaskMetadata.STATE_PENDING;
         mDownloadService = Executors.newFixedThreadPool(6);
         int verifyThreads = Math.max(2, Runtime.getRuntime().availableProcessors());
         mVerifyService = Executors.newFixedThreadPool(verifyThreads, r -> {
@@ -76,14 +160,17 @@ public class Downloader {
         boolean sizeCounter = mUseSizeProgress.get();
         for(TaskMetadata element : metadata) {
             totalSize += element.size;
+            mBucketTotal[bucketOf(element)].incrementAndGet();
             mVerifyService.submit(new CheckFileOnDiskTask(element, this));
         }
         double totalMegabytes = totalSize / ONE_MEGABYTE;
         while(mDownloadedFileCounter.get() < totalCount) {
+            if(ProgressKeeper.isCancelled(mProgressKey)) throw new InterruptedException("Cancelled");
             IOException exception = mThreadException.get();
             if(exception != null) throw exception;
             if(sizeCounter) reportSizeProgress(totalMegabytes);
             else reportCountProgress(R.string.newerdl_downloading_files_count, totalCount);
+            publishSnapshot(metadata);
             Thread.sleep(33);
         }
         mDownloadService.shutdown();
@@ -107,9 +194,14 @@ public class Downloader {
             for(TaskMetadata element : reducedList) executorService.submit(new CompleteMetadataTask(element, this));
             executorService.shutdown();
             while (!executorService.awaitTermination(33, TimeUnit.MILLISECONDS)) {
+                if(ProgressKeeper.isCancelled(mProgressKey)) {
+                    executorService.shutdownNow();
+                    throw new InterruptedException("Cancelled");
+                }
                 IOException exception = mThreadException.get();
                 if(exception != null) throw exception;
                 reportCountProgress(R.string.newerdl_inserting_metadata_count, reducedList.size());
+                publishSnapshot(downloads);
             }
         }
     }
@@ -143,6 +235,7 @@ public class Downloader {
     }
 
     protected void submitFileForDownload(TaskMetadata taskMetadata) {
+        taskMetadata.state = TaskMetadata.STATE_ACTIVE;
         mDownloadService.submit(new DownloadFileTask(taskMetadata, this));
     }
 
@@ -151,7 +244,18 @@ public class Downloader {
     }
 
     protected void fileComplete() {
+        fileComplete(null);
+    }
+
+    protected void fileComplete(TaskMetadata metadata) {
         mDownloadedFileCounter.getAndIncrement();
+        if(metadata == null) return;
+        metadata.state = TaskMetadata.STATE_DONE;
+        mBucketDone[bucketOf(metadata)].incrementAndGet();
+        synchronized (mCompleted) {
+            mCompleted.addLast(metadata);
+            while(mCompleted.size() > 8) mCompleted.removeFirst();
+        }
     }
 
     protected void addSize(long bytes) {
@@ -162,6 +266,7 @@ public class Downloader {
         byte[] buffer = getBuffer();
         int readLen;
         while((readLen = inputStream.read(buffer)) != -1) {
+            if(ProgressKeeper.isCancelled(mProgressKey)) throw new InterruptedIOException("Cancelled");
             outputStream.write(buffer, 0, readLen);
             if(listener != null) listener.onBytesCopied(readLen);
             mInternetUsageCounter.getAndAdd(readLen);

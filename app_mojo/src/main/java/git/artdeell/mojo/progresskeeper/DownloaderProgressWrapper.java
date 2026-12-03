@@ -20,6 +20,11 @@ public class DownloaderProgressWrapper implements Tools.DownloaderFeedback {
         this.mProgressRecord = progressRecord;
     }
 
+    /** Whether the user asked for this download to stop. */
+    public boolean isCancelled() {
+        return ProgressKeeper.isCancelled(mProgressRecord);
+    }
+
     @Override
     public void updateProgress(int curr, int max) {
         Object[] va;

@@ -1,63 +1,125 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Overlay shown while tasks are running: a centred card and a small pill when it is minimised. -->
 <merge xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools">
 
-    <View
-        android:layout_width="match_parent"
-        android:layout_height="1dp"
-        android:background="@color/divider"
-        app:layout_constraintTop_toTopOf="parent" />
-
-    <ProgressBar
-        android:id="@+id/progress_generic_progressbar"
-        android:layout_width="@dimen/_40sdp"
-        android:layout_height="@dimen/_30sdp"
-        app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintStart_toStartOf="parent" />
-
-    <TextView
-        android:id="@+id/progress_textview"
-        android:layout_width="0dp"
-        android:layout_height="0dp"
-        android:gravity="center"
-        android:textSize="@dimen/_12ssp"
-        android:textColor="@color/primary_text"
-        android:paddingEnd="@dimen/_40sdp"
-
-        tools:text="5 tasks in progress"
-
-        app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintEnd_toStartOf="@id/progress_flip_arrow"
-        app:layout_constraintStart_toEndOf="@+id/progress_generic_progressbar"
-        app:layout_constraintTop_toTopOf="@+id/progress_generic_progressbar"
-        tools:ignore="RtlSymmetry" />
-
-    <ImageView
-        android:id="@+id/progress_flip_arrow"
-        android:layout_width="@dimen/padding_extra_large"
-        android:layout_height="@dimen/padding_extra_large"
-        android:layout_marginEnd="@dimen/_8sdp"
-        app:layout_constraintBottom_toBottomOf="@id/progress_generic_progressbar"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintTop_toTopOf="@id/progress_generic_progressbar"
-        app:srcCompat="@drawable/spinner_arrow" />
-
     <LinearLayout
-        android:id="@+id/progress_linear_layout"
-        android:layout_width="match_parent"
+        android:id="@+id/progress_card"
+        android:layout_width="300dp"
         android:layout_height="wrap_content"
+        android:background="@drawable/bg_card_white"
+        android:clickable="true"
+        android:elevation="8dp"
+        android:focusable="true"
+        android:gravity="center_horizontal"
         android:orientation="vertical"
+        android:paddingStart="18dp"
+        android:paddingTop="16dp"
+        android:paddingEnd="18dp"
+        android:paddingBottom="14dp"
         android:visibility="gone"
-        android:paddingHorizontal="@dimen/padding_heavy"
-        android:paddingTop="@dimen/padding_heavy"
-        android:weightSum="3"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent"
+        tools:visibility="visible">
 
+        <ImageView
+            android:id="@+id/progress_icon"
+            android:layout_width="62dp"
+            android:layout_height="62dp"
+            android:contentDescription="@null"
+            android:src="@drawable/ic_ui_grass" />
 
-        app:layout_constraintBottom_toTopOf="@+id/progress_generic_progressbar"
-        tools:layout_height="@dimen/_100sdp"
-        tools:visibility="visible"
-        >
+        <TextView
+            android:id="@+id/progress_title"
+            style="@style/Nemesis.Ui.CardTitle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:gravity="center"
+            android:maxLines="2"
+            android:textSize="15sp"
+            tools:text="Downloading Minecraft 1.21.5" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <ProgressBar
+                android:id="@+id/progress_bar"
+                style="@style/Nemesis.Ui.Progress"
+                android:layout_width="0dp"
+                android:layout_height="5dp"
+                android:layout_weight="1"
+                android:max="100"
+                tools:progress="65" />
+
+            <TextView
+                android:id="@+id/progress_percent"
+                style="@style/Nemesis.Ui.Body"
+                android:layout_width="40dp"
+                android:layout_height="wrap_content"
+                android:gravity="end"
+                android:maxLines="1"
+                android:textSize="10.5sp"
+                tools:text="65%" />
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/progress_message"
+            style="@style/Nemesis.Ui.Body"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="7dp"
+            android:ellipsize="end"
+            android:gravity="center"
+            android:maxLines="2"
+            android:textColor="@color/ui_text_secondary"
+            android:textSize="9.5sp"
+            tools:text="Installing mods... 142 / 349" />
+
+        <LinearLayout
+            android:id="@+id/progress_list"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:orientation="vertical"
+            android:visibility="gone" />
+
+        <androidx.appcompat.widget.AppCompatButton
+            android:id="@+id/progress_cancel"
+            style="@style/Nemesis.Ui.Button.Grey"
+            android:layout_width="wrap_content"
+            android:layout_height="28dp"
+            android:layout_marginTop="12dp"
+            android:paddingStart="20dp"
+            android:paddingEnd="20dp"
+            android:text="@string/ui_progress_cancel"
+            android:textSize="10.5sp" />
     </LinearLayout>
 
+    <TextView
+        android:id="@+id/progress_pill"
+        style="@style/Nemesis.Ui.Body"
+        android:layout_width="wrap_content"
+        android:layout_height="26dp"
+        android:layout_marginBottom="40dp"
+        android:background="@drawable/bg_pill_grey"
+        android:clickable="true"
+        android:focusable="true"
+        android:gravity="center"
+        android:paddingStart="14dp"
+        android:paddingEnd="14dp"
+        android:textSize="10sp"
+        android:visibility="gone"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        tools:text="2 tasks in progress"
+        tools:visibility="visible" />
 </merge>

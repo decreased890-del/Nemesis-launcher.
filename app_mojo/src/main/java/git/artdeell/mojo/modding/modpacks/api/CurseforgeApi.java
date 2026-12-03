@@ -274,7 +274,7 @@ public class CurseforgeApi implements ModpackApi{
             try {
                 new CurseDownloader().start(curseManifest, instanceDestination);
             }catch (InterruptedException e) {
-                throw new IOException("NIY: InterruptedException", e);
+                throw new git.artdeell.mojo.downloader.DownloadCancelledException();
             }
             String overridesDir = "overrides";
             if(curseManifest.overrides != null) overridesDir = curseManifest.overrides;
