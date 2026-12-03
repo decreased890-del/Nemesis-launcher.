@@ -68,8 +68,9 @@ public abstract class PackageSelector {
 
     /** Makes the list as tall as its content, up to {@link #MAX_VISIBLE_ROWS} rows. */
     private void updateListHeight() {
-        if (mDialogView == null || mAdapter == null) return;
-        int rows = Math.min(mAdapter.getItemCount(), MAX_VISIBLE_ROWS);
+        if (mDialogView == null) return;
+        RecyclerView.Adapter<?> adapter = mDialogView.getAdapter();
+        int rows = adapter == null ? 0 : Math.min(adapter.getItemCount(), MAX_VISIBLE_ROWS);
         int rowHeight = mDialogView.getResources().getDimensionPixelSize(R.dimen.ui_pkg_row_h);
         int height = rows == 0 ? rowHeight : rows * rowHeight;
         ViewGroup.LayoutParams layoutParams = mDialogView.getLayoutParams();
