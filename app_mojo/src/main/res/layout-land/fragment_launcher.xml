@@ -7,29 +7,30 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@android:color/transparent"
-    android:paddingStart="@dimen/_24sdp"
-    android:paddingEnd="@dimen/_24sdp"
-    android:paddingBottom="@dimen/_20sdp">
+    android:paddingStart="@dimen/_20sdp"
+    android:paddingEnd="@dimen/_20sdp"
+    android:paddingTop="@dimen/_12sdp"
+    android:paddingBottom="@dimen/_16sdp">
 
-    <!-- Selected instance identity: label, large name, version + loader. -->
+    <!-- Selected instance identity. -->
     <LinearLayout
         android:id="@+id/home_profile_block"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:layout_marginTop="@dimen/_14sdp"
         android:orientation="vertical"
-        app:layout_constraintEnd_toStartOf="@id/home_status_card"
+        app:layout_constraintEnd_toStartOf="@+id/home_side_column"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toTopOf="parent">
+        app:layout_constraintTop_toTopOf="parent"
+        app:layout_constraintWidth_max="520dp">
 
         <TextView
             style="@style/Nemesis.SectionTitle"
-            android:text="@string/main_menu_current_instance" />
+            android:text="@string/main_menu_current_instance"
+            android:visibility="gone" />
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="@dimen/_4sdp"
             android:gravity="center_vertical"
             android:orientation="horizontal">
 
@@ -39,13 +40,12 @@
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:ellipsize="end"
-                android:letterSpacing="0.02"
                 android:maxLines="1"
-                android:textAllCaps="true"
+                android:textAllCaps="false"
                 android:textColor="@color/primary_text"
-                android:textSize="34sp"
+                android:textSize="30sp"
                 android:textStyle="bold"
-                tools:text="SURVIVAL WORLD" />
+                tools:text="Survival World" />
 
             <ImageButton
                 android:id="@+id/edit_profile_button"
@@ -57,7 +57,7 @@
                 android:padding="8dp"
                 android:scaleType="fitCenter"
                 android:src="@drawable/ic_px_edit"
-                app:tint="@color/nemesis_amber" />
+                app:tint="@color/nemesis_green" />
         </LinearLayout>
 
         <LinearLayout
@@ -76,7 +76,7 @@
                 android:paddingVertical="4dp"
                 android:textColor="@color/secondary_text"
                 android:textSize="12sp"
-                tools:text="Version 1.21.5" />
+                tools:text="1.21.5" />
 
             <TextView
                 android:layout_width="wrap_content"
@@ -92,220 +92,237 @@
         </LinearLayout>
     </LinearLayout>
 
-    <!-- Main action row: strong amber Play CTA + compact version picker. -->
+    <!-- Bottom-left hero copy + play row. -->
     <LinearLayout
-        android:id="@+id/home_actions"
+        android:id="@+id/home_bottom_left"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:layout_marginBottom="@dimen/_20sdp"
-        android:gravity="center_vertical"
-        android:orientation="horizontal"
+        android:orientation="vertical"
         app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintEnd_toStartOf="@id/home_status_card"
+        app:layout_constraintEnd_toStartOf="@+id/home_side_column"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintWidth_max="560dp">
 
-        <com.kdt.mcgui.MineButton
-            android:id="@+id/play_button"
-            android:layout_width="0dp"
-            android:layout_height="58dp"
-            android:layout_weight="1.6"
-            android:background="@drawable/bg_amber_button"
-            android:text="@string/main_play"
-            android:textColor="@color/on_amber"
-            android:textSize="24sp"
-            android:textStyle="bold"
-            app:preserveBackground="true" />
-
-        <com.kdt.mcgui.mcVersionSpinner
-            android:id="@+id/mc_version_spinner"
-            android:layout_width="0dp"
-            android:layout_height="52dp"
-            android:layout_marginStart="@dimen/padding_heavy"
-            android:layout_weight="1"
-            android:background="@drawable/bg_account_chip"
-            android:drawableEnd="@drawable/spinner_arrow"
-            android:gravity="center_vertical"
-            android:paddingHorizontal="@dimen/padding_moderate"
-            android:textColor="@color/primary_text"
-            android:textSize="14sp"
-            app:drawableEndPadding="@dimen/_4sdp"
-            app:drawableEndSize="@dimen/padding_heavy"
-            app:drawableStartIntegerScaling="true"
-            app:drawableStartSize="@dimen/_30sdp" />
-    </LinearLayout>
-
-    <!-- Live instance state card on the right edge. -->
-    <LinearLayout
-        android:id="@+id/home_status_card"
-        android:layout_width="184dp"
-        android:layout_height="wrap_content"
-        android:layout_marginBottom="@dimen/_20sdp"
-        android:background="@drawable/bg_glass_card_solid"
-        android:minHeight="96dp"
-        android:orientation="vertical"
-        android:padding="@dimen/padding_large"
-        app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintEnd_toEndOf="parent">
-
         <TextView
-            android:id="@+id/status_label"
+            android:id="@+id/home_tagline"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:letterSpacing="0.14"
-            android:text="@string/main_menu_current_instance"
-            android:textAllCaps="true"
-            android:textColor="@color/nemesis_amber"
-            android:textSize="10sp"
-            android:textStyle="bold" />
+            android:layout_marginBottom="@dimen/padding_moderate"
+            android:text="@string/home_tagline"
+            android:textColor="@color/secondary_text"
+            android:textSize="16sp" />
 
         <LinearLayout
+            android:id="@+id/home_actions"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="10dp"
             android:gravity="center_vertical"
             android:orientation="horizontal">
 
-            <View
-                android:layout_width="8dp"
-                android:layout_height="8dp"
-                android:background="@drawable/bg_status_dot" />
-
-            <TextView
-                android:id="@+id/status_text"
+            <com.kdt.mcgui.MineButton
+                android:id="@+id/play_button"
                 android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="10dp"
-                android:layout_weight="1"
-                android:ellipsize="end"
-                android:maxLines="2"
-                android:text="@string/main_menu_select_instance"
-                android:textColor="@color/primary_text"
-                android:textSize="15sp"
+                android:layout_height="56dp"
+                android:layout_weight="1.5"
+                android:background="@drawable/bg_amber_button"
+                android:text="@string/main_play"
+                android:textColor="@color/on_green"
+                android:textSize="22sp"
                 android:textStyle="bold"
-                tools:text="Survival World" />
-        </LinearLayout>
+                app:preserveBackground="true" />
 
-        <TextView
-            android:id="@+id/status_meta"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
-            android:ellipsize="end"
-            android:maxLines="1"
-            android:text="@string/main_menu_select_instance"
-            android:textColor="@color/secondary_text"
-            android:textSize="12sp"
-            tools:text="Version 1.21.5" />
+            <com.kdt.mcgui.mcVersionSpinner
+                android:id="@+id/mc_version_spinner"
+                android:layout_width="0dp"
+                android:layout_height="52dp"
+                android:layout_marginStart="@dimen/padding_heavy"
+                android:layout_weight="1"
+                android:background="@drawable/bg_account_chip"
+                android:drawableEnd="@drawable/spinner_arrow"
+                android:gravity="center_vertical"
+                android:paddingHorizontal="@dimen/padding_moderate"
+                android:textColor="@color/primary_text"
+                android:textSize="14sp"
+                app:drawableEndPadding="@dimen/_4sdp"
+                app:drawableEndSize="@dimen/padding_heavy"
+                app:drawableStartIntegerScaling="true"
+                app:drawableStartSize="@dimen/_30sdp" />
+        </LinearLayout>
     </LinearLayout>
 
-    <ImageButton
-        android:id="@+id/more_actions_button"
-        android:layout_width="@dimen/_38sdp"
-        android:layout_height="@dimen/_38sdp"
-        android:layout_marginEnd="@dimen/_2sdp"
-        android:layout_marginBottom="@dimen/padding_moderate"
-        android:background="@drawable/bg_account_chip"
-        android:contentDescription="@string/main_menu_quick_actions"
-        android:padding="@dimen/padding_moderate"
-        android:src="@drawable/ic_px_more"
-        app:layout_constraintBottom_toTopOf="@id/home_status_card"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:tint="@color/primary_text" />
-
-    <!-- Secondary shortcuts are available on demand. -->
-    <ScrollView
-        android:id="@+id/quick_actions_panel"
-        android:layout_width="@dimen/_280sdp"
+    <!-- Right column: live instance state card. -->
+    <LinearLayout
+        android:id="@+id/home_side_column"
+        android:layout_width="190dp"
         android:layout_height="wrap_content"
-        android:layout_marginBottom="@dimen/padding_moderate"
-        android:background="@drawable/bg_glass_card_solid"
-        android:fillViewport="true"
-        android:padding="@dimen/padding_moderate"
-        android:scrollbars="none"
-        android:visibility="gone"
-        app:layout_constraintBottom_toTopOf="@id/more_actions_button"
+        android:orientation="vertical"
+        app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
-        tools:visibility="visible">
+        app:layout_constraintTop_toTopOf="parent"
+        app:layout_constraintVertical_bias="1.0">
 
         <LinearLayout
+            android:id="@+id/home_status_card"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="vertical">
+            android:background="@drawable/bg_glass_card_solid"
+            android:orientation="vertical"
+            android:padding="@dimen/padding_large">
 
             <TextView
-                style="@style/Nemesis.SectionTitle"
-                android:layout_marginBottom="@dimen/padding_moderate"
-                android:text="@string/main_menu_quick_actions" />
-
-            <com.kdt.mcgui.LauncherMenuButton
-                android:id="@+id/custom_control_button"
-                style="@style/LauncherMenuButton.Universal"
+                android:id="@+id/status_label"
                 android:layout_width="match_parent"
-                android:background="@drawable/bg_outline_button"
-                android:drawableStart="@drawable/ic_px_gamepad"
-                android:drawablePadding="@dimen/padding_heavy"
-                android:text="@string/mcl_option_customcontrol" />
-
-            <com.kdt.mcgui.LauncherMenuButton
-                android:id="@+id/install_jar_button"
-                style="@style/LauncherMenuButton.Universal"
-                android:layout_width="match_parent"
-                android:layout_marginTop="@dimen/padding_moderate"
-                android:background="@drawable/bg_outline_button"
-                android:drawableStart="@drawable/ic_px_java_run"
-                android:drawablePadding="@dimen/padding_heavy"
-                android:text="@string/main_install_jar_file" />
-
-            <com.kdt.mcgui.LauncherMenuButton
-                android:id="@+id/open_files_button"
-                style="@style/LauncherMenuButton.Universal"
-                android:layout_width="match_parent"
-                android:layout_marginTop="@dimen/padding_moderate"
-                android:background="@drawable/bg_outline_button"
-                android:drawableStart="@drawable/ic_px_folder"
-                android:drawablePadding="@dimen/padding_heavy"
-                android:text="@string/mcl_button_open_directory" />
-
-            <com.kdt.mcgui.LauncherMenuButton
-                android:id="@+id/share_logs_button"
-                style="@style/LauncherMenuButton.Universal"
-                android:layout_width="match_parent"
-                android:layout_marginTop="@dimen/padding_moderate"
-                android:background="@drawable/bg_outline_button"
-                android:drawableStart="@drawable/ic_px_sharelog"
-                android:drawablePadding="@dimen/padding_heavy"
-                android:text="@string/main_share_logs" />
+                android:layout_height="wrap_content"
+                android:letterSpacing="0.1"
+                android:text="@string/main_menu_current_instance"
+                android:textAllCaps="true"
+                android:textColor="@color/nemesis_green"
+                android:textSize="10sp"
+                android:textStyle="bold" />
 
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="@dimen/padding_moderate"
+                android:layout_marginTop="10dp"
+                android:gravity="center_vertical"
                 android:orientation="horizontal">
 
-                <com.kdt.mcgui.LauncherMenuButton
-                    android:id="@+id/news_button"
-                    style="@style/LauncherMenuButton.Universal"
+                <View
+                    android:layout_width="8dp"
+                    android:layout_height="8dp"
+                    android:background="@drawable/bg_status_dot" />
+
+                <TextView
+                    android:id="@+id/status_text"
                     android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="10dp"
                     android:layout_weight="1"
-                    android:background="@drawable/bg_outline_button"
-                    android:drawableStart="@drawable/ic_px_book"
-                    android:drawablePadding="@dimen/padding_moderate"
-                    android:text="@string/mcl_tab_wiki" />
+                    android:ellipsize="end"
+                    android:maxLines="2"
+                    android:text="@string/main_menu_select_instance"
+                    android:textColor="@color/primary_text"
+                    android:textSize="15sp"
+                    android:textStyle="bold"
+                    tools:text="Survival World" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/status_meta"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:text="@string/main_menu_select_instance"
+                android:textColor="@color/secondary_text"
+                android:textSize="12sp"
+                tools:text="Version 1.21.5" />
+        </LinearLayout>
+
+        <ImageButton
+            android:id="@+id/more_actions_button"
+            android:layout_width="@dimen/_38sdp"
+            android:layout_height="@dimen/_38sdp"
+            android:layout_gravity="end"
+            android:layout_marginTop="@dimen/padding_moderate"
+            android:background="@drawable/bg_account_chip"
+            android:contentDescription="@string/main_menu_quick_actions"
+            android:padding="@dimen/padding_moderate"
+            android:src="@drawable/ic_px_more"
+            app:tint="@color/primary_text" />
+
+        <ScrollView
+            android:id="@+id/quick_actions_panel"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/padding_moderate"
+            android:background="@drawable/bg_glass_card_solid"
+            android:fillViewport="true"
+            android:padding="@dimen/padding_moderate"
+            android:scrollbars="none"
+            android:visibility="gone"
+            tools:visibility="visible">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
+
+                <TextView
+                    style="@style/Nemesis.SectionTitle"
+                    android:layout_marginBottom="@dimen/padding_moderate"
+                    android:text="@string/main_menu_quick_actions" />
 
                 <com.kdt.mcgui.LauncherMenuButton
-                    android:id="@+id/social_media_button"
+                    android:id="@+id/custom_control_button"
                     style="@style/LauncherMenuButton.Universal"
-                    android:layout_width="0dp"
-                    android:layout_marginStart="@dimen/padding_moderate"
-                    android:layout_weight="1"
+                    android:layout_width="match_parent"
                     android:background="@drawable/bg_outline_button"
-                    android:drawableStart="@drawable/ic_social_media"
-                    android:drawablePadding="@dimen/padding_moderate"
-                    android:text="@string/mcl_button_social_media" />
+                    android:drawableStart="@drawable/ic_px_gamepad"
+                    android:drawablePadding="@dimen/padding_heavy"
+                    android:text="@string/mcl_option_customcontrol" />
+
+                <com.kdt.mcgui.LauncherMenuButton
+                    android:id="@+id/install_jar_button"
+                    style="@style/LauncherMenuButton.Universal"
+                    android:layout_width="match_parent"
+                    android:layout_marginTop="@dimen/padding_moderate"
+                    android:background="@drawable/bg_outline_button"
+                    android:drawableStart="@drawable/ic_px_java_run"
+                    android:drawablePadding="@dimen/padding_heavy"
+                    android:text="@string/main_install_jar_file" />
+
+                <com.kdt.mcgui.LauncherMenuButton
+                    android:id="@+id/open_files_button"
+                    style="@style/LauncherMenuButton.Universal"
+                    android:layout_width="match_parent"
+                    android:layout_marginTop="@dimen/padding_moderate"
+                    android:background="@drawable/bg_outline_button"
+                    android:drawableStart="@drawable/ic_px_folder"
+                    android:drawablePadding="@dimen/padding_heavy"
+                    android:text="@string/mcl_button_open_directory" />
+
+                <com.kdt.mcgui.LauncherMenuButton
+                    android:id="@+id/share_logs_button"
+                    style="@style/LauncherMenuButton.Universal"
+                    android:layout_width="match_parent"
+                    android:layout_marginTop="@dimen/padding_moderate"
+                    android:background="@drawable/bg_outline_button"
+                    android:drawableStart="@drawable/ic_px_sharelog"
+                    android:drawablePadding="@dimen/padding_heavy"
+                    android:text="@string/main_share_logs" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/padding_moderate"
+                    android:orientation="horizontal">
+
+                    <com.kdt.mcgui.LauncherMenuButton
+                        android:id="@+id/news_button"
+                        style="@style/LauncherMenuButton.Universal"
+                        android:layout_width="0dp"
+                        android:layout_weight="1"
+                        android:background="@drawable/bg_outline_button"
+                        android:drawableStart="@drawable/ic_px_book"
+                        android:drawablePadding="@dimen/padding_moderate"
+                        android:text="@string/mcl_tab_wiki" />
+
+                    <com.kdt.mcgui.LauncherMenuButton
+                        android:id="@+id/social_media_button"
+                        style="@style/LauncherMenuButton.Universal"
+                        android:layout_width="0dp"
+                        android:layout_marginStart="@dimen/padding_moderate"
+                        android:layout_weight="1"
+                        android:background="@drawable/bg_outline_button"
+                        android:drawableStart="@drawable/ic_social_media"
+                        android:drawablePadding="@dimen/padding_moderate"
+                        android:text="@string/mcl_button_social_media" />
+                </LinearLayout>
             </LinearLayout>
-        </LinearLayout>
-    </ScrollView>
+        </ScrollView>
+    </LinearLayout>
 
     <View
         android:id="@+id/_background_display_view"
