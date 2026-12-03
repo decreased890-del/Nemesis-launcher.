@@ -18,6 +18,23 @@
     <string name="main_menu_select_instance">Select instance</string>
     <string name="main_menu_quick_actions">Quick actions</string>
     <string name="main_menu_news">News and community</string>
+    <string name="main_menu_discover">Discover</string>
+    <string name="main_menu_worlds">Worlds</string>
+    <string name="main_menu_skins">Skins</string>
+    <string name="launcher_wordmark" translatable="false">NEMESIS</string>
+    <string name="launcher_wordmark_sub" translatable="false">LAUNCHER</string>
+    <string name="home_hero_tag">SINGLEPLAYER</string>
+    <string name="home_hero_subtitle">Ready to play</string>
+    <string name="home_stat_health">Health 20</string>
+    <string name="home_stat_version">Minecraft %1$s</string>
+    <string name="home_stat_spawn">Spawn</string>
+    <string name="home_recent_title">Recently Played</string>
+    <string name="home_recent_view_all">View All</string>
+    <string name="home_recent_never_played">Not played yet</string>
+    <string name="home_recent_open_instance">Open instance details</string>
+    <string name="home_footer_edition" translatable="false">MINECRAFT JAVA EDITION</string>
+    <string name="home_footer_more">MORE THAN A LAUNCHER</string>
+    <string name="home_skins_unavailable">Skins are not available yet</string>
     <string name="home_tagline">Play your world. Anywhere. Anytime.</string>
 
     <!-- Action bar part -->

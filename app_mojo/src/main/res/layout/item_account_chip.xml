@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Collapsed row of the account spinner: the rounded account chip shown in the top-right corner. -->
+<LinearLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="wrap_content"
+    android:layout_height="30dp"
+    android:background="@drawable/bg_account_chip"
+    android:elevation="3dp"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:paddingStart="2dp"
+    android:paddingEnd="8dp">
+
+    <fr.spse.extended_view.ExtendedTextView
+        android:id="@+id/account_item"
+        android:layout_width="wrap_content"
+        android:layout_height="match_parent"
+        android:drawablePadding="6dp"
+        android:ellipsize="end"
+        android:fontFamily="@font/inter_semibold"
+        android:gravity="center_vertical"
+        android:includeFontPadding="false"
+        android:maxLines="1"
+        android:maxWidth="110dp"
+        android:textColor="@color/primary_text"
+        android:textSize="11sp"
+        app:drawableEndSize="8dp"
+        app:drawableStartSize="26dp"
+        tools:text="Player" />
+
+</LinearLayout>

@@ -15,6 +15,13 @@ public class DisplayInstance {
     protected DisplayInstance() {
     }
 
+    /**
+     * @return the directory this instance was loaded from, or null when it is not backed by a directory
+     */
+    public File getInstanceRoot() {
+        return mInstanceRoot;
+    }
+
     protected File getInstanceIconLocation() {
         return new File(mInstanceRoot, "icon.webp");
     }

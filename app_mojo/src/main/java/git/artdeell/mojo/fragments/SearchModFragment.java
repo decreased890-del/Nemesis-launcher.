@@ -50,6 +50,8 @@ import java.io.OutputStream;
 public class SearchModFragment extends Fragment implements ModItemAdapter.SearchResultCallback {
 
     public static final String TAG = "SearchModFragment";
+    /** Fragment argument: set to false to browse individual mods instead of modpacks. */
+    public static final String ARG_IS_MODPACK = "is_modpack";
     private EditText mSearchEditText;
     private ImageButton mFilterButton;
     private RecyclerView mRecyclerview;
@@ -109,6 +111,9 @@ public class SearchModFragment extends Fragment implements ModItemAdapter.Search
     public void onAttach(@NonNull Context context) {
         super.onAttach(context);
         modpackApi = new CommonApi(context.getString(R.string.curseforge_api_key));
+        if (getArguments() != null) {
+            mSearchFilters.isModpack = getArguments().getBoolean(ARG_IS_MODPACK, true);
+        }
     }
 
     @Override
@@ -142,6 +147,8 @@ public class SearchModFragment extends Fragment implements ModItemAdapter.Search
 
         mFilterButton.setOnClickListener(v -> displayFilterDialog());
         mImportButton = view.findViewById(R.id.mineButton_import_local_modpack);
+        // Importing a local archive only makes sense for modpacks.
+        mImportButton.setVisibility(mSearchFilters.isModpack ? View.VISIBLE : View.GONE);
         mImportButton.setOnClickListener(v -> {
             mImportLauncher.launch("*/*");
         });
@@ -152,6 +159,11 @@ public class SearchModFragment extends Fragment implements ModItemAdapter.Search
         ProgressKeeper.addTaskCountListener(mTaskCountListener);
 
         searchMods(null);
+    }
+
+    /** @return true when this fragment browses modpacks, false when it browses mods */
+    public boolean isModpack() {
+        return mSearchFilters.isModpack;
     }
 
     @Override

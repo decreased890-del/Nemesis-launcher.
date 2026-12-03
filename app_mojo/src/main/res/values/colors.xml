@@ -41,4 +41,36 @@
     <color name="icon_outline_color">#3A3630</color>
     <color name="control_button_color">#663A3630</color>
     <color name="control_button_pressed_color">#33000000</color>
+
+    <!-- Launcher home (sidebar, hero, recently played) -->
+    <color name="nemesis_sidebar_start">#F8F4F0</color>
+    <color name="nemesis_sidebar_end">#F9E3CB</color>
+    <color name="nemesis_nav_active">#FAE3D1</color>
+    <color name="nemesis_nav_label">#3F3B38</color>
+    <color name="nemesis_nav_label_active">#271910</color>
+    <color name="nemesis_logo_text">#403C3A</color>
+    <color name="nemesis_logo_sub">#D9D3CD</color>
+    <color name="nemesis_tag_bg">#E7E1E1</color>
+    <color name="nemesis_tag_text">#665D62</color>
+    <color name="nemesis_hero_title">#171017</color>
+    <color name="nemesis_hero_subtitle">#7A7675</color>
+    <color name="nemesis_badge_bg">#DEEAD9</color>
+    <color name="nemesis_badge_text">#527F58</color>
+    <color name="nemesis_recent_badge_bg">#E1ECD9</color>
+    <color name="nemesis_recent_badge_text">#366136</color>
+    <color name="nemesis_play_top">#2BA93B</color>
+    <color name="nemesis_play_mid">#1EA034</color>
+    <color name="nemesis_play_bottom">#19962E</color>
+    <color name="nemesis_recent_card">#FBF7F1</color>
+    <color name="nemesis_plus_tile">#F8F5EE</color>
+    <color name="nemesis_recent_title">#0B0706</color>
+    <color name="nemesis_recent_name">#090502</color>
+    <color name="nemesis_recent_meta">#85807C</color>
+    <color name="nemesis_view_all">#878181</color>
+    <color name="nemesis_stat_text">#7F7B7A</color>
+    <color name="nemesis_stat_dot">#B9B4AF</color>
+    <color name="nemesis_footer_text">#74716C</color>
+    <color name="nemesis_footer_link">#7C7771</color>
+    <color name="nemesis_footer_underline">#BEBAB5</color>
+    <color name="nemesis_avatar_placeholder">#B6AEAC</color>
 </resources>

@@ -6,12 +6,13 @@ import android.app.NotificationManager;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.graphics.Typeface;
 import android.os.Build;
 import android.os.Bundle;
 import android.system.Os;
 import android.view.View;
-import android.widget.ImageButton;
 import android.widget.ImageView;
+import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.activity.result.ActivityResultLauncher;
@@ -20,6 +21,7 @@ import androidx.annotation.NonNull;
 import androidx.appcompat.app.AlertDialog;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
+import androidx.core.content.res.ResourcesCompat;
 import androidx.fragment.app.Fragment;
 import androidx.fragment.app.FragmentContainerView;
 import androidx.fragment.app.FragmentManager;
@@ -54,8 +56,13 @@ import git.artdeell.mojo.utils.NotificationUtils;
 public class LauncherActivity extends BaseActivity {
     public static final String SETTING_FRAGMENT_TAG = "SETTINGS_FRAGMENT";
 
+    /* Sidebar destinations, in display order */
+    private static final int[] NAV_BUTTON_IDS = {
+            R.id.nav_home_button, R.id.nav_discover_button, R.id.nav_worlds_button,
+            R.id.nav_mods_button, R.id.nav_skins_button, R.id.nav_settings_button
+    };
+
     private FragmentContainerView mFragmentView;
-    private ImageButton mSettingsButton;
     private ImageView mBackgroundArt;
     private View mBackgroundScrim;
     private ProgressLayout mProgressLayout;
@@ -68,9 +75,7 @@ public class LauncherActivity extends BaseActivity {
         @Override
         public void onFragmentResumed(@NonNull FragmentManager fm, @NonNull Fragment f) {
             boolean isHome = f instanceof MainMenuFragment;
-            mSettingsButton.setImageResource(isHome
-                    ? R.drawable.ic_sharp_settings_24
-                    : R.drawable.ic_px_home);
+            updateNavSelection(f);
             mBackgroundArt.setImageResource(isHome
                     ? R.drawable.bg_home_hero
                     : R.drawable.bg_launcher);
@@ -97,16 +102,16 @@ public class LauncherActivity extends BaseActivity {
         return false;
     };
 
-    /* Listener for the settings fragment */
-    private final View.OnClickListener mSettingButtonListener = v -> {
+    /* Listener for the settings entry of the sidebar */
+    private final View.OnClickListener mSettingsNavListener = v -> {
         FragmentManager manager = getSupportFragmentManager();
         if(manager.isStateSaved()) return;
         Fragment fragment = manager.findFragmentById(mFragmentView.getId());
-        if(fragment instanceof MainMenuFragment){
-            Tools.swapFragment(this, LauncherPreferenceFragment.class, SETTING_FRAGMENT_TAG, null);
-        } else{
-            // The setting button doubles as a home button now
+        if(fragment instanceof LauncherPreferenceFragment){
+            // Tapping the active destination again returns home
             Tools.backToMainMenu(this);
+        } else {
+            Tools.swapFragment(this, LauncherPreferenceFragment.class, SETTING_FRAGMENT_TAG, null);
         }
     };
 
@@ -197,7 +202,6 @@ public class LauncherActivity extends BaseActivity {
         ProgressKeeper.addTaskCountListener(mDoubleLaunchPreventionListener);
         ProgressKeeper.addTaskCountListener((mProgressServiceKeeper = new ProgressServiceKeeper(this)));
 
-        mSettingsButton.setOnClickListener(mSettingButtonListener);
         bindNavRail();
         ProgressKeeper.addTaskCountListener(mProgressLayout);
         ExtraCore.addExtraListener(ExtraConstants.BACK_PREFERENCE, mBackPreferenceListener);
@@ -339,30 +343,80 @@ public class LauncherActivity extends BaseActivity {
                 .apply();
     }
 
-    /** Navigation rail shortcuts. The rail is persistent while the content swaps. */
+    /** Sidebar shortcuts. The sidebar is persistent while the content swaps. */
     private void bindNavRail(){
-        View home = findViewById(R.id.nav_home_button);
-        View instances = findViewById(R.id.nav_instances_button);
-        View mods = findViewById(R.id.nav_mods_button);
-        View settings = findViewById(R.id.nav_settings_button);
-        home.setOnClickListener(v -> Tools.backToMainMenu(this));
-        instances.setOnClickListener(v -> swapNavFragment(ProfileTypeSelectFragment.class, ProfileTypeSelectFragment.TAG));
-        mods.setOnClickListener(v -> swapNavFragment(SearchModFragment.class, SearchModFragment.TAG));
-        settings.setOnClickListener(mSettingButtonListener);
+        findViewById(R.id.nav_home_button).setOnClickListener(v -> Tools.backToMainMenu(this));
+        findViewById(R.id.nav_discover_button).setOnClickListener(v -> {
+            if(isBrowsing(true)) return;
+            swapNavFragment(SearchModFragment.class, SearchModFragment.TAG, modpackArguments(true));
+        });
+        findViewById(R.id.nav_worlds_button).setOnClickListener(v -> {
+            if(getCurrentFragment() instanceof ProfileTypeSelectFragment) return;
+            swapNavFragment(ProfileTypeSelectFragment.class, ProfileTypeSelectFragment.TAG, null);
+        });
+        findViewById(R.id.nav_mods_button).setOnClickListener(v -> {
+            if(isBrowsing(false)) return;
+            swapNavFragment(SearchModFragment.class, SearchModFragment.TAG, modpackArguments(false));
+        });
+        // There is no skins screen in the launcher yet.
+        findViewById(R.id.nav_skins_button).setOnClickListener(v ->
+                Toast.makeText(this, R.string.home_skins_unavailable, Toast.LENGTH_SHORT).show());
+        findViewById(R.id.nav_settings_button).setOnClickListener(mSettingsNavListener);
     }
 
-    private void swapNavFragment(Class<? extends Fragment> fragmentClass, String tag) {
+    private Fragment getCurrentFragment() {
+        return getSupportFragmentManager().findFragmentById(mFragmentView.getId());
+    }
+
+    /** @return true when the mod browser is already open in the requested mode */
+    private boolean isBrowsing(boolean modpack) {
+        Fragment fragment = getCurrentFragment();
+        return fragment instanceof SearchModFragment && ((SearchModFragment) fragment).isModpack() == modpack;
+    }
+
+    private static Bundle modpackArguments(boolean isModpack) {
+        Bundle bundle = new Bundle();
+        bundle.putBoolean(SearchModFragment.ARG_IS_MODPACK, isModpack);
+        return bundle;
+    }
+
+    private void swapNavFragment(Class<? extends Fragment> fragmentClass, String tag, Bundle args) {
         FragmentManager manager = getSupportFragmentManager();
         if(manager.isStateSaved()) return;
-        Tools.swapFragment(this, fragmentClass, tag, null);
+        Tools.swapFragment(this, fragmentClass, tag, args);
+    }
+
+    /** Highlight the sidebar entry that matches the fragment currently on screen. */
+    private void updateNavSelection(Fragment fragment) {
+        int activeId = R.id.nav_home_button;
+        if(fragment instanceof LauncherPreferenceFragment) {
+            activeId = R.id.nav_settings_button;
+        } else if(fragment instanceof ProfileTypeSelectFragment) {
+            activeId = R.id.nav_worlds_button;
+        } else if(fragment instanceof SearchModFragment) {
+            activeId = ((SearchModFragment) fragment).isModpack()
+                    ? R.id.nav_discover_button
+                    : R.id.nav_mods_button;
+        }
+        for(int id : NAV_BUTTON_IDS) {
+            findViewById(id).setSelected(id == activeId);
+        }
+        ImageView homeIcon = findViewById(R.id.nav_home_icon);
+        homeIcon.setImageResource(activeId == R.id.nav_home_button
+                ? R.drawable.ic_nav_home_filled
+                : R.drawable.ic_nav_home);
     }
 
     /** Stuff all the view boilerplate here */
     private void bindViews(){
         mFragmentView = findViewById(R.id.container_fragment);
-        mSettingsButton = findViewById(R.id.setting_button);
         mBackgroundArt = findViewById(R.id.background_art);
         mBackgroundScrim = findViewById(R.id.background_scrim);
         mProgressLayout = findViewById(R.id.progress_layout);
+
+        // The wordmark uses the bundled pixel font; load it explicitly so it also works on old APIs.
+        TextView wordmark = findViewById(R.id.nav_logo_title);
+        Typeface wordmarkTypeface = ResourcesCompat.getFont(this, R.font.minecraft_ten);
+        if(wordmarkTypeface != null) wordmark.setTypeface(wordmarkTypeface);
     }
 }

@@ -5,9 +5,11 @@ import android.app.Activity;
 import android.content.Context;
 import android.content.res.Resources;
 import android.graphics.Bitmap;
+import android.graphics.BitmapShader;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
+import android.graphics.Shader;
 import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.Drawable;
 import android.util.AttributeSet;
@@ -128,8 +130,8 @@ public class AccountSpinner extends AppCompatSpinner implements LoginListener, A
         setPopupBackgroundResource(R.drawable.bg_dialog_panel);
         reload();
 
-        // The cinematic launcher draws a frosted account chip behind the spinner.
-        setBackgroundColor(android.graphics.Color.TRANSPARENT);
+        // The launcher styles the collapsed row as an account chip (see item_account_chip),
+        // so the spinner itself must stay transparent.
         mLoginBarPaint.setColor(getResources().getColor(R.color.minebutton_color));
         mLoginBarPaint.setStrokeWidth(getResources().getDimensionPixelOffset(R.dimen._2sdp));
         mLoginStepAnimator.addUpdateListener(this);
@@ -278,7 +280,7 @@ public class AccountSpinner extends AppCompatSpinner implements LoginListener, A
         @Override
         public View getView(int position, @Nullable View convertView, @NonNull ViewGroup parent) {
             if(convertView == null) {
-                convertView = mInflater.inflate(R.layout.item_account, parent, false);
+                convertView = mInflater.inflate(R.layout.item_account_chip, parent, false);
             }
             populateView(convertView, position, false);
             return convertView;
@@ -300,23 +302,27 @@ public class AccountSpinner extends AppCompatSpinner implements LoginListener, A
             ExtendedTextView textview = view.findViewById(R.id.account_item);
             ImageView deleteButton = view.findViewById(R.id.delete_account_button);
 
+            Drawable chevron = isDropDown ? null : ResourcesCompat.getDrawable(resources, R.drawable.ic_chevron_down, theme);
+
             if(position == 0) {
                 // "Add account" button
                 Drawable plusDrawable = ResourcesCompat.getDrawable(resources, R.drawable.ic_add, theme);
                 textview.setCompoundDrawables(plusDrawable, null, null, null);
                 textview.setText(R.string.main_add_account);
-                deleteButton.setVisibility(View.GONE);
+                if(deleteButton != null) deleteButton.setVisibility(View.GONE);
                 // Only activate the listener behaviour when in drop-down mode
                 // or when there's no accounts
                 if(isDropDown || getCount() == 1) view.setOnClickListener(v-> createAccount());
                 return;
             }
 
-            if(isDropDown) {
-                deleteButton.setVisibility(View.VISIBLE);
-                deleteButton.setOnClickListener((v)->showDeleteDialog(v.getContext(), position));
-            }else {
-                deleteButton.setVisibility(View.GONE);
+            if(deleteButton != null) {
+                if(isDropDown) {
+                    deleteButton.setVisibility(View.VISIBLE);
+                    deleteButton.setOnClickListener((v)->showDeleteDialog(v.getContext(), position));
+                }else {
+                    deleteButton.setVisibility(View.GONE);
+                }
             }
 
 
@@ -333,12 +339,27 @@ public class AccountSpinner extends AppCompatSpinner implements LoginListener, A
             BitmapDrawable accountHead = mSkinHeadCache.get(headCacheHash);
             if (accountHead == null){
                 Bitmap accountSkinFace = account.getSkinFace();
-                accountHead = new BitmapDrawable(resources, accountSkinFace);
+                accountHead = new BitmapDrawable(resources, toCircularBitmap(accountSkinFace));
                 mSkinHeadCache.put(headCacheHash, accountHead);
             }
 
             textview.setText(account.username);
-            textview.setCompoundDrawablesRelative(accountHead, null, authType, null);
+            // The chip shows a chevron, the drop-down shows the auth provider instead.
+            textview.setCompoundDrawablesRelative(accountHead, null, isDropDown ? authType : chevron, null);
+        }
+
+        /** Crop the skin face into a circle so it fits the rounded account chip. */
+        private Bitmap toCircularBitmap(Bitmap source) {
+            if (source == null) return null;
+            int size = Math.min(source.getWidth(), source.getHeight());
+            if (size <= 0) return source;
+            Bitmap output = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
+            Canvas canvas = new Canvas(output);
+            Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+            paint.setShader(new BitmapShader(source, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP));
+            float radius = size / 2f;
+            canvas.drawCircle(radius, radius, radius, paint);
+            return output;
         }
 
         private void showDeleteDialog(Context context, int position) {
