@@ -54,7 +54,7 @@
     <dimen name="launcher_footer_strip">32dp</dimen>
     <dimen name="launcher_account_dropdown_width">176dp</dimen>
 
-    <style name="Nemesis.Ui.Title">
+    <style name="Nemesis.Ui.Title" parent="">
         <item name="android:layout_width">wrap_content</item>
         <item name="android:layout_height">wrap_content</item>
         <item name="android:fontFamily">@font/inter_bold</item>
@@ -64,28 +64,28 @@
         <item name="android:ellipsize">end</item>
     </style>
 
-    <style name="Nemesis.Ui.Subtitle">
+    <style name="Nemesis.Ui.Subtitle" parent="">
         <item name="android:layout_width">wrap_content</item>
         <item name="android:layout_height">wrap_content</item>
         <item name="android:textSize">@dimen/ui_subtitle</item>
         <item name="android:textColor">@color/ui_text_secondary</item>
     </style>
 
-    <style name="Nemesis.Ui.Body">
+    <style name="Nemesis.Ui.Body" parent="">
         <item name="android:layout_width">wrap_content</item>
         <item name="android:layout_height">wrap_content</item>
         <item name="android:textSize">@dimen/ui_body</item>
         <item name="android:textColor">@color/ui_text</item>
     </style>
 
-    <style name="Nemesis.Ui.Meta">
+    <style name="Nemesis.Ui.Meta" parent="">
         <item name="android:layout_width">wrap_content</item>
         <item name="android:layout_height">wrap_content</item>
         <item name="android:textSize">@dimen/ui_meta</item>
         <item name="android:textColor">@color/ui_text_secondary</item>
     </style>
 
-    <style name="Nemesis.Ui.Label">
+    <style name="Nemesis.Ui.Label" parent="">
         <item name="android:layout_width">wrap_content</item>
         <item name="android:layout_height">wrap_content</item>
         <item name="android:fontFamily">@font/inter_semibold</item>
@@ -93,7 +93,7 @@
         <item name="android:textColor">@color/ui_text</item>
     </style>
 
-    <style name="Nemesis.Ui.CardTitle">
+    <style name="Nemesis.Ui.CardTitle" parent="">
         <item name="android:layout_width">wrap_content</item>
         <item name="android:layout_height">wrap_content</item>
         <item name="android:fontFamily">@font/inter_semibold</item>
@@ -146,7 +146,7 @@
         <item name="android:textColor">@color/ui_text_secondary</item>
     </style>
 
-    <style name="Nemesis.Ui.BackButton">
+    <style name="Nemesis.Ui.BackButton" parent="">
         <item name="android:layout_width">@dimen/ui_back_size</item>
         <item name="android:layout_height">@dimen/ui_back_size</item>
         <item name="android:background">@drawable/bg_back_button</item>
@@ -155,7 +155,7 @@
         <item name="android:src">@drawable/ic_ui_back</item>
     </style>
 
-    <style name="Nemesis.Ui.Chip">
+    <style name="Nemesis.Ui.Chip" parent="">
         <item name="android:layout_width">wrap_content</item>
         <item name="android:layout_height">@dimen/ui_chip_h</item>
         <item name="android:background">@drawable/bg_chip_solid</item>
@@ -175,7 +175,7 @@
         <item name="android:textColor">@color/ui_chip_text_soft</item>
     </style>
 
-    <style name="Nemesis.Ui.Field">
+    <style name="Nemesis.Ui.Field" parent="">
         <item name="android:layout_width">match_parent</item>
         <item name="android:layout_height">@dimen/ui_field_h</item>
         <item name="android:background">@drawable/bg_search</item>
@@ -189,7 +189,7 @@
         <item name="android:imeOptions">flagNoExtractUi</item>
     </style>
 
-    <style name="Nemesis.Ui.Dropdown">
+    <style name="Nemesis.Ui.Dropdown" parent="">
         <item name="android:layout_width">match_parent</item>
         <item name="android:layout_height">@dimen/ui_field_h</item>
         <item name="android:background">@drawable/bg_dropdown</item>
@@ -202,7 +202,7 @@
         <item name="android:ellipsize">end</item>
     </style>
 
-    <style name="Nemesis.Ui.Card">
+    <style name="Nemesis.Ui.Card" parent="">
         <item name="android:layout_width">match_parent</item>
         <item name="android:layout_height">wrap_content</item>
         <item name="android:background">@drawable/bg_glass_card</item>
@@ -248,7 +248,7 @@
         <item name="android:minHeight">6dp</item>
     </style>
 
-    <style name="Nemesis.Ui.DialogTitle">
+    <style name="Nemesis.Ui.DialogTitle" parent="">
         <item name="android:layout_width">wrap_content</item>
         <item name="android:layout_height">wrap_content</item>
         <item name="android:fontFamily">@font/inter_semibold</item>
@@ -268,7 +268,7 @@
         <item name="fontFamily">@font/inter_regular</item>
     </style>
 
-    <style name="Nemesis.Ui.SectionHeading">
+    <style name="Nemesis.Ui.SectionHeading" parent="">
         <item name="android:layout_width">wrap_content</item>
         <item name="android:layout_height">wrap_content</item>
         <item name="android:fontFamily">@font/inter_semibold</item>

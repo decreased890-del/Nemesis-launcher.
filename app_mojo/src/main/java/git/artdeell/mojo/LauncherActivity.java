@@ -117,6 +117,8 @@ public class LauncherActivity extends BaseActivity {
         Fragment fragment = manager.findFragmentById(mFragmentView.getId());
         // Allow starting the add account only from the main menu, should it be moved to fragment itself ?
         if(!(fragment instanceof MainMenuFragment)) return false;
+        // The spinner fires both the row click listener and onItemSelected: never stack two dialogs
+        if(manager.findFragmentByTag(SelectAuthFragment.TAG) != null) return false;
 
         Tools.swapFragment(this, SelectAuthFragment.class, SelectAuthFragment.TAG, null);
         return false;

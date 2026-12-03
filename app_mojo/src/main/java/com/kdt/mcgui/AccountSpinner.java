@@ -129,7 +129,7 @@ public class AccountSpinner extends AppCompatSpinner implements LoginListener, A
         mAdapter = new Adapter(getContext());
         setAdapter(mAdapter);
         setOnItemSelectedListener(this);
-        setPopupBackgroundResource(R.drawable.bg_dialog_panel);
+        setPopupBackgroundResource(R.drawable.bg_dialog_card);
         reload();
 
         // The launcher styles the collapsed row as an account chip (see item_account_chip),
@@ -323,10 +323,11 @@ public class AccountSpinner extends AppCompatSpinner implements LoginListener, A
                 avatar.setPadding(dp(5), dp(5), dp(5), dp(5));
                 name.setText(R.string.main_add_account);
                 // Only activate the listener behaviour when there's no account at all
-                if(getCount() == 1) view.setOnClickListener(v -> createAccount());
+                view.setOnClickListener(getCount() == 1 ? v -> createAccount() : null);
                 return;
             }
 
+            view.setOnClickListener(null);
             Account account = Objects.requireNonNull(getItem(position));
             setAvatar(avatar, account);
             name.setText(account.username);
@@ -366,6 +367,7 @@ public class AccountSpinner extends AppCompatSpinner implements LoginListener, A
             check.setVisibility(selected ? View.VISIBLE : View.GONE);
             deleteButton.setVisibility(View.VISIBLE);
             deleteButton.setOnClickListener((v) -> showDeleteDialog(v.getContext(), position));
+            view.setOnClickListener(null);
             view.setBackgroundResource(selected ? R.drawable.bg_row_selected : 0);
         }
 
