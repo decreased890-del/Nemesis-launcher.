@@ -2,7 +2,7 @@
 <!-- Shell of the side panels: title, scrolling content, and up to three buttons. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
-    android:layout_width="250dp"
+    android:layout_width="268dp"
     android:layout_height="match_parent"
     android:layout_gravity="center_vertical"
     android:layout_marginTop="10dp"
@@ -47,11 +47,14 @@
     </com.kdt.DefocusableScrollView>
 
     <LinearLayout
+        android:id="@+id/side_dialog_button_row"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="8dp"
         android:gravity="center_vertical"
-        android:orientation="horizontal">
+        android:orientation="horizontal"
+        android:visibility="gone"
+        tools:visibility="visible">
 
         <androidx.appcompat.widget.AppCompatButton
             android:id="@+id/side_dialog_start_button"
@@ -64,10 +67,10 @@
             tools:visibility="visible" />
 
         <View
+            android:id="@+id/side_dialog_button_spacer"
             android:layout_width="0dp"
             android:layout_height="1dp"
             android:layout_weight="1" />
-
         <androidx.appcompat.widget.AppCompatButton
             android:id="@+id/side_dialog_middle_button"
             style="@style/Nemesis.Ui.Button.Outline"

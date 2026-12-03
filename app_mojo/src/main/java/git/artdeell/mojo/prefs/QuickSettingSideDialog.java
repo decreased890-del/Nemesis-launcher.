@@ -3,18 +3,22 @@ package git.artdeell.mojo.prefs;
 import static git.artdeell.mojo.prefs.LauncherPreferences.PREF_BUTTON_TRANSPARENCY;
 import static git.artdeell.mojo.prefs.LauncherPreferences.PREF_DISABLE_GESTURES;
 import static git.artdeell.mojo.prefs.LauncherPreferences.PREF_ENABLE_GYRO;
+import static git.artdeell.mojo.prefs.LauncherPreferences.PREF_FORCE_VSYNC;
 import static git.artdeell.mojo.prefs.LauncherPreferences.PREF_GYRO_INVERT_X;
 import static git.artdeell.mojo.prefs.LauncherPreferences.PREF_GYRO_INVERT_Y;
 import static git.artdeell.mojo.prefs.LauncherPreferences.PREF_GYRO_SENSITIVITY;
 import static git.artdeell.mojo.prefs.LauncherPreferences.PREF_LONGPRESS_TRIGGER;
 import static git.artdeell.mojo.prefs.LauncherPreferences.PREF_MOUSESPEED;
 import static git.artdeell.mojo.prefs.LauncherPreferences.PREF_SCALE_FACTOR;
+import static git.artdeell.mojo.prefs.LauncherPreferences.PREF_SUSTAINED_PERFORMANCE;
+import static git.artdeell.mojo.prefs.LauncherPreferences.PREF_VIRTUAL_MOUSE_START;
 
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import androidx.appcompat.widget.SwitchCompat;
 
@@ -33,6 +37,8 @@ public abstract class QuickSettingSideDialog extends com.kdt.SideDialogView {
     private SharedPreferences.Editor mEditor;
 
     private SwitchCompat mGyroSwitch, mGyroXSwitch, mGyroYSwitch, mGestureSwitch;
+    private SwitchCompat mForceVsyncSwitch, mSustainedSwitch, mVirtualMouseSwitch;
+    private View mGyroBlock, mGestureBlock;
     private CustomSeekbar mGyroSensitivityBar, mMouseSpeedBar, mGestureDelayBar, mResolutionBar, mTransparencyBar;
     private TextView mGyroSensitivityText, mGyroSensitivityDisplayText, mMouseSpeedText, mGestureDelayText, mGestureDelayDisplayText, mResolutionText, mTransparencyText;
 
@@ -40,10 +46,12 @@ public abstract class QuickSettingSideDialog extends com.kdt.SideDialogView {
     private float mOriginalGyroSensitivity, mOriginalMouseSpeed, mOriginalResolution;
     private int mOriginalGestureDelay;
     private short mOriginalTransparency;
+    private boolean mOriginalForceVsync, mOriginalSustained, mOriginalVirtualMouse;
 
     public QuickSettingSideDialog(Context context, ViewGroup parent) {
         super(context, parent, R.layout.dialog_quick_setting);
-        setTitle(R.string.quick_setting_title);
+        setTitle(R.string.ui_quick_title);
+        setButtonStyles(false, true);
         setupCancelButton();
     }
 
@@ -67,6 +75,11 @@ public abstract class QuickSettingSideDialog extends com.kdt.SideDialogView {
         mGyroXSwitch = mDialogContent.findViewById(R.id.checkboxGyroX);
         mGyroYSwitch = mDialogContent.findViewById(R.id.checkboxGyroY);
         mGestureSwitch = mDialogContent.findViewById(R.id.checkboxGesture);
+        mForceVsyncSwitch = mDialogContent.findViewById(R.id.checkboxForceVsync);
+        mSustainedSwitch = mDialogContent.findViewById(R.id.checkboxSustainedPerformance);
+        mVirtualMouseSwitch = mDialogContent.findViewById(R.id.checkboxVirtualMouse);
+        mGyroBlock = mDialogContent.findViewById(R.id.quick_gyro_block);
+        mGestureBlock = mDialogContent.findViewById(R.id.quick_gesture_block);
 
         mGyroSensitivityBar = mDialogContent.findViewById(R.id.editGyro_seekbar);
         mMouseSpeedBar = mDialogContent.findViewById(R.id.editMouseSpeed_seekbar);
@@ -96,6 +109,9 @@ public abstract class QuickSettingSideDialog extends com.kdt.SideDialogView {
         mOriginalGestureDelay = PREF_LONGPRESS_TRIGGER;
         mOriginalResolution = PREF_SCALE_FACTOR;
         mOriginalTransparency = PREF_BUTTON_TRANSPARENCY;
+        mOriginalForceVsync = PREF_FORCE_VSYNC;
+        mOriginalSustained = PREF_SUSTAINED_PERFORMANCE;
+        mOriginalVirtualMouse = PREF_VIRTUAL_MOUSE_START;
 
         mGyroSwitch.setChecked(mOriginalGyroEnabled);
         mGyroXSwitch.setChecked(mOriginalGyroXEnabled);
@@ -170,6 +186,35 @@ public abstract class QuickSettingSideDialog extends com.kdt.SideDialogView {
         });
 
 
+        mForceVsyncSwitch.setChecked(mOriginalForceVsync);
+        mForceVsyncSwitch.setOnCheckedChangeListener((buttonView, isChecked) -> {
+            PREF_FORCE_VSYNC = isChecked;
+            mEditor.putBoolean("force_vsync", isChecked);
+            // The renderer reads this once, when the game starts.
+            Toast.makeText(mDialogContent.getContext(), R.string.ui_quick_restart_hint, Toast.LENGTH_SHORT).show();
+        });
+
+        mSustainedSwitch.setChecked(mOriginalSustained);
+        mSustainedSwitch.setOnCheckedChangeListener((buttonView, isChecked) -> {
+            PREF_SUSTAINED_PERFORMANCE = isChecked;
+            mEditor.putBoolean("sustainedPerformance", isChecked);
+            onSustainedPerformanceChanged();
+        });
+
+        mVirtualMouseSwitch.setChecked(isVirtualMouseEnabled());
+        mVirtualMouseSwitch.setOnCheckedChangeListener((buttonView, isChecked) -> {
+            PREF_VIRTUAL_MOUSE_START = isChecked;
+            mEditor.putBoolean("mouse_start", isChecked);
+            onVirtualMouseChanged(isChecked);
+        });
+
+        mDialogContent.findViewById(R.id.quick_keyboard_button).setOnClickListener(v -> onKeyboardClicked());
+        mDialogContent.findViewById(R.id.quick_share_logs_button).setOnClickListener(v -> onShareLogsClicked());
+        mDialogContent.findViewById(R.id.quick_edit_controls_button).setOnClickListener(v -> {
+            commit();
+            onEditControlsClicked();
+        });
+
         updateGyroVisibility(mOriginalGyroEnabled);
         updateGestureVisibility(mOriginalGestureDisabled);
     }
@@ -190,10 +235,7 @@ public abstract class QuickSettingSideDialog extends com.kdt.SideDialogView {
         int visibility = isEnabled ? View.VISIBLE : View.GONE;
         mGyroXSwitch.setVisibility(visibility);
         mGyroYSwitch.setVisibility(visibility);
-
-        mGyroSensitivityBar.setVisibility(visibility);
-        mGyroSensitivityText.setVisibility(visibility);
-        mGyroSensitivityDisplayText.setVisibility(visibility);
+        mGyroBlock.setVisibility(visibility);
     }
 
     private void updateGyroCompatibility() {
@@ -205,10 +247,7 @@ public abstract class QuickSettingSideDialog extends com.kdt.SideDialogView {
     }
 
     private void updateGestureVisibility(boolean isDisabled) {
-        int visibility = isDisabled ? View.GONE : View.VISIBLE;
-        mGestureDelayBar.setVisibility(visibility);
-        mGestureDelayText.setVisibility(visibility);
-        mGestureDelayDisplayText.setVisibility(visibility);
+        mGestureBlock.setVisibility(isDisabled ? View.GONE : View.VISIBLE);
     }
 
     private void removeListeners() {
@@ -216,6 +255,9 @@ public abstract class QuickSettingSideDialog extends com.kdt.SideDialogView {
         mGyroXSwitch.setOnCheckedChangeListener(null);
         mGyroYSwitch.setOnCheckedChangeListener(null);
         mGestureSwitch.setOnCheckedChangeListener(null);
+        mForceVsyncSwitch.setOnCheckedChangeListener(null);
+        mSustainedSwitch.setOnCheckedChangeListener(null);
+        mVirtualMouseSwitch.setOnCheckedChangeListener(null);
 
         mGyroSensitivityBar.setOnSeekBarChangeListener(null);
         mMouseSpeedBar.setOnSeekBarChangeListener(null);
@@ -226,10 +268,13 @@ public abstract class QuickSettingSideDialog extends com.kdt.SideDialogView {
 
     private void setupCancelButton() {
         setStartButtonListener(android.R.string.cancel, v -> cancel());
-        setEndButtonListener(android.R.string.ok, v -> {
-            mEditor.apply();
-            disappear(true);
-        });
+        setEndButtonListener(R.string.ui_controls_done, v -> commit());
+    }
+
+    /** Saves the settings and closes the panel */
+    public void commit() {
+        if (mEditor != null) mEditor.apply();
+        disappear(true);
     }
 
     /** Resets all settings to their original values */
@@ -246,10 +291,15 @@ public abstract class QuickSettingSideDialog extends com.kdt.SideDialogView {
             PREF_LONGPRESS_TRIGGER = mOriginalGestureDelay;
             PREF_SCALE_FACTOR = mOriginalResolution;
             PREF_BUTTON_TRANSPARENCY = mOriginalTransparency;
+            PREF_FORCE_VSYNC = mOriginalForceVsync;
+            PREF_SUSTAINED_PERFORMANCE = mOriginalSustained;
+            PREF_VIRTUAL_MOUSE_START = mOriginalVirtualMouse;
 
             onGyroStateChanged();
             onResolutionChanged();
             onButtonTransparencyChanged();
+            onSustainedPerformanceChanged();
+            onVirtualMouseChanged(mOriginalVirtualMouse);
         }
 
         disappear(true);
@@ -269,5 +319,26 @@ public abstract class QuickSettingSideDialog extends com.kdt.SideDialogView {
      * Called when the button transparency state is changed. Use {@link LauncherPreferences#PREF_BUTTON_TRANSPARENCY}
      */
     public abstract void onButtonTransparencyChanged();
+
+    /**
+     * Called when the sustained performance mode is changed.
+     * Use {@link LauncherPreferences#PREF_SUSTAINED_PERFORMANCE}
+     */
+    public abstract void onSustainedPerformanceChanged();
+
+    /** @return whether the virtual mouse cursor is currently shown */
+    public abstract boolean isVirtualMouseEnabled();
+
+    /** Shows or hides the virtual mouse cursor. */
+    public abstract void onVirtualMouseChanged(boolean enabled);
+
+    /** Toggles the on-screen keyboard. */
+    public abstract void onKeyboardClicked();
+
+    /** Shares the current game log. */
+    public abstract void onShareLogsClicked();
+
+    /** Opens the in-game control layout editor. */
+    public abstract void onEditControlsClicked();
 
 }

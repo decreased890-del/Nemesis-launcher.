@@ -43,6 +43,8 @@ public abstract class SideDialogView {
     private Button mStartButton, mMiddleButton, mEndButton;
     private TextView mTitleTextview;
     private View mTitleDivider;
+    private View mButtonRow;
+    private CharSequence mTitleText;
 
     /* Data to store when the UI element has yet to be inflated */
     private @StringRes int mStartButtonStringId, mMiddleButtonStringId, mEndButtonStringId, mTitleStringId;
@@ -58,8 +60,13 @@ public abstract class SideDialogView {
 
     public void setTitle(@StringRes int textId) {
         mTitleStringId = textId;
+        setTitle(mParent.getContext().getString(textId));
+    }
+
+    public void setTitle(CharSequence title) {
+        mTitleText = title;
         if (mDialogLayout != null) {
-            mTitleTextview.setText(textId);
+            mTitleTextview.setText(title);
             mTitleTextview.setVisibility(View.VISIBLE);
             mTitleDivider.setVisibility(View.VISIBLE);
         }
@@ -105,6 +112,15 @@ public abstract class SideDialogView {
         button.setText(textId);
         button.setOnClickListener(listener);
         button.setVisibility(View.VISIBLE);
+        updateButtonRow();
+    }
+
+    private void updateButtonRow() {
+        if (mButtonRow == null) return;
+        boolean anyVisible = mStartButton.getVisibility() == View.VISIBLE
+                || mMiddleButton.getVisibility() == View.VISIBLE
+                || mEndButton.getVisibility() == View.VISIBLE;
+        mButtonRow.setVisibility(anyVisible ? View.VISIBLE : View.GONE);
     }
 
 
@@ -122,6 +138,7 @@ public abstract class SideDialogView {
         mEndButton = mDialogLayout.findViewById(R.id.side_dialog_end_button);
         mTitleTextview = mDialogLayout.findViewById(R.id.side_dialog_title_textview);
         mTitleDivider = mDialogLayout.findViewById(R.id.side_dialog_title_divider);
+        mButtonRow = mDialogLayout.findViewById(R.id.side_dialog_button_row);
 
         LayoutInflater.from(mParent.getContext()).inflate(mLayoutId, mScrollView, true);
         mDialogContent = mScrollView.getChildAt(0);
@@ -142,10 +159,11 @@ public abstract class SideDialogView {
 
         // Set up UI elements
         applyButtonStyles();
-        if (mTitleStringId != 0) setTitle(mTitleStringId);
+        if (mTitleText != null) setTitle(mTitleText);
         if (mStartButtonStringId != 0) setStartButtonListener(mStartButtonStringId, mStartButtonListener);
         if (mMiddleButtonStringId != 0) setMiddleButtonListener(mMiddleButtonStringId, mMiddleButtonListener);
         if (mEndButtonStringId != 0) setEndButtonListener(mEndButtonStringId, mEndButtonListener);
+        updateButtonRow();
     }
 
     /** Destroy the layout, cleanup variables */
@@ -166,6 +184,7 @@ public abstract class SideDialogView {
         mDialogContent = null;
         mTitleTextview = null;
         mTitleDivider = null;
+        mButtonRow = null;
         mStartButton = null;
         mMiddleButton = null;
         mEndButton = null;

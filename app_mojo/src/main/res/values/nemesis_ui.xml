@@ -8,6 +8,7 @@
     <color name="ui_green">#2BA93B</color>
     <color name="ui_green_dark">#1E8E30</color>
     <color name="ui_green_soft">#DDF1E0</color>
+    <color name="ui_green_tile">#A9D9B0</color>
     <color name="ui_green_text">#1F7A32</color>
     <color name="ui_danger">#D64545</color>
     <color name="ui_danger_soft">#F8DAD7</color>

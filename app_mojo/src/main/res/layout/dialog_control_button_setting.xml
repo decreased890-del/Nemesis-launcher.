@@ -20,7 +20,7 @@
         android:layout_height="wrap_content"
         android:gravity="center"
         android:paddingEnd="5dp"
-        android:text="@string/global_name"
+        android:text="@string/ui_controls_name"
 
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toTopOf="parent" />
@@ -45,7 +45,7 @@
         android:layout_height="wrap_content"
         android:gravity="center"
         android:paddingEnd="5dp"
-        android:text="@string/customctrl_size"
+        android:text="@string/ui_controls_size"
 
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toBottomOf="@id/editName_editText"
@@ -335,7 +335,7 @@
         android:gravity="center_vertical"
         android:paddingStart="10dp"
         android:paddingEnd="10dp"
-        android:text="@string/customctrl_background_bitmap"
+        android:text="@string/ui_controls_background_image"
         app:drawableEndIntegerScaling="true"
         app:drawableEndSize="12dp"
 
@@ -354,7 +354,7 @@
         android:gravity="center_vertical"
         android:paddingStart="10dp"
         android:paddingEnd="10dp"
-        android:text="@string/customctrl_background_color"
+        android:text="@string/ui_controls_background_color"
         app:drawableEndIntegerScaling="true"
         app:drawableEndSize="12dp"
 
@@ -388,7 +388,7 @@
         android:layout_marginTop="@dimen/_5sdp"
         android:gravity="center"
         android:paddingEnd="5dp"
-        android:text="@string/customctrl_stroke_width"
+        android:text="@string/ui_controls_stroke_width"
 
 
         app:layout_constraintStart_toStartOf="parent"
@@ -425,7 +425,7 @@
         android:gravity="center_vertical"
         android:paddingStart="10dp"
         android:paddingEnd="10dp"
-        android:text="@string/customctrl_stroke_color"
+        android:text="@string/ui_controls_stroke_color"
         app:drawableEndIntegerScaling="true"
         app:drawableEndSize="12dp"
 
@@ -441,7 +441,7 @@
         android:layout_height="wrap_content"
         android:gravity="center"
         android:paddingEnd="5dp"
-        android:text="@string/customctrl_corner_radius"
+        android:text="@string/ui_controls_corner_radius"
 
 
         app:layout_constraintStart_toStartOf="parent"
@@ -475,7 +475,7 @@
         android:layout_height="wrap_content"
         android:gravity="center"
         android:paddingEnd="5dp"
-        android:text="@string/customctrl_button_opacity"
+        android:text="@string/ui_controls_opacity"
 
 
         app:layout_constraintStart_toStartOf="parent"

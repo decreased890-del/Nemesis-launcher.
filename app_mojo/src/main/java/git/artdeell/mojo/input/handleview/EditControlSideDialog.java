@@ -98,6 +98,14 @@ public class EditControlSideDialog extends SideDialogView {
         buildColorSelector();
         loadAdapter();
         setupRealTimeListeners();
+        updateTitle();
+    }
+
+    /** The panel header names the button that is being edited. */
+    private void updateTitle() {
+        if (mCurrentlyEditedButton == null || mDialogContent == null) return;
+        String name = mCurrentlyEditedButton.getProperties().name;
+        setTitle(mDialogContent.getContext().getString(R.string.ui_controls_edit_title, name == null ? "" : name));
     }
 
     /** "Done": the panel and the handles around the button go away. */
@@ -426,6 +434,7 @@ public class EditControlSideDialog extends SideDialogView {
             if (internalChanges) return;
 
             mCurrentlyEditedButton.getProperties().name = s.toString();
+            updateTitle();
 
             // Cheap and unoptimized, doesn't break the abstraction layer
             mCurrentlyEditedButton.setProperties(mCurrentlyEditedButton.getProperties(), false);
@@ -618,6 +627,7 @@ public class EditControlSideDialog extends SideDialogView {
             mCurrentlyEditedButton.getControlView().removeOnLayoutChangeListener(mLayoutChangedListener);
         mCurrentlyEditedButton = button;
         mCurrentlyEditedButton.getControlView().addOnLayoutChangeListener(mLayoutChangedListener);
+        updateTitle();
     }
 
 }
