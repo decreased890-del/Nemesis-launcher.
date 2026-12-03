@@ -24,7 +24,8 @@
 
         <TextView
             style="@style/Nemesis.SectionTitle"
-            android:text="@string/main_menu_current_instance" />
+            android:text="@string/main_menu_current_instance"
+            android:visibility="gone" />
 
         <LinearLayout
             android:layout_width="match_parent"
@@ -41,9 +42,9 @@
                 android:ellipsize="end"
                 android:letterSpacing="0.02"
                 android:maxLines="1"
-                android:textAllCaps="true"
+                android:textAllCaps="false"
                 android:textColor="@color/primary_text"
-                android:textSize="34sp"
+                android:textSize="32sp"
                 android:textStyle="bold"
                 tools:text="SURVIVAL WORLD" />
 
@@ -92,7 +93,20 @@
         </LinearLayout>
     </LinearLayout>
 
-    <!-- Main action row: strong amber Play CTA + compact version picker. -->
+    <!-- Tagline sits above the play row on the hero. -->
+    <TextView
+        android:id="@+id/home_tagline"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="@dimen/padding_moderate"
+        android:text="@string/home_tagline"
+        android:textColor="@color/secondary_text"
+        android:textSize="16sp"
+        app:layout_constraintBottom_toTopOf="@id/home_actions"
+        app:layout_constraintEnd_toStartOf="@id/home_status_card"
+        app:layout_constraintStart_toStartOf="parent" />
+
+    <!-- Main action row: strong green Play CTA + compact version picker. -->
     <LinearLayout
         android:id="@+id/home_actions"
         android:layout_width="0dp"
@@ -112,7 +126,7 @@
             android:layout_weight="1.6"
             android:background="@drawable/bg_amber_button"
             android:text="@string/main_play"
-            android:textColor="@color/on_amber"
+            android:textColor="@color/on_green"
             android:textSize="24sp"
             android:textStyle="bold"
             app:preserveBackground="true" />

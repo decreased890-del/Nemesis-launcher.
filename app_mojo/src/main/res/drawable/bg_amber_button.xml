@@ -2,25 +2,19 @@
 <selector xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:state_pressed="true">
         <shape android:shape="rectangle">
-            <gradient
-                android:angle="270"
-                android:startColor="@color/nemesis_amber_dark"
-                android:endColor="@color/nemesis_amber" />
+            <solid android:color="@color/nemesis_green_dark" />
             <corners android:radius="14dp" />
         </shape>
     </item>
     <item android:state_enabled="false">
         <shape android:shape="rectangle">
-            <solid android:color="#66F5A623" />
+            <solid android:color="#6624A338" />
             <corners android:radius="14dp" />
         </shape>
     </item>
     <item>
         <shape android:shape="rectangle">
-            <gradient
-                android:angle="270"
-                android:startColor="@color/nemesis_amber_light"
-                android:endColor="@color/nemesis_amber" />
+            <solid android:color="@color/nemesis_green" />
             <corners android:radius="14dp" />
         </shape>
     </item>
