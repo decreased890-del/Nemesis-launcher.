@@ -174,8 +174,8 @@ public class TestStorageActivity extends AppCompatActivity {
         AsyncAssetManager.unpackComponents(this);
         AsyncAssetManager.unpackSingleFiles(this);
 
-        Intent intent = new Intent(this, LauncherActivity.class);
-        startActivity(intent);
+        // Play the intro at every normal launcher start; the intro itself hands off to the UI.
+        startActivity(new Intent(this, IntroActivity.class));
         finish();
     }
 }

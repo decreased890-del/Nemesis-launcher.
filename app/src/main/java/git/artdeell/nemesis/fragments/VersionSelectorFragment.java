@@ -213,9 +213,11 @@ public class VersionSelectorFragment extends Fragment {
             if (!query.isEmpty() && !item.id.toLowerCase(Locale.ROOT).contains(query)) continue;
             mShown.add(item);
         }
-        // Nothing picked yet: aim at the newest version of the list, so SELECT is never a dead
-        // button and the highlighted row shows what it would apply.
-        if (mSelectedItem == null && !mShown.isEmpty()) mSelectedItem = mShown.get(0);
+        // Keep a concrete choice in the filtered list, so the checkmark always identifies the
+        // version that SELECT will apply.
+        if (mSelectedItem == null || !mShown.contains(mSelectedItem)) {
+            mSelectedItem = mShown.isEmpty() ? null : mShown.get(0);
+        }
         if (mAdapter != null) mAdapter.notifyDataSetChanged();
     }
 
@@ -264,7 +266,9 @@ public class VersionSelectorFragment extends Fragment {
             } else {
                 badge.setVisibility(View.GONE);
             }
-            view.setSelected(item == mSelectedItem);
+            boolean selected = item == mSelectedItem;
+            view.setSelected(selected);
+            view.findViewById(R.id.version_row_selected).setVisibility(selected ? View.VISIBLE : View.GONE);
             return view;
         }
     }

@@ -67,17 +67,8 @@ public class KLauncherCapeProvider implements SkinProvider {
         if (html == null) html = readCache(cache);
         if (html == null) throw new IOException("klauncher.gg did not answer");
         List<SkinItem> items = parse(html);
-        // Only the first few cards are resolved here: a cape sheet is a large file and a page can
-        // hold dozens of them. The rest are fetched when their card is actually tapped.
-        int resolved = 0;
-        for (SkinItem item : items) {
-            if (!item.cape || resolved >= 8) continue;
-            byte[] texture = SkinHttp.getTexture(item.textureUrls, true);
-            if (texture != null) {
-                item.textureBytes = texture;
-                resolved++;
-            }
-        }
+        // Keep listing latency independent of large cape texture downloads. The actual sheet is
+        // loaded only when a cape is selected for preview/apply.
         return items;
     }
 

@@ -179,13 +179,26 @@
         android:layout_height="wrap_content"
         android:layout_marginStart="16dp"
         android:layout_marginTop="17dp"
-        android:fontFamily="@font/inter_regular"
+        android:fontFamily="@font/inter_semibold"
         android:includeFontPadding="false"
         android:letterSpacing="0.42"
         android:text="@string/launcher_wordmark"
         android:textColor="@color/nemesis_logo_text"
         android:textSize="12sp"
         app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent" />
+
+    <androidx.appcompat.widget.SwitchCompat
+        android:id="@+id/shell_rust_mode"
+        android:layout_width="wrap_content"
+        android:layout_height="30dp"
+        android:layout_marginTop="10dp"
+        android:fontFamily="@font/inter_semibold"
+        android:text="@string/rust_mode_switch"
+        android:textColor="@color/ui_text"
+        android:textSize="10sp"
+        app:layout_constraintEnd_toStartOf="@id/account_spinner"
+        app:layout_constraintStart_toEndOf="@id/nav_wordmark"
         app:layout_constraintTop_toTopOf="parent" />
 
     <ImageButton

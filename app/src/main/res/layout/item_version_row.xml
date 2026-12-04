@@ -62,4 +62,17 @@
         android:textColor="@color/ui_text_secondary"
         android:textSize="8.5sp"
         tools:text="June 20, 2024" />
+
+    <TextView
+        android:id="@+id/version_row_selected"
+        android:layout_width="16dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="6dp"
+        android:fontFamily="@font/inter_bold"
+        android:gravity="center"
+        android:text="✓"
+        android:textColor="@color/ui_green_text"
+        android:textSize="12sp"
+        android:visibility="gone"
+        tools:visibility="visible" />
 </LinearLayout>

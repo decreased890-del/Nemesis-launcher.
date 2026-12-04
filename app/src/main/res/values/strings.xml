@@ -22,6 +22,12 @@
     <string name="main_menu_worlds">Worlds</string>
     <string name="main_menu_skins">Skins</string>
     <string name="main_menu_backgrounds">Backgrounds</string>
+    <string name="rust_mode_switch">Launch on Rust</string>
+    <string name="rust_update_launcher">Update Launcher</string>
+    <string name="rust_update_client">Update Rust</string>
+    <string name="rust_open_client">Open Rust</string>
+    <string name="rust_mode_unavailable">Install Rust to launch it from here.</string>
+    <string name="rust_mods_managed_in_client">Rust's mod catalog and installed mods are managed by the Rust client.</string>
     <string name="main_menu_account">Account</string>
     <string name="backgrounds_reset">Default</string>
     <string name="backgrounds_search_hint">Search wallpapers...</string>
@@ -33,7 +39,9 @@
     <string name="backgrounds_download_failed">The wallpaper could not be downloaded</string>
     <string name="backgrounds_applying">Applying the wallpaper...</string>
     <string name="backgrounds_applied">Background applied</string>
-        <string name="backgrounds_live">LIVE</string>
+        <string name="backgrounds_live">LIVE VIDEO</string>
+    <string name="backgrounds_still">STILL IMAGE</string>
+    <string name="backgrounds_not_animated">This wallpaper has no playable animation, so it cannot be applied as a live background.</string>
     <string name="backgrounds_error">Failed to load the wallpapers</string>
     <string name="backgrounds_no_result">No wallpapers found</string>
     <string name="backgrounds_current">Current background</string>

@@ -201,7 +201,7 @@ public class ModDetailFragment extends Fragment {
     /** 0: description, 2: gallery */
     private void selectTab(int tab) {
         Typeface selected = ResourcesCompat.getFont(requireContext(), R.font.inter_semibold);
-        Typeface normal = ResourcesCompat.getFont(requireContext(), R.font.inter_regular);
+        Typeface normal = ResourcesCompat.getFont(requireContext(), R.font.inter_semibold);
         int selectedColor = getResources().getColor(R.color.ui_text);
         int normalColor = getResources().getColor(R.color.ui_text_secondary);
 

@@ -358,16 +358,24 @@ public class BackgroundsFragment extends Fragment {
         mDownloadStatus.setVisibility(View.VISIBLE);
         NemesisApplication.sExecutorService.execute(() -> {
             try {
-                WallsflowProvider.enrich(wallpaper);
+                if (wallpaper.videoUrl == null) WallsflowProvider.enrich(wallpaper);
             } catch (Exception e) {
                 e.printStackTrace();
             }
             Tools.runOnUiThread(() -> {
                 if (!isAdded() || mSelected != wallpaper) return;
-                mDownloadStatus.setVisibility(View.GONE);
                 updateMeta(wallpaper);
-                mLiveBadge.setVisibility(wallpaper.videoUrl != null ? View.VISIBLE : View.GONE);
-                mDownloadButton.setEnabled(true);
+                TextView badge = mLiveBadge.findViewById(R.id.backgrounds_live_badge_text);
+                boolean live = wallpaper.videoUrl != null;
+                badge.setText(live ? R.string.backgrounds_live : R.string.backgrounds_still);
+                mLiveBadge.setVisibility(View.VISIBLE);
+                mDownloadButton.setEnabled(live);
+                if (live) {
+                    mDownloadStatus.setVisibility(View.GONE);
+                } else {
+                    mDownloadStatus.setText(R.string.backgrounds_not_animated);
+                    mDownloadStatus.setVisibility(View.VISIBLE);
+                }
             });
         });
     }
@@ -375,12 +383,15 @@ public class BackgroundsFragment extends Fragment {
     private void download() {
         final Wallpaper wallpaper = mSelected;
         if (wallpaper == null || mDownloading) return;
-        // A live wallpaper is downloaded as its video: the still would lose the very thing that
-        // makes it live. Anything else is the full size picture.
-        final boolean live = wallpaper.videoUrl != null;
-        String url = live ? wallpaper.videoUrl
-                : wallpaper.stillUrl != null ? wallpaper.stillUrl : wallpaper.thumbUrl;
-        final String extension = live ? videoExtension(wallpaper.videoUrl) : pictureExtension(url);
+// Only animated videos may be applied from this live-wallpaper library. A still preview
+        // can look like a wallpaper, but it is not a playable animation and must never be applied.
+        if (wallpaper.videoUrl == null) {
+            mDownloadStatus.setText(R.string.backgrounds_not_animated);
+            mDownloadStatus.setVisibility(View.VISIBLE);
+            return;
+        }
+        String url = wallpaper.videoUrl;
+        final String extension = videoExtension(url);
         if (url == null) {
             toast(getString(R.string.backgrounds_download_failed));
             return;
@@ -394,7 +405,7 @@ public class BackgroundsFragment extends Fragment {
         mDownloadStatus.setText(R.string.backgrounds_downloading);
         mDownloadProgress.setProgress(0);
         mDownloadProgress.setVisibility(View.VISIBLE);
-        BackgroundStore.download(url, wallpaper.id, extension, new BackgroundStore.Callback() {
+        BackgroundStore.Callback callback = new BackgroundStore.Callback() {
             @Override
             public void onProgress(int percent) {
                 if (!isAdded()) return;
@@ -425,27 +436,19 @@ public class BackgroundsFragment extends Fragment {
                 toast(getString(R.string.backgrounds_applied));
                 mDownloadButton.setEnabled(true);
             }
-        });
+        };
+        BackgroundStore.download(url, wallpaper.id, extension, callback);
     }
 
-    /** @return the extension of an image url: the site serves webp, some pages serve jpg or png */
-    private static String pictureExtension(String url) {
-        String lower = url == null ? "" : url.toLowerCase(java.util.Locale.ROOT);
-        // Query strings and fragments are not part of the name.
-        int cut = lower.indexOf('?');
-        if (cut >= 0) lower = lower.substring(0, cut);
-        if (lower.endsWith(".webp")) return ".webp";
-        if (lower.endsWith(".png")) return ".png";
-        if (lower.endsWith(".jpg") || lower.endsWith(".jpeg")) return ".jpg";
-        return ".jpg";
-    }
-
-    /** @return the extension of a video url, defaulting to mp4 */
+/** @return the extension of a remote video URL. */
     private static String videoExtension(String url) {
         String lower = url == null ? "" : url.toLowerCase(java.util.Locale.ROOT);
-        if (lower.contains(".webm")) return ".webm";
-        if (lower.contains(".m4v")) return ".m4v";
+        int cut = lower.indexOf('?');
+        if (cut >= 0) lower = lower.substring(0, cut);
+        if (lower.endsWith(".webm")) return ".webm";
+        if (lower.endsWith(".m4v")) return ".m4v";
         return ".mp4";
+    }
     }
 
     /** Shows the downloaded file exactly as it is, so the preview is the applied background. */

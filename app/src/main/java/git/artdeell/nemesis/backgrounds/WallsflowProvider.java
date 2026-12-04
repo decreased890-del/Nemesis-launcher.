@@ -112,6 +112,7 @@ public class WallsflowProvider {
                         thumb, still, null,
                         BASE + "/live-wallpapers/" + entry.optString("category") + "/"
                                 + entry.optString("id") + "-" + entry.optString("slug") + ".html");
+                wallpaper.videoUrl = entry.optString("videoUrl", null);
                 items.add(wallpaper);
             }
         } catch (Exception e) {
@@ -168,12 +169,17 @@ public class WallsflowProvider {
         wallpaper.author = firstMatch(html, "\"Publisher:\\s*([^\"<>]{2,40})\"");
         wallpaper.resolution = firstMatch(html, "Resolution[^0-9]{0,40}(\\d{3,4}\\s*[x×]\\s*\\d{3,4})");
         wallpaper.fileSize = firstMatch(html, "File size[^0-9]{0,40}([\\d.,]+\\s*[MGK]b)");
+        String direct = extractVideoUrl(html);
+        if (direct != null) {
+            wallpaper.videoUrl = resolve(BASE, direct);
+            return;
+        }
         String download = firstMatch(html, "(/download/\\d+\\.html)");
         if (download != null) {
-            String downloadHtml = getHtml(BASE + download);
+            String downloadHtml = getHtml(resolve(BASE, download));
             if (downloadHtml != null) {
-                String direct = firstMatch(downloadHtml, "(https://[^\"'\\s]+\\.(?:mp4|webm))");
-                if (direct != null) wallpaper.videoUrl = direct;
+                direct = extractVideoUrl(downloadHtml);
+                if (direct != null) wallpaper.videoUrl = resolve(BASE, direct);
             }
         }
     }
@@ -182,6 +188,27 @@ public class WallsflowProvider {
         Matcher matcher = Pattern.compile(regex, Pattern.CASE_INSENSITIVE).matcher(html);
         if (!matcher.find()) return null;
         return clean(matcher.group(1));
+    }
+
+    /** Finds direct video files in source, video/source tags, OpenGraph metadata, or download links. */
+    private static String extractVideoUrl(String html) {
+        if (html == null) return null;
+        Pattern attribute = Pattern.compile(
+                "(?i)(?:src|href|content)\\s*=\\s*[\\\"']([^\\\"']+\\.(?:mp4|m4v|webm)(?:\\?[^\\\"']*)?)[\\\"']");
+        Matcher match = attribute.matcher(html);
+        if (match.find()) return clean(match.group(1));
+        Pattern direct = Pattern.compile("(?i)(https?://[^\\s\\\"'<>]+\\.(?:mp4|m4v|webm)(?:\\?[^\\s\\\"'<>]*)?)");
+        match = direct.matcher(html);
+        return match.find() ? clean(match.group(1)) : null;
+    }
+
+    private static String resolve(String base, String value) {
+        if (value == null || value.isEmpty()) return null;
+        try {
+            return new URL(new URL(base), value.replace("&amp;", "&")).toString();
+        } catch (Exception ignored) {
+            return value;
+        }
     }
 
     private static String titleFromSlug(String slug) {
