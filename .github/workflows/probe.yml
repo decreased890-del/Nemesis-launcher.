@@ -4,20 +4,20 @@ jobs:
   probe:
     runs-on: ubuntu-22.04
     steps:
-      - name: Cape parser
+      - name: Texture urls
         run: |
           UA="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36"
-          curl -sS -o /tmp/k -L --max-time 30 -A "$UA" "https://klauncher.gg/en/capes?category=4&page=1"
-          python3 - <<'PY'
-          import re
-          h=open('/tmp/k',encoding='utf-8',errors='replace').read()
-          new=r'href="(?:https?://klauncher\.gg)?/en/capes/(\d+)"[^>]*>(?:(?!</a>).)*?<img[^>]*?src="([^"]*?/([0-9a-f]{32})\.png)"'
-          m=re.findall(new,h,re.DOTALL)
-          print("::error title=len::%d"%len(h))
-          print("::error title=cards::%d"%len(m))
-          print("::error title=sample::%s"%(str(m[:2])[:200]))
-          # what textures look like in a card
-          t=re.findall(r'src="(https://skin\.klaun\.ch/storage/capes/[^"]+)"',h)
-          print("::error title=textures::%d sample=%s"%(len(t),t[0] if t else '-'))
-          print("::error title=flat-vs-full::%s"%([x.split('/capes/')[1] for x in t[:4]]))
-          PY
+          H=15fe214af90a4a589bf3d37864e66cf4
+          for u in "https://skin.klaun.ch/storage/capes/$H.png" "https://skin.klaun.ch/storage/capes/anim_flat/$H.png"; do
+            code=$(curl -sS -o /tmp/i -w '%{http_code}' --max-time 25 -A "$UA" "$u" || echo ERR)
+            sig=$(head -c 4 /tmp/i | od -An -tx1 | tr -d ' \n')
+            # PNG IHDR width/height at byte 16..24
+            wh=$(python3 -c "
+import struct,sys
+d=open('/tmp/i','rb').read()
+print('%dx%d'%(struct.unpack('>I',d[16:20])[0],struct.unpack('>I',d[20:24])[0]) if d[:8]==b'\x89PNG\r\n\x1a\n' and len(d)>24 else 'not-png-'+str(len(d)))
+")
+            echo "::error title=tex::$(basename $(dirname $u))/$(basename $u) http=$code sig=$sig $wh"
+          done
+          # also the favicon-like thumbs used as preview
+          curl -sS -o /tmp/t -w "thumb http=%{http_code} size=%{size_download}\n" --max-time 25 -A "$UA" "https://skin.klaun.ch/storage/capes/anim_flat/$H.png" || true
