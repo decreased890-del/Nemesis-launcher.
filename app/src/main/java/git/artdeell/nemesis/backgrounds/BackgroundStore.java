@@ -9,6 +9,9 @@ import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.Rect;
 import android.graphics.RectF;
+import android.media.MediaExtractor;
+import android.media.MediaFormat;
+import android.media.MediaMetadataRetriever;
 import android.net.Uri;
 import android.util.Log;
 
@@ -75,9 +78,9 @@ public class BackgroundStore {
             File target = new File(getDirectory(), sanitize(id) + suffix);
             boolean success = false;
             try {
-                downloadWithProgress(url, target, percent ->
+                downloadWithProgress(url, target, suffix, percent ->
                         Tools.runOnUiThread(() -> callback.onProgress(percent)));
-                success = target.length() > 0;
+                success = target.isFile() && target.length() > 0;
             } catch (Exception e) {
                 Log.w(TAG, "background download failed", e);
             }
@@ -86,7 +89,8 @@ public class BackgroundStore {
         });
     }
 
-    private static void downloadWithProgress(String url, File target, ProgressListener listener) throws IOException {
+    private static void downloadWithProgress(String url, File target, String suffix,
+                                             ProgressListener listener) throws IOException {
         File temporary = new File(target.getPath() + ".part");
         HttpURLConnection connection = (HttpURLConnection) new URL(url).openConnection();
         connection.setConnectTimeout(20000);
@@ -116,8 +120,81 @@ public class BackgroundStore {
             connection.disconnect();
         }
         if (temporary.length() == 0) throw new IOException("empty background");
-        //noinspection ResultOfMethodCallIgnored
-        temporary.renameTo(target);
+        validateVideoIfNeeded(temporary, suffix);
+        if (target.exists() && !target.delete()) throw new IOException("could not replace old background");
+        if (!temporary.renameTo(target)) throw new IOException("could not save background");
+    }
+
+    /** Reject HTML error pages, corrupt downloads, and files with no changing video frames. */
+    private static void validateVideoIfNeeded(File file, String suffix) throws IOException {
+        String ext = suffix.toLowerCase(java.util.Locale.ROOT);
+        if (!(ext.equals(".mp4") || ext.equals(".m4v") || ext.equals(".webm"))) return;
+        MediaExtractor extractor = new MediaExtractor();
+        boolean hasVideo = false;
+        long durationUs = 0;
+        try {
+            extractor.setDataSource(file.getAbsolutePath());
+            for (int i = 0; i < extractor.getTrackCount(); i++) {
+                MediaFormat format = extractor.getTrackFormat(i);
+                String mime = format.getString(MediaFormat.KEY_MIME);
+                if (mime != null && mime.startsWith("video/")) {
+                    hasVideo = true;
+                    if (format.containsKey(MediaFormat.KEY_DURATION)) {
+                        durationUs = format.getLong(MediaFormat.KEY_DURATION);
+                    }
+                    break;
+                }
+            }
+        } catch (RuntimeException e) {
+            throw new IOException("download is not a readable video", e);
+        } finally {
+            extractor.release();
+        }
+        if (!hasVideo || durationUs < 1_000_000L) throw new IOException("video track is missing or too short");
+
+        MediaMetadataRetriever retriever = new MediaMetadataRetriever();
+        Bitmap first = null;
+        Bitmap later = null;
+        try {
+            retriever.setDataSource(file.getAbsolutePath());
+            first = retriever.getFrameAtTime(0, MediaMetadataRetriever.OPTION_CLOSEST);
+            long sampleUs = Math.min(2_000_000L, Math.max(500_000L, durationUs / 2));
+            later = retriever.getFrameAtTime(sampleUs, MediaMetadataRetriever.OPTION_CLOSEST);
+            if (first == null || later == null || !framesMove(first, later)) {
+                throw new IOException("video has no visible animation");
+            }
+        } catch (RuntimeException e) {
+            throw new IOException("video frames could not be decoded", e);
+        } finally {
+            if (first != null && !first.isRecycled()) first.recycle();
+            if (later != null && !later.isRecycled()) later.recycle();
+            try { retriever.release(); } catch (RuntimeException ignored) {}
+        }
+    }
+
+    /** Compare small samples so a still image wrapped in a video container is not accepted. */
+    private static boolean framesMove(Bitmap first, Bitmap second) {
+        Bitmap a = Bitmap.createScaledBitmap(first, 24, 14, true);
+        Bitmap b = Bitmap.createScaledBitmap(second, 24, 14, true);
+        int changed = 0;
+        long difference = 0;
+        try {
+            for (int y = 0; y < 14; y++) {
+                for (int x = 0; x < 24; x++) {
+                    int ca = a.getPixel(x, y);
+                    int cb = b.getPixel(x, y);
+                    int delta = Math.abs(android.graphics.Color.red(ca) - android.graphics.Color.red(cb))
+                            + Math.abs(android.graphics.Color.green(ca) - android.graphics.Color.green(cb))
+                            + Math.abs(android.graphics.Color.blue(ca) - android.graphics.Color.blue(cb));
+                    difference += delta;
+                    if (delta >= 24) changed++;
+                }
+            }
+        } finally {
+            if (a != first && a != second) a.recycle();
+            if (b != first && b != second && b != a) b.recycle();
+        }
+        return changed >= 3 && difference / (24 * 14) >= 1;
     }
 
     private interface ProgressListener {

@@ -17,6 +17,7 @@
         android:visibility="gone"
         app:resize_mode="zoom"
         app:show_buffering="never"
+        app:surface_type="texture_view"
         app:use_controller="false" />
 
 </merge>

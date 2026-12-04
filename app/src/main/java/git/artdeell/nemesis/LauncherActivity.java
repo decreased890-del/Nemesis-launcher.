@@ -595,9 +595,13 @@ public class LauncherActivity extends BaseActivity {
         }
         final String path = file.getAbsolutePath();
         if(isVideo(path)) {
-            // A live wallpaper keeps its file and plays it; there is nothing to decode.
-            mCustomBackgroundFile = path;
-            mBackgroundArt.playVideo(Uri.fromFile(file));
+            // Keep one decoder alive while navigating. updateChrome runs for every screen, so
+            // rebuilding the player here previously flashed black and shook the whole backdrop.
+            Uri uri = Uri.fromFile(file);
+            if (!mBackgroundArt.isVideoUriHandled(uri)) {
+                mCustomBackgroundFile = path;
+                mBackgroundArt.playVideo(uri);
+            }
             mBackgroundBlur.setVisibility(View.GONE);
             return true;
         }

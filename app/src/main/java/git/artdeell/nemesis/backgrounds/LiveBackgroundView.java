@@ -11,6 +11,7 @@ import android.widget.ImageView;
 
 import androidx.annotation.Nullable;
 import androidx.media3.common.MediaItem;
+import androidx.media3.common.PlaybackException;
 import androidx.media3.common.Player;
 import androidx.media3.exoplayer.ExoPlayer;
 import androidx.media3.ui.AspectRatioFrameLayout;
@@ -29,6 +30,8 @@ public class LiveBackgroundView extends FrameLayout {
     private final ImageView mStillView;
     private final PlayerView mPlayerView;
     private ExoPlayer mPlayer;
+    private String mVideoUri;
+    private boolean mVideoFailed;
 
     public LiveBackgroundView(Context context) {
         this(context, null);
@@ -68,30 +71,64 @@ public class LiveBackgroundView extends FrameLayout {
 
     /** Plays a live wallpaper video, muted and looping, filling the whole view. */
     public void playVideo(Uri uri) {
+        if (uri == null || isVideoUriHandled(uri)) return;
         stopVideo();
-        mStillView.setVisibility(GONE);
-        mPlayerView.setVisibility(VISIBLE);
+        mVideoUri = uri.toString();
+        mVideoFailed = false;
+        // Keep the existing artwork visible until the decoder has actually rendered a frame.
+        // This prevents the black flash that SurfaceView-based playback caused on screen changes.
+        if (mStillView.getDrawable() == null) mStillView.setImageResource(R.drawable.bg_home_hero);
+        mStillView.setVisibility(VISIBLE);
+        mPlayerView.setVisibility(INVISIBLE);
         mPlayerView.setResizeMode(AspectRatioFrameLayout.RESIZE_MODE_ZOOM);
         ExoPlayer player = new ExoPlayer.Builder(getContext()).build();
         player.setMediaItem(MediaItem.fromUri(uri));
         player.setVolume(0f);
         player.setRepeatMode(Player.REPEAT_MODE_ONE);
-        player.setPlayWhenReady(true);
+        player.addListener(new Player.Listener() {
+            @Override
+            public void onRenderedFirstFrame() {
+                if (mPlayer != player) return;
+                mStillView.setVisibility(GONE);
+                mPlayerView.setVisibility(VISIBLE);
+            }
+
+            @Override
+            public void onPlayerError(PlaybackException error) {
+                if (mPlayer != player) return;
+                mPlayerView.setPlayer(null);
+                player.release();
+                mPlayer = null;
+                mVideoFailed = true;
+                mPlayerView.setVisibility(GONE);
+                mStillView.setVisibility(VISIBLE);
+            }
+        });
         mPlayerView.setPlayer(player);
-        player.prepare();
         mPlayer = player;
+        player.setPlayWhenReady(true);
+        player.prepare();
     }
 
     public boolean isPlayingVideo() {
         return mPlayer != null;
     }
 
-    /** Releases the player; a paused video would keep a decoder and a surface alive. */
+    /** @return true if this URI is already playing or already failed, avoiding repeated restarts. */
+    public boolean isVideoUriHandled(Uri uri) {
+        return uri != null && uri.toString().equals(mVideoUri)
+                && (mPlayer != null || mVideoFailed);
+    }
+
+    /** Releases the player and clears its source; a paused player retains a decoder and surface. */
     public void stopVideo() {
-        if (mPlayer == null) return;
-        mPlayerView.setPlayer(null);
-        mPlayer.release();
-        mPlayer = null;
+        if (mPlayer != null) {
+            mPlayerView.setPlayer(null);
+            mPlayer.release();
+            mPlayer = null;
+        }
+        mVideoUri = null;
+        mVideoFailed = false;
     }
 
     @Override
