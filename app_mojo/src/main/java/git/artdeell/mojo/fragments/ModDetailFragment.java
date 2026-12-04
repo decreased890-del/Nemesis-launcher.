@@ -121,6 +121,9 @@ public class ModDetailFragment extends Fragment {
         mDescription.setText(mItem.description == null ? "" : mItem.description);
         TextView heading = view.findViewById(R.id.mod_detail_heading);
         heading.setText(getString(R.string.ui_mod_detail_explore, mItem.title));
+        TextView summary = view.findViewById(R.id.mod_detail_summary);
+        summary.setText(mItem.description == null ? "" : mItem.description);
+        summary.setVisibility(mItem.description == null || mItem.description.isEmpty() ? View.GONE : View.VISIBLE);
 
         mIconReceiver = bitmap -> {
             mIconReceiver = null;
@@ -135,6 +138,8 @@ public class ModDetailFragment extends Fragment {
         view.findViewById(R.id.mod_detail_tab_description).setOnClickListener(v -> selectTab(0));
         view.findViewById(R.id.mod_detail_tab_gallery).setOnClickListener(v -> selectTab(2));
         view.findViewById(R.id.mod_detail_tab_versions).setOnClickListener(v ->
+                ModpackVersionsFragment.open(requireActivity(), mItem, mDetail));
+        view.findViewById(R.id.mod_detail_download).setOnClickListener(v ->
                 ModpackVersionsFragment.open(requireActivity(), mItem, mDetail));
         selectTab(0);
 

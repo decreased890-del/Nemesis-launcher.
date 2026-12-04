@@ -79,6 +79,7 @@ public class ProgressLayout extends ConstraintLayout implements TaskCountListene
     private TextView mPercent;
     private TextView mMessage;
     private TextView mFile;
+    private TextView mRingMessage;
     private ProgressBar mBar;
     private View mBarRow;
     private View mRingFrame;
@@ -133,6 +134,7 @@ public class ProgressLayout extends ConstraintLayout implements TaskCountListene
         mRing = findViewById(R.id.progress_ring);
         mRingPercent = findViewById(R.id.progress_ring_percent);
         mFile = findViewById(R.id.progress_file);
+        mRingMessage = findViewById(R.id.progress_ring_message);
         mList = findViewById(R.id.progress_list);
         mCancel = findViewById(R.id.progress_cancel);
         mCancel.setOnClickListener(v -> onSecondaryClicked());
@@ -293,9 +295,12 @@ public class ProgressLayout extends ConstraintLayout implements TaskCountListene
             mRingPercent.setText(progress + "%");
         }
 
+        // Bar mode keeps the message under the bar, ring mode under the ring.
         String message = formatMessage(primary.state);
         mMessage.setText(message);
-        mMessage.setVisibility(message.isEmpty() ? GONE : VISIBLE);
+        mMessage.setVisibility(ring || message.isEmpty() ? GONE : VISIBLE);
+        mRingMessage.setText(message);
+        mRingMessage.setVisibility(ring && !message.isEmpty() ? VISIBLE : GONE);
 
         String file = ring ? activeFile(primary) : "";
         mFile.setText(file);

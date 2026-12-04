@@ -47,6 +47,7 @@ public abstract class FabriclikeInstallFragment extends Fragment implements Modl
     private Future<?> mLoaderVersionFuture;
     private String mSelectedLoaderVersion;
     private ProgressBar mProgressBar;
+    private View mProgressText;
     private Button mStartButton;
     private View mRetryView;
     private CheckBox mOnlyStableCheckbox;
@@ -71,6 +72,7 @@ public abstract class FabriclikeInstallFragment extends Fragment implements Modl
         mLoaderVersionSpinner = view.findViewById(R.id.fabric_installer_loader_ver_spinner);
         mLoaderVersionSpinner.setOnItemSelectedListener(new LoaderVersionSelectedListener());
         mProgressBar = view.findViewById(R.id.fabric_installer_progress_bar);
+        mProgressText = view.findViewById(R.id.fabric_installer_progress_text);
         mRetryView = view.findViewById(R.id.fabric_installer_retry_layout);
         mOnlyStableCheckbox = view.findViewById(R.id.fabric_installer_only_stable_checkbox);
         mOnlyStableCheckbox.setOnCheckedChangeListener(this);
@@ -182,11 +184,13 @@ public abstract class FabriclikeInstallFragment extends Fragment implements Modl
 
     private void startLoading() {
         mProgressBar.setVisibility(View.VISIBLE);
+        mProgressText.setVisibility(View.VISIBLE);
         mStartButton.setEnabled(false);
     }
 
     private void stopLoading() {
         mProgressBar.setVisibility(View.INVISIBLE);
+        mProgressText.setVisibility(View.INVISIBLE);
         // The "visibility on" is managed by the spinners
     }
 

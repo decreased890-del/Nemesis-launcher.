@@ -4,6 +4,9 @@
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="26dp"
+    android:background="?attr/selectableItemBackground"
+    android:clickable="true"
+    android:focusable="true"
     android:gravity="center_vertical"
     android:orientation="horizontal">
 
@@ -35,6 +38,6 @@
         android:layout_height="13dp"
         android:layout_marginStart="8dp"
         android:contentDescription="@null"
-        android:src="@drawable/ic_ui_download"
+        android:src="@drawable/ic_ui_check_circle"
         android:tint="@color/ui_green_text" />
 </LinearLayout>

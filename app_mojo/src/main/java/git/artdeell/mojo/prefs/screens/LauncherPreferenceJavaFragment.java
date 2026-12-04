@@ -175,9 +175,16 @@ public class LauncherPreferenceJavaFragment extends SettingsTabFragment {
             Runtime runtime = runtimes.get(i);
             View card = inflater.inflate(R.layout.item_settings_runtime, mRuntimeCards, false);
             // The runtime picked in the drop-down above is the one that is marked here.
+            final int index = i + 1;
             ImageView check = card.findViewById(R.id.runtime_check);
-            check.setImageResource(R.drawable.ic_ui_check_circle);
-            check.setVisibility(i + 1 == selectedIndex ? View.VISIBLE : View.INVISIBLE);
+            check.setImageResource(index == selectedIndex
+                    ? R.drawable.ic_ui_check_circle : R.drawable.ic_ui_download);
+            card.setOnClickListener(v -> {
+                if (mRuntimeIndex == index) return;
+                mRuntimeIndex = index;
+                prefs().edit().putString("defaultRuntime", runtime.name).apply();
+                refreshRuntimes();
+            });
             ((TextView) card.findViewById(R.id.runtime_name)).setText(runtime.name);
             TextView version = card.findViewById(R.id.runtime_version);
             if (runtime.versionString == null || runtime.versionString.isEmpty()) {

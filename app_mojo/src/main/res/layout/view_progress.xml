@@ -144,6 +144,20 @@
         </FrameLayout>
 
         <TextView
+            android:id="@+id/progress_ring_message"
+            style="@style/Nemesis.Ui.Body"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:ellipsize="end"
+            android:gravity="center"
+            android:maxLines="2"
+            android:textColor="@color/ui_text_secondary"
+            android:textSize="8.5sp"
+            android:visibility="gone"
+            tools:text="12.4 MB/s · 220 MB of 343 MB" />
+
+        <TextView
             android:id="@+id/progress_file"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"

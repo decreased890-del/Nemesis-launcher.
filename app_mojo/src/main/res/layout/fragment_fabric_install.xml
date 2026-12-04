@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- "Install Fabric": loader and game version pickers, the note and the install button. -->
+<!-- "Install Fabric": game and loader version pickers, the stable-only switch and the install button. -->
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
@@ -19,8 +19,9 @@
 
         <LinearLayout
             android:id="@+id/fabric_installer_panel"
-            android:layout_width="match_parent"
+            android:layout_width="300dp"
             android:layout_height="wrap_content"
+            android:layout_gravity="center_horizontal"
             android:background="@drawable/bg_card_white"
             android:orientation="vertical"
             android:paddingStart="16dp"
@@ -28,106 +29,97 @@
             android:paddingEnd="16dp"
             android:paddingBottom="14dp">
 
-            <TextView
-                android:id="@+id/title_textview"
-                style="@style/Nemesis.Ui.ScreenTitle"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="@string/fabric_dl_loader_title"
-                android:textSize="18sp" />
-
-            <TextView
-                style="@style/Nemesis.Ui.Body"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="3dp"
-                android:text="@string/fabric_install_subtitle"
-                android:textColor="@color/ui_text_secondary"
-                android:textSize="10sp" />
-
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="10dp"
-                android:baselineAligned="false"
+                android:gravity="center_vertical"
                 android:orientation="horizontal">
 
-                <LinearLayout
-                    android:layout_width="0dp"
+                <ImageView
+                    android:layout_width="18dp"
+                    android:layout_height="18dp"
+                    android:contentDescription="@null"
+                    android:scaleType="fitCenter"
+                    android:src="@drawable/ic_ui_hammer"
+                    android:tint="@color/nemesis_amber" />
+
+                <TextView
+                    android:id="@+id/title_textview"
+                    style="@style/Nemesis.Ui.ScreenTitle"
+                    android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginEnd="6dp"
-                    android:layout_weight="1"
-                    android:orientation="vertical">
-
-                    <TextView
-                        android:id="@+id/fabric_installer_label_game_ver"
-                        style="@style/Nemesis.Ui.SectionLabel"
-                        android:text="@string/fabric_dl_game_version" />
-
-                    <FrameLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="30dp"
-                        android:layout_marginTop="4dp"
-                        android:background="@drawable/bg_field">
-
-                        <Spinner
-                            android:id="@+id/fabric_installer_game_ver_spinner"
-                            android:layout_width="match_parent"
-                            android:layout_height="match_parent"
-                            android:background="@null"
-                            android:popupBackground="@drawable/bg_dialog_panel"
-                            android:spinnerMode="dropdown" />
-
-                        <ImageView
-                            android:layout_width="10dp"
-                            android:layout_height="7dp"
-                            android:layout_gravity="center_vertical|end"
-                            android:layout_marginEnd="10dp"
-                            android:contentDescription="@null"
-                            android:rotation="180"
-                            android:src="@drawable/ic_ui_chevron_down"
-                            android:tint="@color/ui_text_secondary" />
-                    </FrameLayout>
-                </LinearLayout>
-
-                <LinearLayout
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="6dp"
-                    android:layout_weight="1"
-                    android:orientation="vertical">
-
-                    <TextView
-                        android:id="@+id/fabric_installer_label_loader_ver"
-                        style="@style/Nemesis.Ui.SectionLabel"
-                        android:text="@string/fabric_dl_loader_version" />
-
-                    <FrameLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="30dp"
-                        android:layout_marginTop="4dp"
-                        android:background="@drawable/bg_field">
-
-                        <Spinner
-                            android:id="@+id/fabric_installer_loader_ver_spinner"
-                            android:layout_width="match_parent"
-                            android:layout_height="match_parent"
-                            android:background="@null"
-                            android:popupBackground="@drawable/bg_dialog_panel"
-                            android:spinnerMode="dropdown" />
-
-                        <ImageView
-                            android:layout_width="10dp"
-                            android:layout_height="7dp"
-                            android:layout_gravity="center_vertical|end"
-                            android:layout_marginEnd="10dp"
-                            android:contentDescription="@null"
-                            android:rotation="180"
-                            android:src="@drawable/ic_ui_chevron_down"
-                            android:tint="@color/ui_text_secondary" />
-                    </FrameLayout>
-                </LinearLayout>
+                    android:layout_marginStart="8dp"
+                    android:text="@string/fabric_dl_loader_title"
+                    android:textSize="17sp" />
             </LinearLayout>
+
+            <TextView
+                android:id="@+id/fabric_installer_label_game_ver"
+                style="@style/Nemesis.Ui.Body"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:text="@string/fabric_dl_game_version"
+                android:textSize="10sp" />
+
+            <FrameLayout
+                android:layout_width="match_parent"
+                android:layout_height="30dp"
+                android:layout_marginTop="4dp"
+                android:background="@drawable/bg_field">
+
+                <Spinner
+                    android:id="@+id/fabric_installer_game_ver_spinner"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:background="@null"
+                    android:popupBackground="@drawable/bg_dialog_panel"
+                    android:spinnerMode="dropdown" />
+
+                <ImageView
+                    android:layout_width="10dp"
+                    android:layout_height="7dp"
+                    android:layout_gravity="center_vertical|end"
+                    android:layout_marginEnd="10dp"
+                    android:contentDescription="@null"
+                    android:rotation="180"
+                    android:src="@drawable/ic_ui_chevron_down"
+                    android:tint="@color/ui_text_secondary" />
+            </FrameLayout>
+
+            <TextView
+                android:id="@+id/fabric_installer_label_loader_ver"
+                style="@style/Nemesis.Ui.Body"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:text="@string/fabric_dl_loader_version"
+                android:textSize="10sp" />
+
+            <FrameLayout
+                android:layout_width="match_parent"
+                android:layout_height="30dp"
+                android:layout_marginTop="4dp"
+                android:background="@drawable/bg_field">
+
+                <Spinner
+                    android:id="@+id/fabric_installer_loader_ver_spinner"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:background="@null"
+                    android:popupBackground="@drawable/bg_dialog_panel"
+                    android:spinnerMode="dropdown" />
+
+                <ImageView
+                    android:layout_width="10dp"
+                    android:layout_height="7dp"
+                    android:layout_gravity="center_vertical|end"
+                    android:layout_marginEnd="10dp"
+                    android:contentDescription="@null"
+                    android:rotation="180"
+                    android:src="@drawable/ic_ui_chevron_down"
+                    android:tint="@color/ui_text_secondary" />
+            </FrameLayout>
 
             <LinearLayout
                 android:layout_width="match_parent"
@@ -135,6 +127,14 @@
                 android:layout_marginTop="8dp"
                 android:gravity="center_vertical"
                 android:orientation="horizontal">
+
+                <TextView
+                    style="@style/Nemesis.Ui.Body"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="@string/fabric_dl_only_stable"
+                    android:textSize="10sp" />
 
                 <CheckBox
                     android:id="@+id/fabric_installer_only_stable_checkbox"
@@ -142,48 +142,6 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:checked="true" />
-
-                <TextView
-                    style="@style/Nemesis.Ui.Body"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="8dp"
-                    android:layout_weight="1"
-                    android:text="@string/fabric_dl_only_stable"
-                    android:textSize="10sp" />
-            </LinearLayout>
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:background="@drawable/bg_info_note"
-                android:gravity="center_vertical"
-                android:orientation="horizontal"
-                android:paddingStart="10dp"
-                android:paddingTop="7dp"
-                android:paddingEnd="10dp"
-                android:paddingBottom="7dp">
-
-                <ImageView
-                    android:layout_width="13dp"
-                    android:layout_height="13dp"
-                    android:contentDescription="@null"
-                    android:scaleType="fitCenter"
-                    android:src="@drawable/ic_ui_warning"
-                    android:tint="@color/nemesis_amber" />
-
-                <TextView
-                    style="@style/Nemesis.Ui.Body"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="8dp"
-                    android:layout_weight="1"
-                    android:lineSpacingExtra="1dp"
-                    android:text="@string/fabric_install_note"
-                    android:textColor="@color/ui_text_secondary"
-                    android:textSize="9sp"
-                    tools:ignore="SmallSp" />
             </LinearLayout>
 
             <LinearLayout
@@ -223,14 +181,26 @@
                 android:text="@string/fabric_dl_install"
                 android:textSize="11.5sp" />
 
+            <TextView
+                android:id="@+id/fabric_installer_progress_text"
+                style="@style/Nemesis.Ui.Meta"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:gravity="center"
+                android:text="@string/fabric_install_progress"
+                android:textSize="8.5sp"
+                android:visibility="invisible"
+                tools:visibility="visible" />
+
             <ProgressBar
                 android:id="@+id/fabric_installer_progress_bar"
                 style="@style/Nemesis.Ui.Progress"
                 android:layout_width="match_parent"
-                android:layout_height="4dp"
-                android:layout_marginTop="8dp"
+                android:layout_height="3dp"
+                android:layout_marginTop="4dp"
                 android:indeterminate="true"
-                android:visibility="gone"
+                android:visibility="invisible"
                 tools:visibility="visible" />
         </LinearLayout>
     </LinearLayout>

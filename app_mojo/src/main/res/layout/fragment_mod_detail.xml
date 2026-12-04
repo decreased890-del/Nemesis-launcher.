@@ -14,7 +14,7 @@
 
     <LinearLayout
         android:layout_width="164dp"
-        android:layout_height="wrap_content"
+        android:layout_height="match_parent"
         android:background="@drawable/bg_card_white"
         android:orientation="vertical"
         android:padding="12dp">
@@ -165,6 +165,35 @@
                 android:textSize="8sp"
                 tools:text="MC 1.20.1" />
         </LinearLayout>
+
+        <TextView
+            android:id="@+id/mod_detail_summary"
+            style="@style/Nemesis.Ui.Body"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_marginTop="8dp"
+            android:layout_weight="1"
+            android:ellipsize="end"
+            android:lineSpacingExtra="1dp"
+            android:maxLines="7"
+            android:textColor="@color/ui_text_secondary"
+            android:textSize="8sp"
+            tools:text="Over 150+ mods, new biomes, dimensions, and epic quests!" />
+
+        <ImageView
+            android:id="@+id/mod_detail_download"
+            android:layout_width="30dp"
+            android:layout_height="30dp"
+            android:layout_gravity="end"
+            android:layout_marginTop="6dp"
+            android:background="@drawable/bg_circle_green"
+            android:clickable="true"
+            android:contentDescription="@string/ui_tab_versions"
+            android:focusable="true"
+            android:padding="8dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_ui_download"
+            android:tint="@color/text_on_amber" />
     </LinearLayout>
 
     <LinearLayout
