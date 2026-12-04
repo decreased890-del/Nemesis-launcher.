@@ -147,9 +147,13 @@ public class AccountSpinner extends AppCompatSpinner implements LoginListener, A
         mLoginBarPaint.setStrokeWidth(getResources().getDimensionPixelOffset(R.dimen._2sdp));
         mLoginStepAnimator.addUpdateListener(this);
         mLoginStep = mMaxSteps;
-        // The chip is the row view of this spinner. Touch events go to that row, never to the
-        // spinner itself, so the row is hooked here to open the account sheet.
-        mAdapter.setChipClickListener(view -> performClick());
+        // Unlike a plain Spinner, this chip does not open a popup: it opens the account sheet.
+        // A click listener is what the launcher's other chips use, and it survives the AppCompat
+        // tint wrapper around the context, which a popup does not.
+        setOnClickListener(view -> showAccountMenu());
+        // The chip is also the row view of this spinner. Touch events go to that row, never to the
+        // spinner itself, so the row is hooked too.
+        mAdapter.setChipClickListener(view -> showAccountMenu());
 
         ExtraCore.addExtraListener(ExtraConstants.MOJANG_LOGIN_TODO, mMojangLoginListener);
         ExtraCore.addExtraListener(ExtraConstants.MICROSOFT_LOGIN_TODO, mMicrosoftLoginListener);
