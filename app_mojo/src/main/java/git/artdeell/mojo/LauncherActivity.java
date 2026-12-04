@@ -544,7 +544,7 @@ public class LauncherActivity extends BaseActivity {
         int homeVisibility = isHome || modal ? View.VISIBLE : View.GONE;
         mWordmark.setVisibility(homeVisibility);
         mAccountSpinner.setVisibility(homeVisibility);
-        mAccountChipTap.setVisibility(homeVisibility);
+        if(mAccountChipTap != null) mAccountChipTap.setVisibility(homeVisibility);
         mSettingsButton.setVisibility(homeVisibility);
         mSidebar.setVisibility(rail ? View.VISIBLE : View.GONE);
 
