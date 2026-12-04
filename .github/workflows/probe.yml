@@ -9,22 +9,18 @@ jobs:
           UA="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36"
           for i in 1 2 3 4 5; do
             code=$(curl -sS -o /tmp/s -w '%{http_code}' -L --max-time 30 -A "$UA" "https://skinmc.net/skins?page=1")
-            n=$(wc -c < /tmp/s)
-            echo "attempt $i http=$code bytes=$n"
-            if [ "$n" -gt 20000 ]; then break; fi
-            sleep 6
+            n=$(wc -c < /tmp/s); if [ "$n" -gt 20000 ]; then break; fi; sleep 6
           done
           echo "::error title=final::http=$code bytes=$(wc -c < /tmp/s)"
           python3 - <<'PY'
           import re
           h=open('/tmp/s',encoding='utf-8',errors='replace').read()
           if len(h)<20000:
-              print("::error title=still-throttled::%s"%h[:120]); raise SystemExit
-          uuids=re.findall(r'[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}',h)
-          print("::error title=uuid-count::%d unique=%d"%(len(uuids),len(set(uuids))))
-          for pat in [r'href="([^"]*skins/[^"]*)"', r'src="([^"]*render[^"]*)"']:
-              f=re.findall(pat,h)
-              print("::error title=%s::count=%d sample=%s"%(pat[:18],len(f),f[0][:200] if f else '-'))
-          i=h.find('skins/')
-          print("::error title=context::%s"%re.sub(r'\s+',' ',h[max(0,i-300):i+400])[:600])
+              print("::error title=throttled::%s"%h[:100]); raise SystemExit
+          # the region around the first render image = one card
+          m=re.search(r'https://skinmc\.net/api/v1/renders/skins/[0-9a-f-]+/full',h)
+          print("::error title=card-context::%s"%re.sub(r'\s+',' ',h[max(0,m.start()-600):m.start()+500])[:900])
+          # anchors that carry a uuid
+          a=[x for x in re.findall(r'<a[^>]*href="([^"]*)"[^>]*>',h) if re.search(r'[0-9a-f]{8}-',x)]
+          print("::error title=anchors-with-uuid::%d sample=%s"%(len(a),a[0][:160] if a else '-'))
           PY
