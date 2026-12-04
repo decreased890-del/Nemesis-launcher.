@@ -12,19 +12,13 @@ jobs:
           import re
           h=open('/tmp/s',encoding='utf-8',errors='replace').read()
           print("::error title=len::%d"%len(h))
-          SKIN=re.compile(r'href="(?:https?://(?:www\.)?skinmc\.net)?(?:/[a-z]{2})?/skins/([0-9a-fA-F-]{36})"')
-          ids=[]
-          for m in SKIN.finditer(h):
-              if m.group(1).lower() not in ids: ids.append(m.group(1).lower())
-          print("::error title=app-skin-links::%d"%len(ids))
-          RENDER=re.compile(r'renders/skins/([0-9a-fA-F-]{36})/(?:full|skin)')
-          matched=0
-          for i in ids:
-              p=[m.start() for m in SKIN.finditer(h) if m.group(1).lower()==i]
-              if not p: continue
-              w=h[max(0,p[0]-700):p[0]+1500]
-              if any(r.group(1).lower()==i for r in RENDER.finditer(w)): matched+=1
-          print("::error title=app-parsed-cards::%d"%matched)
-          m=re.search(r'/skins/[0-9a-f-]{36}',h)
-          if m: print("::error title=around-skin::%s"%re.sub(r'\s+',' ',h[max(0,m.start()-260):m.start()+300])[:520])
+          for label,pat in [
+            ("uuid-anywhere", r'[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}'),
+            ("skin-href", r'href="[^"]*skin[^"]*"'),
+            ("img-src", r'<img[^>]{0,300}?>'),
+          ]:
+              found=re.findall(pat,h)
+              print("::error title=%s::count=%d sample=%s"%(label,len(found),re.sub(r'\s+',' ',found[0])[:300] if found else '-'))
+          i=h.find('skinmc.net/skins/')
+          print("::error title=first-skins-occurrence::%s"%re.sub(r'\s+',' ',h[max(0,i-250):i+250])[:480])
           PY
