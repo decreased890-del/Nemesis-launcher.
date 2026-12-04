@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Child row of the expandable version list: loader version. -->
+<TextView
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/version_child_text"
+    android:layout_width="match_parent"
+    android:layout_height="28dp"
+    android:background="?attr/selectableItemBackground"
+    android:gravity="center_vertical"
+    android:includeFontPadding="false"
+    android:paddingStart="26dp"
+    android:paddingEnd="4dp"
+    android:textColor="@color/ui_text_secondary"
+    android:textSize="10sp"
+    tools:text="14.23.5.2859" />

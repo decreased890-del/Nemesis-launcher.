@@ -7,6 +7,8 @@ import android.widget.BaseExpandableListAdapter;
 import android.widget.ExpandableListAdapter;
 import android.widget.TextView;
 
+import git.artdeell.mojo.R;
+
 import java.util.ArrayList;
 import java.util.List;
 
@@ -80,9 +82,9 @@ public class ForgelikeVersionListAdapter extends BaseExpandableListAdapter imple
     @Override
     public View getGroupView(int i, boolean b, View convertView, ViewGroup viewGroup) {
         if(convertView == null)
-            convertView = mLayoutInflater.inflate(android.R.layout.simple_expandable_list_item_1, viewGroup, false);
+            convertView = mLayoutInflater.inflate(R.layout.item_version_group, viewGroup, false);
 
-        ((TextView) convertView).setText(getGameVersion(i));
+        ((TextView) convertView.findViewById(R.id.version_group_text)).setText(getGameVersion(i));
 
         return convertView;
     }
@@ -90,8 +92,8 @@ public class ForgelikeVersionListAdapter extends BaseExpandableListAdapter imple
     @Override
     public View getChildView(int i, int i1, boolean b, View convertView, ViewGroup viewGroup) {
         if(convertView == null)
-            convertView = mLayoutInflater.inflate(android.R.layout.simple_expandable_list_item_1, viewGroup, false);
-        ((TextView) convertView).setText(getForgeVersion(i, i1));
+            convertView = mLayoutInflater.inflate(R.layout.item_version_child, viewGroup, false);
+        ((TextView) convertView.findViewById(R.id.version_child_text)).setText(getForgeVersion(i, i1));
         return convertView;
     }
 
