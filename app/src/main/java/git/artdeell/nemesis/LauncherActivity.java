@@ -299,6 +299,7 @@ public class LauncherActivity extends BaseActivity {
     @Override
     protected void onResume() {
         super.onResume();
+        if (mBackgroundArt != null) mBackgroundArt.onResume();
         ContextExecutor.setActivity(this);
         InstanceInstaller.postInstallCheck(this);
         // Fragments restored before the lifecycle callback was registered do not report themselves.
@@ -311,6 +312,7 @@ public class LauncherActivity extends BaseActivity {
 
     @Override
     protected void onPause() {
+        if (mBackgroundArt != null) mBackgroundArt.onPause();
         super.onPause();
         ContextExecutor.clearActivity();
     }
@@ -326,18 +328,6 @@ public class LauncherActivity extends BaseActivity {
             registerReceiver(mBackgroundReceiver, new android.content.IntentFilter(BackgroundStore.ACTION_CHANGED));
         }
         mBackgroundReceiverRegistered = true;
-    }
-
-    @Override
-    protected void onResume() {
-        super.onResume();
-        if (mBackgroundArt != null) mBackgroundArt.onResume();
-    }
-
-    @Override
-    protected void onPause() {
-        if (mBackgroundArt != null) mBackgroundArt.onPause();
-        super.onPause();
     }
 
     @Override
