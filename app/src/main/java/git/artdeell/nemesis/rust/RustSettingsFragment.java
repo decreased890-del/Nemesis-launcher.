@@ -43,9 +43,9 @@ public class RustSettingsFragment extends Fragment {
         mStatusText = view.findViewById(R.id.rust_update_status);
 
         Context context = requireContext();
-        mSyncControlsSwitch.setChecked(RustClientManager.isSyncJavaControlsEnabled(context));
+        mSyncControlsSwitch.setChecked(JavaControlsConverter.isSyncEnabled(context));
         mSyncControlsSwitch.setOnCheckedChangeListener((btn, checked) -> {
-            RustClientManager.setSyncJavaControlsEnabled(requireContext(), checked);
+            JavaControlsConverter.setSyncEnabled(requireContext(), checked);
             if (checked) {
                 syncControlsAsync();
             }
@@ -88,27 +88,14 @@ public class RustSettingsFragment extends Fragment {
     }
 
     private void checkLauncherUpdate() {
-        Context appContext = requireContext().getApplicationContext();
+        if (!isAdded()) return;
         mStatusText.setVisibility(View.VISIBLE);
         mStatusText.setText(R.string.rust_status_checking);
         mUpdateLauncherButton.setEnabled(false);
-        NemesisApplication.sExecutorService.execute(() -> {
-            RustClientManager.ReleaseInfo launcherRelease = RustClientManager.fetchLatestLauncherRelease();
-            String launcherVer = RustClientManager.getLauncherVersion(appContext);
-            Tools.runOnUiThread(() -> {
-                if (!isAdded()) return;
-                mUpdateLauncherButton.setEnabled(true);
-                if (launcherRelease == null || launcherRelease.apkUrl == null) {
-                    mStatusText.setText("Nemesis Launcher v" + launcherVer + " (latest release check unavailable)");
-                    return;
-                }
-                mStatusText.setText("Nemesis Launcher: v" + launcherVer + "  •  Latest: " + launcherRelease.tag);
-                RustClientManager.downloadAndInstallApk(
-                        requireContext(),
-                        launcherRelease.apkUrl,
-                        "nemesis-launcher-update.apk",
-                        "Updating Nemesis Launcher (" + launcherRelease.tag + ")");
-            });
+        NemesisUpdateChecker.installLatest(requireActivity(), message -> {
+            if (!isAdded()) return;
+            mUpdateLauncherButton.setEnabled(true);
+            mStatusText.setText(message);
         });
     }
 }

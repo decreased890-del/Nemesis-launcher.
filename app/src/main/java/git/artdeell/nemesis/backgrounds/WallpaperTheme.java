@@ -23,7 +23,9 @@ import androidx.appcompat.widget.SwitchCompat;
 
 import java.io.File;
 
+import git.artdeell.nemesis.NemesisApplication;
 import git.artdeell.nemesis.R;
+import git.artdeell.nemesis.Tools;
 
 /**
  * Extracts a cohesive color palette from the currently applied live wallpaper and adapts
@@ -38,6 +40,8 @@ public final class WallpaperTheme {
     private static final String KEY_ON_ACCENT = "theme_on_accent";
     private static final String KEY_SURFACE = "theme_surface";
     private static final String KEY_STROKE = "theme_stroke";
+    private static final String KEY_FILE_PATH = "theme_file_path";
+    private static final String KEY_FILE_MTIME = "theme_file_mtime";
 
     public static final class Palette {
         public final boolean custom;
@@ -128,8 +132,60 @@ public final class WallpaperTheme {
                 .putInt(KEY_ON_ACCENT, palette.onAccent)
                 .putInt(KEY_SURFACE, palette.surface)
                 .putInt(KEY_STROKE, palette.stroke)
+                .putString(KEY_FILE_PATH, file.getAbsolutePath())
+                .putLong(KEY_FILE_MTIME, file.lastModified())
                 .commit();
         return palette;
+    }
+
+    /** Lazily extracts and applies a palette on upgrade/startup when an existing wallpaper wasn't sampled yet. */
+    public static void extractAndSaveIfNeededAsync(@Nullable Context context, @Nullable File file) {
+        if (context == null || file == null || !file.canRead()) return;
+        SharedPreferences prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        if (prefs.getBoolean(KEY_ACTIVE, false)
+                && file.getAbsolutePath().equals(prefs.getString(KEY_FILE_PATH, null))
+                && file.lastModified() == prefs.getLong(KEY_FILE_MTIME, -1L)) {
+            return;
+        }
+        Context app = context.getApplicationContext();
+        NemesisApplication.sExecutorService.execute(() -> {
+            extractAndSave(app, file);
+            Tools.runOnUiThread(() -> {
+                if (context instanceof android.app.Activity) {
+                    android.app.Activity act = (android.app.Activity) context;
+                    if (!act.isFinishing() && !act.isDestroyed()) {
+                        View root = act.findViewById(android.R.id.content);
+                        applyToViewTree(root, current(app));
+                    }
+                }
+            });
+        });
+    }
+
+    /** Styles the persistent launcher shell chrome (scrim, sidebar, edition pill, account chip, settings icon). */
+    public static void applyToLauncherChrome(
+            @NonNull Context context,
+            @Nullable View root,
+            @Nullable View scrim,
+            @Nullable View sidebar,
+            @Nullable View editionToggle,
+            @Nullable View settingsBtn,
+            @NonNull Palette palette) {
+        if (scrim != null) {
+            Drawable scrimDrawable = makeScrimDrawable(palette);
+            if (scrimDrawable != null) {
+                scrim.setBackground(scrimDrawable);
+            } else {
+                scrim.setBackgroundResource(R.drawable.bg_scrim_home);
+            }
+        }
+        if (sidebar != null) applyToViewTree(sidebar, palette);
+        if (editionToggle != null) applyToViewTree(editionToggle, palette);
+        if (settingsBtn != null) applyToViewTree(settingsBtn, palette);
+        if (root != null) {
+            View accountSpinner = root.findViewById(R.id.account_spinner);
+            if (accountSpinner != null) applyToViewTree(accountSpinner, palette);
+        }
     }
 
     @Nullable
@@ -321,7 +377,7 @@ public final class WallpaperTheme {
             }
         } else if (id == R.id.sidebar
                 || id == R.id.account_spinner
-                || id == R.id.home_recent_card
+                || id == R.id.home_info_card
                 || id == R.id.settings_tabs_box
                 || id == R.id.rust_box_engine
                 || id == R.id.rust_box_updates) {
@@ -344,9 +400,9 @@ public final class WallpaperTheme {
                     ((TextView) root).setTextColor(palette.accentLight);
                 }
             } else {
-                root.setBackgroundResource(R.drawable.bg_chip_loader);
+                root.setBackgroundResource(R.drawable.bg_chip_solid);
                 if (root instanceof TextView) {
-                    ((TextView) root).setTextColor(context.getResources().getColor(R.color.ui_accent));
+                    ((TextView) root).setTextColor(0xFFF5A524);
                 }
             }
         } else if (id == R.id.settings_tab_video

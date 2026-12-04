@@ -2,6 +2,7 @@ package git.artdeell.nemesis.rust;
 
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.graphics.Point;
 import android.os.Build;
 import android.os.Environment;
 import android.Manifest;
@@ -57,10 +58,12 @@ public final class JavaControlsConverter {
 
     /** Immediately converts and writes the active Java control layout into Rust's game directories. */
     public static boolean syncNow(Context context) {
-        try {
-            CustomControls controls = loadJavaControls(context);
-            if (controls == null || controls.mControlDataList == null) return false;
+        return syncActiveControls(context) > 0;
+    }
 
+    /** Immediately converts and writes the active Java control layout and returns the synced button count. */
+    public static int syncActiveControls(Context context) {
+        try {
             DisplayMetrics dm = context.getResources().getDisplayMetrics();
             int screenW = Math.max(dm.widthPixels, dm.heightPixels);
             int screenH = Math.min(dm.widthPixels, dm.heightPixels);
@@ -68,6 +71,8 @@ public final class JavaControlsConverter {
                 screenW = 1920;
                 screenH = 1080;
             }
+            CustomControls controls = loadJavaControls(context, screenW, screenH);
+            if (controls == null || controls.mControlDataList == null) return 0;
 
             List<ControlData> flatButtons = new ArrayList<>(controls.mControlDataList);
             if (controls.mDrawerDataList != null) {
@@ -87,7 +92,7 @@ public final class JavaControlsConverter {
                 }
             }
 
-            if (customButtons.length() == 0) return false;
+            if (customButtons.length() == 0) return 0;
 
             JSONObject root = new JSONObject();
             root.put("input_selection", "auto");
@@ -122,20 +127,21 @@ public final class JavaControlsConverter {
                     wrote |= writeTarget(new File(defaultProfile, "horizon-touch.json"), jsonBytes);
                 }
             }
-            return wrote;
+            return wrote ? customButtons.length() : 0;
         } catch (Throwable t) {
             Log.w(TAG, "Failed to sync Java controls to Rust", t);
-            return false;
+            return 0;
         }
     }
 
-    private static CustomControls loadJavaControls(Context context) {
+    private static CustomControls loadJavaControls(Context context, int screenW, int screenH) {
         String customPath = LauncherPreferences.PREF_DEFAULTCTRL_PATH;
         if (customPath != null && !customPath.trim().isEmpty()) {
             File file = new File(customPath);
             if (file.isFile() && file.canRead()) {
                 try {
-                    CustomControls loaded = LayoutConverter.loadAndConvertIfNecessary(customPath);
+                    CustomControls loaded = LayoutConverter.loadAndConvertIfNecessary(
+                            new Point(screenW, screenH), customPath);
                     if (loaded != null && loaded.mControlDataList != null && !loaded.mControlDataList.isEmpty()) {
                         return loaded;
                     }
@@ -209,7 +215,7 @@ public final class JavaControlsConverter {
             placement.put("opacity", opacity);
             placement.put("passthrough", data.passThruEnabled);
             placement.put("toggleable", data.isToggle);
-            placement.put("swipeable", data.isSwipable);
+            placement.put("swipeable", data.isSwipeable);
             placement.put("shape", 0);
             placement.put("icon_id", 0);
             placement.put("width_ratio", widthRatio);
