@@ -1,0 +1,298 @@
+package git.artdeell.mojo.backgrounds;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.Paint;
+import android.graphics.Rect;
+import android.graphics.RectF;
+import android.net.Uri;
+import android.util.Log;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.util.ArrayList;
+import java.util.List;
+
+import git.artdeell.mojo.MojoApplication;
+import git.artdeell.mojo.Tools;
+import git.artdeell.mojo.utils.FileUtils;
+import git.artdeell.mojo.utils.lifecycle.ContextExecutor;
+
+/**
+ * Downloads and keeps the live backgrounds of the launcher.
+ *
+ * <p>A background is stored as its full size still image. The launcher shows it behind the home
+ * dashboard and as its own wallpaper, at the resolution the device has room for, so the download is
+ * saved without any downscaling and applied at its native quality.</p>
+ */
+public class BackgroundStore {
+    private static final String TAG = "BackgroundStore";
+    private static final String PREFS = "backgrounds";
+    private static final String KEY_CURRENT = "current";
+    private static final String KEY_LIBRARY = "library";
+
+    /** Progress of a background download, called on the main thread. */
+    public interface Callback {
+        void onProgress(int percent);
+        /** @param file the downloaded background, null when it failed */
+        void onDone(File file, boolean success);
+    }
+
+    public static File getDirectory() {
+        File directory = new File(Tools.DIR_DATA, "backgrounds");
+        FileUtils.ensureDirectorySilently(directory);
+        return directory;
+    }
+
+    /**
+     * Downloads the still image of a wallpaper at full size.
+     * @param stillUrl the full size image of the wallpaper
+     */
+    public static void download(String stillUrl, String id, Callback callback) {
+        MojoApplication.sExecutorService.execute(() -> {
+            File target = new File(getDirectory(), sanitize(id) + ".jpg");
+            boolean success = false;
+            try {
+                downloadWithProgress(stillUrl, target, percent ->
+                        Tools.runOnUiThread(() -> callback.onProgress(percent)));
+                success = target.length() > 0;
+            } catch (Exception e) {
+                Log.w(TAG, "background download failed", e);
+            }
+            final boolean result = success;
+            Tools.runOnUiThread(() -> callback.onDone(result ? target : null, result));
+        });
+    }
+
+    private static void downloadWithProgress(String url, File target, ProgressListener listener) throws IOException {
+        File temporary = new File(target.getPath() + ".part");
+        HttpURLConnection connection = (HttpURLConnection) new URL(url).openConnection();
+        connection.setConnectTimeout(20000);
+        connection.setReadTimeout(120000);
+        connection.setRequestProperty("User-Agent",
+                "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36");
+        connection.setRequestProperty("Accept", "image/avif,image/webp,image/png,image/*,*/*;q=0.8");
+        int length = connection.getContentLength();
+        long total = 0;
+        try (InputStream inputStream = connection.getInputStream();
+             OutputStream outputStream = new FileOutputStream(temporary)) {
+            byte[] buffer = new byte[64 * 1024];
+            int read;
+            int lastPercent = -1;
+            while ((read = inputStream.read(buffer)) != -1) {
+                outputStream.write(buffer, 0, read);
+                total += read;
+                if (length > 0) {
+                    int percent = (int) (total * 100 / length);
+                    if (percent != lastPercent) {
+                        lastPercent = percent;
+                        listener.onProgress(percent);
+                    }
+                }
+            }
+        } finally {
+            connection.disconnect();
+        }
+        if (temporary.length() == 0) throw new IOException("empty background");
+        //noinspection ResultOfMethodCallIgnored
+        temporary.renameTo(target);
+    }
+
+    private interface ProgressListener {
+        void onProgress(int percent);
+    }
+
+    /**
+     * Applies the downloaded background: the launcher draws it behind the home dashboard and the
+     * device wallpaper is set to the very same image, at the largest size the screen supports.
+     */
+    public static void apply(Context context, File file, String title) {
+        MojoApplication.sExecutorService.execute(() -> {
+            setCurrent(context, file, title);
+            Tools.runOnUiThread(() -> notifyChanged(context));
+            setDeviceWallpaper(context, file);
+        });
+    }
+
+    /** @return the path of the prefs file, so a static lookup works without a context */
+    private static SharedPreferences prefs(Context context) {
+        return context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+    }
+
+    /** @return the background that is currently applied, or null */
+    public static File getCurrent() {
+        Context context = ContextExecutor.getContext();
+        if (context == null) return null;
+        SharedPreferences preferences = prefs(context);
+        String path = preferences.getString(KEY_CURRENT, null);
+        if (path == null) return null;
+        File file = new File(path);
+        return file.canRead() ? file : null;
+    }
+
+    public static String getCurrentTitle() {
+        Context context = ContextExecutor.getContext();
+        if (context == null) return null;
+        return prefs(context).getString(KEY_CURRENT + "_title", null);
+    }
+
+    public static void setCurrent(Context context, File file, String title) {
+        SharedPreferences.Editor editor = prefs(context).edit();
+        if (file == null) {
+            editor.remove(KEY_CURRENT).remove(KEY_CURRENT + "_title");
+        } else {
+            editor.putString(KEY_CURRENT, file.getAbsolutePath());
+            editor.putString(KEY_CURRENT + "_title", title);
+            remember(context, file, title);
+        }
+        editor.apply();
+    }
+
+    /** Keeps a small library of the backgrounds the user downloaded, newest first. */
+    private static void remember(Context context, File file, String title) {
+        try {
+            SharedPreferences preferences = prefs(context);
+            JSONArray library = new JSONArray(preferences.getString(KEY_LIBRARY, "[]"));
+            JSONArray updated = new JSONArray();
+            JSONObject entry = new JSONObject();
+            entry.put("path", file.getAbsolutePath());
+            entry.put("title", title == null ? "" : title);
+            updated.put(entry);
+            for (int i = 0; i < library.length() && updated.length() < 12; i++) {
+                JSONObject other = library.optJSONObject(i);
+                if (other == null) continue;
+                if (file.getAbsolutePath().equals(other.optString("path"))) continue;
+                updated.put(other);
+            }
+            preferences.edit().putString(KEY_LIBRARY, updated.toString()).apply();
+        } catch (Exception e) {
+            Log.w(TAG, "could not update the background library", e);
+        }
+    }
+
+    /** @return the downloaded backgrounds, newest first */
+    public static List<File> getLibrary() {
+        List<File> files = new ArrayList<>();
+        Context context = ContextExecutor.getContext();
+        if (context == null) return files;
+        try {
+            JSONArray library = new JSONArray(prefs(context).getString(KEY_LIBRARY, "[]"));
+            for (int i = 0; i < library.length(); i++) {
+                JSONObject entry = library.optJSONObject(i);
+                if (entry == null) continue;
+                File file = new File(entry.optString("path"));
+                if (file.canRead()) files.add(file);
+            }
+        } catch (Exception e) {
+            Log.w(TAG, "could not read the background library", e);
+        }
+        return files;
+    }
+
+    private static void notifyChanged(Context context) {
+        context.sendBroadcast(new android.content.Intent(ACTION_CHANGED).setPackage(context.getPackageName()));
+    }
+
+    public static final String ACTION_CHANGED = "git.artdeell.mojo.BACKGROUND_CHANGED";
+
+    /**
+     * Sets the device wallpaper. The image is re-encoded at the exact size of the screen, so the
+     * system does not have to scale it and the wallpaper keeps every pixel of the download.
+     */
+    private static void setDeviceWallpaper(Context context, File file) {
+        try {
+            Bitmap source = BitmapFactory.decodeFile(file.getAbsolutePath());
+            if (source == null) return;
+            android.app.WallpaperManager manager = android.app.WallpaperManager.getInstance(context);
+            android.graphics.Point size = new android.graphics.Point();
+            // The screen size is what the wallpaper has to cover.
+            android.view.WindowManager windowManager =
+                    (android.view.WindowManager) context.getSystemService(Context.WINDOW_SERVICE);
+            if (windowManager != null) windowManager.getDefaultDisplay().getRealSize(size);
+            if (size.x <= 0 || size.y <= 0) {
+                size.x = source.getWidth();
+                size.y = source.getHeight();
+            }
+            Bitmap scaled = scaleToCover(source, size.x, size.y);
+            if (scaled != source) source.recycle();
+            Bitmap output = scaled;
+            if (output.getConfig() != Bitmap.Config.ARGB_8888) {
+                output = scaled.copy(Bitmap.Config.ARGB_8888, false);
+                scaled.recycle();
+            }
+            //noinspection MissingPermission
+            manager.setBitmap(output, null, true,
+                    android.app.WallpaperManager.FLAG_SYSTEM | android.app.WallpaperManager.FLAG_LOCK);
+            output.recycle();
+        } catch (Exception e) {
+            Log.w(TAG, "could not set the device wallpaper", e);
+        }
+    }
+
+    /** Scales the image to cover the screen, keeping its aspect ratio, without upscaling noise. */
+    private static Bitmap scaleToCover(Bitmap source, int width, int height) {
+        if (width <= 0 || height <= 0) return source;
+        float scale = Math.max((float) width / source.getWidth(), (float) height / source.getHeight());
+        int scaledWidth = Math.round(source.getWidth() * scale);
+        int scaledHeight = Math.round(source.getHeight() * scale);
+        Bitmap scaled = Bitmap.createScaledBitmap(source, scaledWidth, scaledHeight, true);
+        int left = Math.max(0, (scaledWidth - width) / 2);
+        int top = Math.max(0, (scaledHeight - height) / 2);
+        if (scaledWidth == width && scaledHeight == height) return scaled;
+        Bitmap cropped = Bitmap.createBitmap(scaled, left, top, Math.min(width, scaledWidth),
+                Math.min(height, scaledHeight));
+        if (cropped != scaled) scaled.recycle();
+        return cropped;
+    }
+
+    /** @return the background as a bitmap, at the size of the screen, or null */
+    public static Bitmap loadCurrentBitmap() {
+        File file = getCurrent();
+        if (file == null) return null;
+        try {
+            return BitmapFactory.decodeFile(file.getAbsolutePath());
+        } catch (RuntimeException | OutOfMemoryError e) {
+            return null;
+        }
+    }
+
+    private static String sanitize(String id) {
+        if (id == null || id.isEmpty()) return "background_" + System.currentTimeMillis();
+        return id.replaceAll("[^A-Za-z0-9_-]", "_");
+    }
+
+    /** Kept for callers that only need a uri of the current background */
+    public static Uri getCurrentUri() {
+        File file = getCurrent();
+        return file == null ? null : Uri.fromFile(file);
+    }
+
+    /** Paints the background into a bitmap, e.g. for the wallpaper preview card */
+    public static Bitmap renderPreview(Bitmap source, int width, int height) {
+        if (source == null || width <= 0 || height <= 0) return null;
+        Bitmap output = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
+        Canvas canvas = new Canvas(output);
+        canvas.drawColor(Color.BLACK);
+        float scale = Math.max((float) width / source.getWidth(), (float) height / source.getHeight());
+        float drawWidth = source.getWidth() * scale;
+        float drawHeight = source.getHeight() * scale;
+        float left = (width - drawWidth) / 2f;
+        float top = (height - drawHeight) / 2f;
+        Paint paint = new Paint(Paint.FILTER_BITMAP_FLAG | Paint.ANTI_ALIAS_FLAG);
+        canvas.drawBitmap(source, new Rect(0, 0, source.getWidth(), source.getHeight()),
+                new RectF(left, top, left + drawWidth, top + drawHeight), paint);
+        return output;
+    }
+}

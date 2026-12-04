@@ -21,6 +21,25 @@
     <string name="main_menu_discover">Discover</string>
     <string name="main_menu_worlds">Worlds</string>
     <string name="main_menu_skins">Skins</string>
+    <string name="main_menu_backgrounds">Backgrounds</string>
+    <string name="backgrounds_reset">Default</string>
+    <string name="backgrounds_search_hint">Search wallpapers...</string>
+    <string name="backgrounds_list_hint">Live wallpapers from wallsflow</string>
+    <string name="backgrounds_detail_hint">Tap a wallpaper to load its details</string>
+    <string name="backgrounds_select_hint">Select a wallpaper to preview it</string>
+    <string name="backgrounds_download">Download &amp; apply</string>
+    <string name="backgrounds_downloading">Downloading %1$d%%</string>
+    <string name="backgrounds_downloaded">Downloaded</string>
+    <string name="backgrounds_download_failed">The wallpaper could not be downloaded</string>
+    <string name="backgrounds_applying">Applying the wallpaper...</string>
+    <string name="backgrounds_applied">Background applied</string>
+    <string name="backgrounds_apply_note">Applies to the launcher and this device</string>
+    <string name="backgrounds_live">LIVE</string>
+    <string name="backgrounds_error">Failed to load the wallpapers</string>
+    <string name="backgrounds_no_result">No wallpapers found</string>
+    <string name="backgrounds_current">Current background</string>
+    <string name="backgrounds_reset_toast">Default background restored</string>
+    <string name="backgrounds_meta">%1$s · %2$s</string>
     <string name="launcher_wordmark" translatable="false">NEMESIS</string>
     <string name="launcher_wordmark_sub" translatable="false">LAUNCHER</string>
     <string name="home_hero_tag">SINGLEPLAYER</string>

@@ -57,13 +57,14 @@ public class SkinApplier {
         Context applicationContext = context.getApplicationContext();
         MojoApplication.sExecutorService.execute(() -> {
             try {
+                byte[] texture = cape ? capeTexture(png) : png;
                 Account account = Accounts.getCurrent();
                 if (account == null) {
                     post(callback, false, R.string.skins_no_account, null);
                     return;
                 }
                 if (account.isLocal()) {
-                    applyLocal(account, png, slim, cape);
+                    applyLocal(account, texture, slim, cape);
                     post(callback, true, cape ? R.string.capes_applied_local_toast : R.string.skins_applied_local_toast,
                             account.username);
                 } else if (account.authType == AuthType.MICROSOFT) {
@@ -71,7 +72,7 @@ public class SkinApplier {
                         post(callback, false, R.string.capes_microsoft_unsupported, null);
                         return;
                     }
-                    uploadToMicrosoft(account, png, slim);
+                    uploadToMicrosoft(account, texture, slim);
                     post(callback, true, R.string.skins_applied_toast, account.username);
                 } else {
                     Tools.runOnUiThread(() -> openWebsite(applicationContext, ELY_BY_SKINS));
@@ -82,6 +83,26 @@ public class SkinApplier {
                 post(callback, false, 0, null);
             }
         });
+    }
+
+    /**
+     * Minecraft plays an animated cape when its frames are stacked in a single texture, one under
+     * the other (e.g. 64x64 for two frames). The library hands out sprite sheets, so they are
+     * re-stacked here before the file is stored or uploaded.
+     */
+    private static byte[] capeTexture(byte[] png) {
+        SkinTexture.Frames frames = SkinTexture.decode(png, true);
+        if (frames == null) return png;
+        if (frames.bitmaps.length <= 1) return png;
+        Bitmap stacked = SkinTexture.stack(frames);
+        if (stacked == null) return png;
+        try {
+            ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
+            stacked.compress(Bitmap.CompressFormat.PNG, 100, outputStream);
+            return outputStream.toByteArray();
+        } finally {
+            stacked.recycle();
+        }
     }
 
     private static void post(Callback callback, boolean success, int message, String accountName) {

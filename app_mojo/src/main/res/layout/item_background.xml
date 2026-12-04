@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Card of the backgrounds grid: a still of the live wallpaper and its title. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/background_item_root"
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
+    android:layout_margin="4dp"
+    android:background="@drawable/bg_skin_card"
+    android:clickable="true"
+    android:focusable="true"
+    android:orientation="vertical"
+    android:padding="5dp">
+
+    <FrameLayout
+        android:layout_width="176dp"
+        android:layout_height="99dp"
+        android:background="@drawable/bg_wallpaper_frame"
+        android:clipToOutline="true">
+
+        <ImageView
+            android:id="@+id/background_item_image"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:contentDescription="@null"
+            android:scaleType="centerCrop"
+            tools:src="@drawable/bg_home_hero" />
+    </FrameLayout>
+
+    <TextView
+        android:id="@+id/background_item_name"
+        style="@style/Nemesis.Ui.Meta"
+        android:layout_width="176dp"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:ellipsize="end"
+        android:maxLines="1"
+        android:textSize="9.5sp"
+        tools:text="Misty Minecraft Lagoon Spire" />
+</LinearLayout>

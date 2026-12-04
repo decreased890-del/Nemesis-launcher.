@@ -13,7 +13,7 @@
     android:orientation="vertical"
     android:padding="7dp">
 
-    <ImageView
+    <git.artdeell.mojo.skins.CapePreviewView
         android:id="@+id/skin_item_image"
         android:layout_width="72dp"
         android:layout_height="108dp"

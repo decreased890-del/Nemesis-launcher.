@@ -71,6 +71,16 @@ public class ContextExecutor {
     }
 
     /**
+     * @return the attached activity, or the application when no activity is in foreground
+     */
+    public static android.content.Context getContext() {
+        Activity activity = Tools.getWeakReference(sActivity);
+        if(activity != null) return activity;
+        Application application = Tools.getWeakReference(sApplication);
+        return application;
+    }
+
+    /**
      * Clear the Application previously set, so that ContextExecutor will notify the user of a critical error
      * that is executing code after the application is ended by the system.
      */

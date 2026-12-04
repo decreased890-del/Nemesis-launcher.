@@ -5,6 +5,8 @@ import android.app.NotificationManager;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.os.Build;
 import android.os.Bundle;
 import android.system.Os;
@@ -34,6 +36,8 @@ import com.kdt.mcgui.AccountSpinner;
 import com.kdt.mcgui.ProgressLayout;
 
 import git.artdeell.mojo.authenticator.accounts.Accounts;
+import git.artdeell.mojo.backgrounds.BackgroundStore;
+import git.artdeell.mojo.fragments.BackgroundsFragment;
 import git.artdeell.mojo.extra.ExtraConstants;
 import git.artdeell.mojo.extra.ExtraCore;
 import git.artdeell.mojo.extra.ExtraListener;
@@ -79,7 +83,7 @@ public class LauncherActivity extends BaseActivity {
     /* Sidebar destinations, in display order */
     private static final int[] NAV_BUTTON_IDS = {
             R.id.nav_home_button, R.id.nav_discover_button, R.id.nav_worlds_button,
-            R.id.nav_skins_button, R.id.nav_settings_button
+            R.id.nav_skins_button, R.id.nav_backgrounds_button, R.id.nav_settings_button
     };
 
     /* Entries of the "more than a launcher" quick actions dialog */
@@ -97,6 +101,9 @@ public class LauncherActivity extends BaseActivity {
 
     private FragmentContainerView mFragmentView;
     private AccountSpinner mAccountSpinner;
+    /* The background the user downloaded, decoded once and reused on every screen */
+    private Bitmap mCustomBackground;
+    private String mCustomBackgroundFile;
     private View mSidebar, mWordmark, mSettingsButton, mBackgroundDim;
     private ImageView mBackgroundArt, mBackgroundBlur;
     private View mBackgroundScrim;
@@ -478,6 +485,10 @@ public class LauncherActivity extends BaseActivity {
             if(getCurrentFragment() instanceof SkinLibraryFragment) return;
             swapNavFragment(SkinLibraryFragment.class, SkinLibraryFragment.TAG, null);
         });
+        findViewById(R.id.nav_backgrounds_button).setOnClickListener(v -> {
+            if(getCurrentFragment() instanceof BackgroundsFragment) return;
+            swapNavFragment(BackgroundsFragment.class, BackgroundsFragment.TAG, null);
+        });
         findViewById(R.id.nav_settings_button).setOnClickListener(mSettingsNavListener);
     }
 
@@ -511,6 +522,7 @@ public class LauncherActivity extends BaseActivity {
         boolean rail = isHome || modal || fragment instanceof SearchModFragment
                 || fragment instanceof ModDetailFragment
                 || fragment instanceof SkinLibraryFragment
+                || fragment instanceof BackgroundsFragment
                 || fragment instanceof InstanceListFragment;
         int homeVisibility = isHome || modal ? View.VISIBLE : View.GONE;
         mWordmark.setVisibility(homeVisibility);
@@ -519,8 +531,10 @@ public class LauncherActivity extends BaseActivity {
         mSidebar.setVisibility(rail ? View.VISIBLE : View.GONE);
 
         int art = modal ? R.drawable.bg_home_hero : artFor(fragment);
-        mBackgroundArt.setImageResource(art);
-        mBackgroundBlur.setImageResource(blurFor(art));
+        if(!showCustomBackground()) {
+            mBackgroundArt.setImageResource(art);
+            mBackgroundBlur.setImageResource(blurFor(art));
+        }
         mBackgroundBlur.setVisibility(isHome || modal ? View.GONE : View.VISIBLE);
         mBackgroundScrim.setVisibility(isHome ? View.VISIBLE : View.GONE);
         mBackgroundDim.setVisibility(modal ? View.VISIBLE : View.GONE);
@@ -530,14 +544,47 @@ public class LauncherActivity extends BaseActivity {
         ConstraintSet constraints = new ConstraintSet();
         constraints.clone(root);
         constraints.clear(R.id.container_fragment, ConstraintSet.START);
+        constraints.clear(R.id.container_fragment, ConstraintSet.END);
         if(rail) {
-            constraints.connect(R.id.container_fragment, ConstraintSet.START,
-                    R.id.sidebar, ConstraintSet.END, dp(8));
+            constraints.connect(R.id.container_fragment, ConstraintSet.END,
+                    R.id.sidebar, ConstraintSet.START, dp(8));
         } else {
-            constraints.connect(R.id.container_fragment, ConstraintSet.START,
-                    ConstraintSet.PARENT_ID, ConstraintSet.START, 0);
+            constraints.connect(R.id.container_fragment, ConstraintSet.END,
+                    ConstraintSet.PARENT_ID, ConstraintSet.END, 0);
         }
         constraints.applyTo(root);
+    }
+
+    /**
+     * Shows the background the user downloaded from the Backgrounds library.
+     * @return true when a custom background took over from the artwork of the launcher
+     */
+    private boolean showCustomBackground() {
+        File file = BackgroundStore.getCurrent();
+        if(file == null || !file.canRead()) return false;
+        // Decoding a 4K image is not free: do it once and keep the result.
+        if(mCustomBackgroundFile != null && mCustomBackgroundFile.equals(file.getAbsolutePath())
+                && mCustomBackground != null && !mCustomBackground.isRecycled()) {
+            mBackgroundArt.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            mBackgroundArt.setImageBitmap(mCustomBackground);
+            mBackgroundBlur.setVisibility(View.GONE);
+            return true;
+        }
+        final String path = file.getAbsolutePath();
+        MojoApplication.sExecutorService.execute(() -> {
+            Bitmap bitmap = BitmapFactory.decodeFile(path);
+            if(bitmap == null) return;
+            Tools.runOnUiThread(() -> {
+                mCustomBackground = bitmap;
+                mCustomBackgroundFile = path;
+                Fragment current = getCurrentFragment();
+                if(current != null) updateChrome(current);
+            });
+        });
+        mBackgroundArt.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        mBackgroundArt.setImageResource(R.color.background_app);
+        mBackgroundBlur.setVisibility(View.GONE);
+        return true;
     }
 
     private int dp(int value) {
@@ -575,6 +622,8 @@ public class LauncherActivity extends BaseActivity {
             activeId = R.id.nav_discover_button;
         } else if(fragment instanceof SkinLibraryFragment) {
             activeId = R.id.nav_skins_button;
+        } else if(fragment instanceof BackgroundsFragment) {
+            activeId = R.id.nav_backgrounds_button;
         }
         for(int id : NAV_BUTTON_IDS) {
             findViewById(id).setSelected(id == activeId);
@@ -586,7 +635,8 @@ public class LauncherActivity extends BaseActivity {
         View rail = findViewById(R.id.sidebar);
         if (rail != null) {
             ViewGroup.MarginLayoutParams params = (ViewGroup.MarginLayoutParams) rail.getLayoutParams();
-            params.setMarginStart(dp(LAUNCHER_RAIL_MARGIN_DP) + cutout.left);
+            // The rail sits on the right edge now, so it is pushed out of the right cutout.
+            params.setMarginEnd(dp(LAUNCHER_RAIL_MARGIN_DP) + cutout.right);
             rail.setLayoutParams(params);
         }
         // The wordmark follows the rail, the chips of the top right corner follow the right cutout.

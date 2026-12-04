@@ -62,8 +62,8 @@
         android:layout_height="0dp"
         android:layout_marginStart="8dp"
         app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toEndOf="@id/sidebar"
+        app:layout_constraintEnd_toStartOf="@id/sidebar"
+        app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toTopOf="parent" />
 
     <com.kdt.mcgui.ProgressLayout
@@ -81,14 +81,14 @@
         android:id="@+id/sidebar"
         android:layout_width="34dp"
         android:layout_height="wrap_content"
-        android:layout_marginStart="5dp"
+        android:layout_marginEnd="5dp"
         android:background="@drawable/bg_nav_rail"
         android:gravity="center_horizontal"
         android:orientation="vertical"
         android:paddingTop="3dp"
         android:paddingBottom="3dp"
         app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintTop_toTopOf="parent">
 
         <ImageView
@@ -148,6 +148,20 @@
             android:tint="@color/nav_icon_tint" />
 
         <ImageView
+            android:id="@+id/nav_backgrounds_button"
+            android:layout_width="28dp"
+            android:layout_height="28dp"
+            android:layout_marginTop="2dp"
+            android:background="@drawable/bg_nav_pill"
+            android:clickable="true"
+            android:contentDescription="@string/main_menu_backgrounds"
+            android:focusable="true"
+            android:padding="6dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_nav_backgrounds"
+            android:tint="@color/nav_icon_tint" />
+
+        <ImageView
             android:id="@+id/nav_settings_button"
             android:layout_width="28dp"
             android:layout_height="28dp"
@@ -166,7 +180,7 @@
         android:id="@+id/nav_wordmark"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_marginStart="10dp"
+        android:layout_marginStart="16dp"
         android:layout_marginTop="17dp"
         android:fontFamily="@font/inter_regular"
         android:includeFontPadding="false"
@@ -174,7 +188,7 @@
         android:text="@string/launcher_wordmark"
         android:textColor="@color/nemesis_logo_text"
         android:textSize="12sp"
-        app:layout_constraintStart_toEndOf="@id/sidebar"
+        app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toTopOf="parent" />
 
     <ImageButton

@@ -1,0 +1,457 @@
+package git.artdeell.mojo.fragments;
+
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.net.Uri;
+import android.os.Bundle;
+import android.view.LayoutInflater;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.EditText;
+import android.widget.ImageView;
+import android.widget.ProgressBar;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+import androidx.fragment.app.Fragment;
+import androidx.recyclerview.widget.GridLayoutManager;
+import androidx.recyclerview.widget.RecyclerView;
+
+import java.io.File;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.Future;
+
+import git.artdeell.mojo.MojoApplication;
+import git.artdeell.mojo.R;
+import git.artdeell.mojo.Tools;
+import git.artdeell.mojo.backgrounds.BackgroundStore;
+import git.artdeell.mojo.backgrounds.Wallpaper;
+import git.artdeell.mojo.backgrounds.WallsflowProvider;
+import git.artdeell.mojo.modding.modpacks.imagecache.ImageReceiver;
+import git.artdeell.mojo.modding.modpacks.imagecache.ModIconCache;
+
+/**
+ * Backgrounds library: the live wallpapers of wallsflow.com.
+ *
+ * <p>The grid shows a still of every wallpaper, the preview card shows how it will look behind the
+ * launcher, and the download button fetches the full size image and applies it both to the launcher
+ * and to the device wallpaper.</p>
+ */
+public class BackgroundsFragment extends Fragment {
+    public static final String TAG = "BackgroundsFragment";
+
+    /** 176dp image + 2 * 5dp padding + 2 * 4dp margin */
+    private static final int CARD_WIDTH_DP = 194;
+    private static final int MAX_PAGES = 4;
+    private static final ModIconCache ICON_CACHE = new ModIconCache();
+
+    private final List<Wallpaper> mItems = new ArrayList<>();
+    private int mPage;
+    private boolean mLoading;
+    private boolean mLastPage;
+    private int mRequestToken;
+    private int mSpanCount = 4;
+    private String mQuery = "";
+    private Future<?> mLoadFuture;
+    private Wallpaper mSelected;
+    private boolean mDownloading;
+    private ImageReceiver mPreviewReceiver;
+
+    private EditText mSearch;
+    private RecyclerView mList;
+    private WallpaperAdapter mAdapter;
+    private TextView mStatus;
+    private ProgressBar mProgress;
+    private ImageView mPreview;
+    private TextView mPreviewName;
+    private TextView mPreviewMeta;
+    private TextView mDownloadStatus;
+    private ProgressBar mDownloadProgress;
+    private View mDownloadButton;
+    private View mOpenPageButton;
+    private View mLiveBadge;
+
+    public BackgroundsFragment() {
+        super(R.layout.fragment_backgrounds);
+    }
+
+    @Override
+    public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
+        super.onViewCreated(view, savedInstanceState);
+        mSearch = view.findViewById(R.id.backgrounds_search);
+        mList = view.findViewById(R.id.backgrounds_list);
+        mStatus = view.findViewById(R.id.backgrounds_status);
+        mProgress = view.findViewById(R.id.backgrounds_progress);
+        mPreview = view.findViewById(R.id.backgrounds_preview);
+        mPreviewName = view.findViewById(R.id.backgrounds_preview_name);
+        mPreviewMeta = view.findViewById(R.id.backgrounds_preview_meta);
+        mDownloadStatus = view.findViewById(R.id.backgrounds_download_status);
+        mDownloadProgress = view.findViewById(R.id.backgrounds_download_progress);
+        mDownloadButton = view.findViewById(R.id.backgrounds_download);
+        mOpenPageButton = view.findViewById(R.id.backgrounds_open_page);
+        mLiveBadge = view.findViewById(R.id.backgrounds_live_badge);
+
+        mAdapter = new WallpaperAdapter();
+        mList.setLayoutManager(new GridLayoutManager(requireContext(), mSpanCount));
+        mList.setAdapter(mAdapter);
+        mList.addOnScrollListener(new RecyclerView.OnScrollListener() {
+            @Override
+            public void onScrolled(@NonNull RecyclerView recyclerView, int dx, int dy) {
+                if (dy > 0 && !recyclerView.canScrollVertically(1)) loadPage(mPage + 1);
+            }
+        });
+        mList.getViewTreeObserver().addOnGlobalLayoutListener(new android.view.ViewTreeObserver.OnGlobalLayoutListener() {
+            @Override
+            public void onGlobalLayout() {
+                if (!isAdded()) return;
+                int span = Math.max(1, mList.getWidth() / dp(CARD_WIDTH_DP));
+                if (span == mSpanCount) return;
+                mSpanCount = span;
+                mList.setLayoutManager(new GridLayoutManager(requireContext(), mSpanCount));
+            }
+        });
+
+        mSearch.setOnEditorActionListener((v, actionId, event) -> {
+            mQuery = mSearch.getText().toString();
+            reload();
+            mSearch.clearFocus();
+            return false;
+        });
+        mDownloadButton.setOnClickListener(v -> download());
+        mOpenPageButton.setOnClickListener(v -> {
+            if (mSelected == null) return;
+            try {
+                startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW,
+                        Uri.parse(mSelected.pageUrl)));
+            } catch (Exception e) {
+                Tools.showErrorRemote(e);
+            }
+        });
+        view.findViewById(R.id.backgrounds_reset).setOnClickListener(v -> reset());
+
+        showCurrentBackground();
+        reload();
+    }
+
+    private int dp(int value) {
+        return (int) (value * getResources().getDisplayMetrics().density + 0.5f);
+    }
+
+    /** Puts the applied background on the preview, so it is obvious what is in use. */
+    private void showCurrentBackground() {
+        File current = BackgroundStore.getCurrent();
+        if (current == null) return;
+        final String title = BackgroundStore.getCurrentTitle();
+        MojoApplication.sExecutorService.execute(() -> {
+            Bitmap bitmap = BitmapFactory.decodeFile(current.getAbsolutePath());
+            if (bitmap == null) return;
+            Tools.runOnUiThread(() -> {
+                if (!isAdded() || mSelected != null) {
+                    bitmap.recycle();
+                    return;
+                }
+                mPreview.setImageBitmap(bitmap);
+                mPreviewName.setText(title == null ? getString(R.string.backgrounds_current) : title);
+                mPreviewMeta.setVisibility(View.GONE);
+            });
+        });
+    }
+
+    private void reset() {
+        BackgroundStore.setCurrent(requireContext(), null, null);
+        mPreview.setImageResource(R.drawable.bg_home_hero);
+        mPreviewName.setText(R.string.backgrounds_select_hint);
+        mPreviewMeta.setVisibility(View.GONE);
+        select(null);
+        toast(getString(R.string.backgrounds_reset_toast));
+        mAdapter.notifyDataSetChanged();
+    }
+
+    private void reload() {
+        mRequestToken++;
+        if (mLoadFuture != null) mLoadFuture.cancel(true);
+        mLoadFuture = null;
+        mLoading = false;
+        mLastPage = false;
+        mPage = 0;
+        mItems.clear();
+        mAdapter.notifyDataSetChanged();
+        select(null);
+        loadUntilFilled(1);
+    }
+
+    /** Fills the first screen; a page of the site is smaller than the grid of a tablet. */
+    private void loadUntilFilled(int page) {
+        final int token = mRequestToken;
+        final Future<?>[] holder = new Future<?>[1];
+        holder[0] = MojoApplication.sExecutorService.submit(() -> {
+            int next = page;
+            for (int loaded = 0; loaded < MAX_PAGES; loaded++) {
+                if (Thread.currentThread().isInterrupted() || token != mRequestToken) return;
+                List<Wallpaper> wallpapers = fetch(next);
+                if (wallpapers == null || wallpapers.isEmpty()) {
+                    if (loaded == 0) {
+                        Tools.runOnUiThread(() -> {
+                            if (!isAdded() || token != mRequestToken) return;
+                            mLoading = false;
+                            mProgress.setVisibility(View.GONE);
+                            showStatus(wallpapers == null ? R.string.backgrounds_error : R.string.backgrounds_no_result,
+                                    wallpapers == null);
+                        });
+                    } else {
+                        Tools.runOnUiThread(() -> {
+                            if (!isAdded() || token != mRequestToken) return;
+                            mLoading = false;
+                            mLastPage = true;
+                            mProgress.setVisibility(View.GONE);
+                        });
+                    }
+                    return;
+                }
+                final int loadedPage = next;
+                Tools.runOnUiThread(() -> {
+                    if (!isAdded() || token != mRequestToken) return;
+                    mLoading = false;
+                    mPage = loadedPage;
+                    mStatus.setVisibility(View.GONE);
+                    mProgress.setVisibility(View.GONE);
+                    mItems.addAll(wallpapers);
+                    mAdapter.notifyDataSetChanged();
+                });
+                next++;
+                if (next > MAX_PAGES) return;
+            }
+        });
+        mLoadFuture = holder[0];
+    }
+
+    private List<Wallpaper> fetch(int page) {
+        try {
+            return new WallsflowProvider().load(page, mQuery);
+        } catch (Exception e) {
+            e.printStackTrace();
+            return null;
+        }
+    }
+
+    private void loadPage(int page) {
+        if (mLoading || mLastPage || page > MAX_PAGES) return;
+        mLoading = true;
+        final int token = mRequestToken;
+        mLoadFuture = MojoApplication.sExecutorService.submit(() -> {
+            List<Wallpaper> loaded = fetch(page);
+            Tools.runOnUiThread(() -> {
+                if (!isAdded() || token != mRequestToken) return;
+                mLoading = false;
+                mLoadFuture = null;
+                if (loaded == null || loaded.isEmpty()) {
+                    mLastPage = true;
+                    return;
+                }
+                mPage = page;
+                mItems.addAll(loaded);
+                mAdapter.notifyDataSetChanged();
+            });
+        });
+    }
+
+    private void showStatus(int message, boolean error) {
+        mStatus.setText(message);
+        mStatus.setTextColor(getResources().getColor(error ? R.color.ui_danger : R.color.ui_text_secondary));
+        mStatus.setVisibility(View.VISIBLE);
+    }
+
+    private void select(Wallpaper wallpaper) {
+        mSelected = wallpaper;
+        mAdapter.notifyDataSetChanged();
+        if (mPreviewReceiver != null) {
+            ICON_CACHE.cancelImage(mPreviewReceiver);
+            mPreviewReceiver = null;
+        }
+        mDownloadProgress.setVisibility(View.GONE);
+        mDownloadStatus.setVisibility(View.GONE);
+        if (wallpaper == null) {
+            mDownloadButton.setEnabled(false);
+            mOpenPageButton.setVisibility(View.GONE);
+            mLiveBadge.setVisibility(View.GONE);
+            return;
+        }
+        mPreviewName.setText(wallpaper.title == null ? wallpaper.id : wallpaper.title);
+        mOpenPageButton.setVisibility(View.VISIBLE);
+        mLiveBadge.setVisibility(View.GONE);
+        updateMeta(wallpaper);
+        mPreview.setImageDrawable(null);
+        if (wallpaper.stillUrl != null) {
+            mPreviewReceiver = bitmap -> {
+                mPreviewReceiver = null;
+                if (bitmap != null && mSelected == wallpaper) mPreview.setImageBitmap(bitmap);
+            };
+            ICON_CACHE.getImage(mPreviewReceiver, "wall_preview_" + wallpaper.id, wallpaper.stillUrl);
+        }
+        // The button waits for the details of the wallpaper: the download is only offered once the
+        // file size and the resolution are known.
+        mDownloadButton.setEnabled(false);
+        loadDetails(wallpaper);
+    }
+
+    private void updateMeta(Wallpaper wallpaper) {
+        if (wallpaper.resolution == null && wallpaper.fileSize == null) {
+            mPreviewMeta.setVisibility(View.GONE);
+            return;
+        }
+        String resolution = wallpaper.resolution == null ? "" : wallpaper.resolution;
+        String size = wallpaper.fileSize == null ? "" : wallpaper.fileSize;
+        String text;
+        if (!resolution.isEmpty() && !size.isEmpty()) text = getString(R.string.backgrounds_meta, resolution, size);
+        else text = resolution + size;
+        mPreviewMeta.setText(text);
+        mPreviewMeta.setVisibility(View.VISIBLE);
+    }
+
+    /** Reads resolution, publisher and file size of the selected wallpaper. */
+    private void loadDetails(Wallpaper wallpaper) {
+        mDownloadStatus.setText(R.string.backgrounds_detail_hint);
+        mDownloadStatus.setVisibility(View.VISIBLE);
+        MojoApplication.sExecutorService.execute(() -> {
+            try {
+                WallsflowProvider.enrich(wallpaper);
+            } catch (Exception e) {
+                e.printStackTrace();
+            }
+            Tools.runOnUiThread(() -> {
+                if (!isAdded() || mSelected != wallpaper) return;
+                mDownloadStatus.setVisibility(View.GONE);
+                updateMeta(wallpaper);
+                mLiveBadge.setVisibility(wallpaper.videoUrl != null ? View.VISIBLE : View.GONE);
+                mDownloadButton.setEnabled(true);
+            });
+        });
+    }
+
+    private void download() {
+        final Wallpaper wallpaper = mSelected;
+        if (wallpaper == null || mDownloading) return;
+        String url = wallpaper.stillUrl != null ? wallpaper.stillUrl : wallpaper.thumbUrl;
+        if (url == null) {
+            toast(getString(R.string.backgrounds_download_failed));
+            return;
+        }
+        mDownloading = true;
+        mDownloadButton.setEnabled(false);
+        mDownloadStatus.setVisibility(View.VISIBLE);
+        mDownloadStatus.setText(R.string.backgrounds_downloading);
+        mDownloadProgress.setProgress(0);
+        mDownloadProgress.setVisibility(View.VISIBLE);
+        BackgroundStore.download(url, wallpaper.id, new BackgroundStore.Callback() {
+            @Override
+            public void onProgress(int percent) {
+                if (!isAdded() || mSelected != wallpaper) return;
+                mDownloadProgress.setProgress(percent);
+                mDownloadStatus.setText(getString(R.string.backgrounds_downloading, percent));
+            }
+
+            @Override
+            public void onDone(File file, boolean success) {
+                if (!isAdded()) return;
+                mDownloading = false;
+                mDownloadProgress.setVisibility(View.GONE);
+                if (!success || file == null) {
+                    mDownloadStatus.setText(R.string.backgrounds_download_failed);
+                    mDownloadButton.setEnabled(true);
+                    return;
+                }
+                mDownloadStatus.setText(R.string.backgrounds_applying);
+                showPreview(file);
+                BackgroundStore.apply(requireContext().getApplicationContext(), file, wallpaper.title);
+                mDownloadStatus.setText(R.string.backgrounds_applied);
+                toast(getString(R.string.backgrounds_applied));
+                mDownloadButton.setEnabled(true);
+            }
+        });
+    }
+
+    /** Shows the downloaded file exactly as it is, so the preview is the applied background. */
+    private void showPreview(File file) {
+        MojoApplication.sExecutorService.execute(() -> {
+            Bitmap bitmap = BitmapFactory.decodeFile(file.getAbsolutePath());
+            if (bitmap == null) return;
+            Tools.runOnUiThread(() -> {
+                if (!isAdded()) {
+                    bitmap.recycle();
+                    return;
+                }
+                mPreview.setImageBitmap(bitmap);
+            });
+        });
+    }
+
+    private void toast(String message) {
+        if (!isAdded()) return;
+        Toast.makeText(requireContext(), message, Toast.LENGTH_SHORT).show();
+    }
+
+    @Override
+    public void onDestroyView() {
+        super.onDestroyView();
+        if (mPreviewReceiver != null) ICON_CACHE.cancelImage(mPreviewReceiver);
+        mPreviewReceiver = null;
+        if (mLoadFuture != null) mLoadFuture.cancel(true);
+        mLoadFuture = null;
+        mLoading = false;
+        mRequestToken++;
+    }
+
+    private class WallpaperAdapter extends RecyclerView.Adapter<WallpaperAdapter.Holder> {
+
+        @NonNull
+        @Override
+        public Holder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
+            return new Holder(LayoutInflater.from(parent.getContext())
+                    .inflate(R.layout.item_background, parent, false));
+        }
+
+        @Override
+        public void onBindViewHolder(@NonNull Holder holder, int position) {
+            holder.bind(mItems.get(position));
+        }
+
+        @Override
+        public int getItemCount() {
+            return mItems.size();
+        }
+
+        class Holder extends RecyclerView.ViewHolder {
+            private final ImageView mImage;
+            private final TextView mName;
+            private ImageReceiver mReceiver;
+
+            Holder(View view) {
+                super(view);
+                mImage = view.findViewById(R.id.background_item_image);
+                mName = view.findViewById(R.id.background_item_name);
+                view.setOnClickListener(v -> {
+                    int position = getBindingAdapterPosition();
+                    if (position != RecyclerView.NO_POSITION) select(mItems.get(position));
+                });
+            }
+
+            void bind(Wallpaper wallpaper) {
+                if (mReceiver != null) {
+                    ICON_CACHE.cancelImage(mReceiver);
+                    mReceiver = null;
+                }
+                mImage.setImageDrawable(null);
+                mName.setText(wallpaper.title == null ? wallpaper.id : wallpaper.title);
+                itemView.setSelected(wallpaper == mSelected);
+                mReceiver = bitmap -> {
+                    mReceiver = null;
+                    if (bitmap != null) mImage.setImageBitmap(bitmap);
+                };
+                ICON_CACHE.getImage(mReceiver, wallpaper.getCacheTag(), wallpaper.thumbUrl);
+            }
+        }
+    }
+}

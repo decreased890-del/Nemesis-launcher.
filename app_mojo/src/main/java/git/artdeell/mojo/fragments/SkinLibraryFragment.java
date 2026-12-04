@@ -9,7 +9,6 @@ import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.EditText;
-import android.widget.ImageView;
 import android.widget.ProgressBar;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -40,6 +39,7 @@ import git.artdeell.mojo.authenticator.accounts.Account;
 import git.artdeell.mojo.authenticator.accounts.Accounts;
 import git.artdeell.mojo.modding.modpacks.imagecache.ImageReceiver;
 import git.artdeell.mojo.modding.modpacks.imagecache.ModIconCache;
+import git.artdeell.mojo.skins.CapePreviewView;
 import git.artdeell.mojo.skins.KLauncherCapeProvider;
 import git.artdeell.mojo.skins.SkinApplier;
 import git.artdeell.mojo.skins.SkinHttp;
@@ -47,6 +47,7 @@ import git.artdeell.mojo.skins.SkinItem;
 import git.artdeell.mojo.skins.SkinMcProvider;
 import git.artdeell.mojo.skins.SkinProvider;
 import git.artdeell.mojo.skins.SkinRenderer;
+import git.artdeell.mojo.skins.SkinTexture;
 import git.artdeell.mojo.utils.FileUtils;
 
 /** Skin library: community skins, imported skins and capes, applied to the selected account. */
@@ -66,6 +67,11 @@ public class SkinLibraryFragment extends Fragment {
     private static final int SKIN_IMAGE_HEIGHT_DP = 108;
     private static final int CAPE_IMAGE_HEIGHT_DP = 54;
 
+    /** Pages loaded one after another while the grid still does not scroll */
+    private static final int MAX_AUTO_PAGES = 5;
+    /** Pages always loaded, so the grid is never a single lonely row */
+    private static final int MIN_AUTO_PAGES = 2;
+
     /** Shared by every instance so its download threads are not leaked */
     private static final ModIconCache ICON_CACHE = new ModIconCache();
 
@@ -80,8 +86,10 @@ public class SkinLibraryFragment extends Fragment {
     private int mRequestToken;
     private int mSpanCount = 3;
     private Future<?> mLoadFuture;
+    private Future<?> mFillFuture;
     private SkinItem mSelected;
     private byte[] mSelectedTexture;
+    private SkinTexture.Frames mSelectedFrames;
     private boolean mSlim;
     private ImageReceiver mPreviewReceiver;
 
@@ -91,7 +99,7 @@ public class SkinLibraryFragment extends Fragment {
     private RecyclerView mList;
     private SkinAdapter mAdapter;
     private View mImportButton;
-    private ImageView mPreviewImage;
+    private CapePreviewView mPreviewImage;
     private TextView mPreviewName;
     private TextView mPreviewMeta;
     private View mModelRow;
@@ -234,51 +242,129 @@ public class SkinLibraryFragment extends Fragment {
         mLastPage = false;
         mPage = 0;
         mItems.clear();
+        clearDecoded();
         if (mTab == TAB_SKINS) mItems.addAll(mImported);
         mAdapter.notifyDataSetChanged();
         select(null);
-        loadPage(1);
+        // A page holds far fewer cards than the grid shows, so the first screen is filled by
+        // loading page after page instead of waiting for a scroll that a short page never makes.
+        loadUntilFilled(1);
     }
 
+    /** Loads pages starting at {@code page} until the grid can be scrolled or the pages run out. */
+    private void loadUntilFilled(int page) {
+        final int token = mRequestToken;
+        if (mFillFuture != null) mFillFuture.cancel(true);
+        mFillFuture = MojoApplication.sExecutorService.submit(() -> {
+            int next = page;
+            int pagesLoaded = 0;
+            while (pagesLoaded < MAX_AUTO_PAGES) {
+                if (Thread.currentThread().isInterrupted() || token != mRequestToken) return;
+                List<SkinItem> loaded = loadPageBlocking(next, token);
+                if (loaded == null) {
+                    // A failed page stops the auto fill but does not fail the grid: the pages that
+                    // did load stay on screen.
+                    if (pagesLoaded == 0) {
+                        Tools.runOnUiThread(() -> {
+                            if (!isAdded() || token != mRequestToken) return;
+                            mLoading = false;
+                            mProgress.setVisibility(View.GONE);
+                            if (mItems.isEmpty()) showStatus(R.string.skins_error, true);
+                        });
+                    }
+                    return;
+                }
+                if (loaded.isEmpty()) {
+                    Tools.runOnUiThread(() -> {
+                        if (!isAdded() || token != mRequestToken) return;
+                        mLoading = false;
+                        mProgress.setVisibility(View.GONE);
+                        mLastPage = true;
+                    });
+                    return;
+                }
+                pagesLoaded++;
+                final int loadedCount = pagesLoaded;
+                Tools.runOnUiThread(() -> {
+                    if (!isAdded() || token != mRequestToken) return;
+                    mLoading = false;
+                    mPage = next;
+                    mItems.addAll(loaded);
+                    mAdapter.notifyDataSetChanged();
+                    if (loadedCount == 1) mProgress.setVisibility(View.GONE);
+                    if (mItems.size() > 0) mStatus.setVisibility(View.GONE);
+                });
+                next++;
+                if (pagesLoaded >= MAX_AUTO_PAGES) break;
+                if (isGridScrollable() && pagesLoaded >= MIN_AUTO_PAGES) return;
+            }
+        });
+    }
+
+    /** @return true when the grid already scrolls, i.e. another page is only needed on scroll */
+    private boolean isGridScrollable() {
+        final boolean[] scrollable = {false};
+        final java.util.concurrent.CountDownLatch latch = new java.util.concurrent.CountDownLatch(1);
+        Tools.runOnUiThread(() -> {
+            scrollable[0] = mList != null && mList.canScrollVertically(1);
+            latch.countDown();
+        });
+        try {
+            latch.await(2, java.util.concurrent.TimeUnit.SECONDS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+        return scrollable[0];
+    }
+
+    /** Downloads one page of the current tab. Blocking, called from the fill task. */
+    private List<SkinItem> loadPageBlocking(int page, int token) {
+        if (token != mRequestToken) return null;
+        SkinProvider provider = createProvider();
+        if (provider == null) return null;
+        try {
+            return provider.load(page, mQuery, mSort);
+        } catch (Exception e) {
+            e.printStackTrace();
+            return null;
+        }
+    }
+
+    private SkinProvider createProvider() {
+        if (mTab == TAB_SKINS) return new SkinMcProvider();
+        return new KLauncherCapeProvider(mSort == SkinProvider.SORT_LATEST
+                ? KLauncherCapeProvider.CATEGORY_HD : KLauncherCapeProvider.CATEGORY_ANIMATED);
+    }
+
+    /** Loads the next page when the grid is scrolled to its end. */
     private void loadPage(int page) {
         if (mLoading || mLastPage) return;
         mLoading = true;
-        if (page == 1) {
-            mProgress.setVisibility(View.VISIBLE);
-            mStatus.setVisibility(View.GONE);
-        }
-        final SkinProvider provider = mTab == TAB_SKINS
-                ? new SkinMcProvider()
-                : new KLauncherCapeProvider(mSort == SkinProvider.SORT_LATEST
-                        ? KLauncherCapeProvider.CATEGORY_HD : KLauncherCapeProvider.CATEGORY_ANIMATED);
-        final String query = mQuery;
-        final int sort = mSort;
+        if (page == 1) mProgress.setVisibility(View.VISIBLE);
         final int token = mRequestToken;
         mLoadFuture = MojoApplication.sExecutorService.submit(() -> {
-            List<SkinItem> result = null;
-            try {
-                result = provider.load(page, query, sort);
-            } catch (Exception e) {
-                e.printStackTrace();
-            }
-            final List<SkinItem> loaded = result;
+            List<SkinItem> loaded = loadPageBlocking(page, token);
             Tools.runOnUiThread(() -> {
                 if (!isAdded() || token != mRequestToken) return;
                 mLoading = false;
                 mLoadFuture = null;
-                mProgress.setVisibility(View.GONE);
                 if (loaded == null) {
-                    if (page == 1) showStatus(R.string.skins_error, true);
+                    // Only the first page reports an error; later pages just stop paging.
+                    if (page == 1 && mItems.isEmpty()) showStatus(R.string.skins_error, true);
+                    else if (page == 1) mProgress.setVisibility(View.GONE);
                     return;
                 }
                 if (loaded.isEmpty()) {
                     mLastPage = true;
-                    if (page == 1 && mItems.isEmpty()) showStatus(R.string.skins_no_result, false);
+                    if (mItems.isEmpty()) showStatus(R.string.skins_no_result, false);
+                    mProgress.setVisibility(View.GONE);
                     return;
                 }
                 mPage = page;
                 mItems.addAll(loaded);
                 mAdapter.notifyDataSetChanged();
+                mProgress.setVisibility(View.GONE);
+                mStatus.setVisibility(View.GONE);
             });
         });
     }
@@ -292,6 +378,7 @@ public class SkinLibraryFragment extends Fragment {
     private void select(SkinItem item) {
         mSelected = item;
         mSelectedTexture = null;
+        mSelectedFrames = null;
         mAdapter.notifyDataSetChanged();
         updatePreview();
     }
@@ -302,6 +389,7 @@ public class SkinLibraryFragment extends Fragment {
             ICON_CACHE.cancelImage(mPreviewReceiver);
             mPreviewReceiver = null;
         }
+        mPreviewImage.stop();
         mPreviewImage.setImageDrawable(null);
         mPreviewImage.setTag(null);
         mApplyButton.setEnabled(false);
@@ -321,7 +409,9 @@ public class SkinLibraryFragment extends Fragment {
 
         if (item.localFile != null) {
             showLocalPreview(item);
-        } else {
+        } else if (item.previewBytes != null) {
+            showBytesPreview(item, item.previewBytes);
+        } else if (item.previewUrl != null) {
             mPreviewReceiver = bitmap -> {
                 mPreviewReceiver = null;
                 if (bitmap != null && mSelected == item) mPreviewImage.setImageBitmap(bitmap);
@@ -329,6 +419,27 @@ public class SkinLibraryFragment extends Fragment {
             ICON_CACHE.getImage(mPreviewReceiver, item.getCacheTag(), item.previewUrl);
         }
         loadTexture(item);
+    }
+
+    /** Shows a downloaded preview: cape sheets are played, everything else is a still image. */
+    private void showBytesPreview(SkinItem item, byte[] bytes) {
+        final Object tag = new Object();
+        mPreviewImage.setTag(tag);
+        final boolean cape = item.cape;
+        MojoApplication.sExecutorService.execute(() -> {
+            SkinTexture.Frames frames = null;
+            try {
+                frames = SkinTexture.decode(bytes, cape);
+            } catch (RuntimeException e) {
+                e.printStackTrace();
+            }
+            final SkinTexture.Frames result = frames;
+            Tools.runOnUiThread(() -> {
+                if (!isAdded() || mSelected != item || mPreviewImage.getTag() != tag) return;
+                if (result == null) return;
+                mPreviewImage.setFrames(result.bitmaps, result.frameMillis);
+            });
+        });
     }
 
     /** Imported skins have no preview image, it is drawn from the texture itself. */
@@ -355,35 +466,50 @@ public class SkinLibraryFragment extends Fragment {
 
     private void loadTexture(SkinItem item) {
         MojoApplication.sExecutorService.execute(() -> {
-            byte[] bytes = null;
+            byte[] bytes = item.textureBytes;
             try {
-                if (item.localFile != null) {
+                if (bytes == null && item.localFile != null) {
                     try (InputStream inputStream = new java.io.FileInputStream(item.localFile)) {
                         bytes = IOUtils.toByteArray(inputStream);
                     }
-                } else {
+                } else if (bytes == null) {
                     bytes = SkinHttp.getTexture(item.textureUrls, item.cape);
                 }
             } catch (IOException | RuntimeException e) {
                 e.printStackTrace();
             }
             final byte[] result = bytes;
+            SkinTexture.Frames frames = null;
+            try {
+                frames = SkinTexture.decode(result, item.cape);
+            } catch (RuntimeException e) {
+                e.printStackTrace();
+            }
+            final SkinTexture.Frames decoded = frames;
             Tools.runOnUiThread(() -> {
                 if (!isAdded() || mSelected != item) return;
-                if (result == null) {
+                if (result == null || decoded == null) {
                     toast(getString(R.string.skins_texture_failed), true);
                     return;
                 }
+                item.textureBytes = result;
+                item.frameCount = decoded.bitmaps.length;
+                item.frameMillis = decoded.frameMillis;
                 mSelectedTexture = result;
+                mSelectedFrames = decoded;
                 if (!item.cape) {
-                    Bitmap bitmap = BitmapFactory.decodeByteArray(result, 0, result.length);
+                    Bitmap bitmap = decoded.first();
                     if (bitmap != null) {
                         mSlim = SkinRenderer.isSlim(bitmap);
-                        bitmap.recycle();
                         updateModelChips();
                     }
                 }
                 mApplyButton.setEnabled(true);
+                if (item.cape && decoded.animated) {
+                    // The preview may have been drawn from the flat preview image.
+                    mPreviewImage.stop();
+                    mPreviewImage.setFrames(decoded.bitmaps, decoded.frameMillis);
+                }
             });
         });
     }
@@ -416,6 +542,15 @@ public class SkinLibraryFragment extends Fragment {
     private void toast(String message, boolean longToast) {
         if (!isAdded()) return;
         Toast.makeText(requireContext(), message, longToast ? Toast.LENGTH_LONG : Toast.LENGTH_SHORT).show();
+    }
+
+    /** Recycles the decoded frames of a previously selected cape. */
+    private void clearDecoded() {
+        if (mSelectedFrames == null) return;
+        for (Bitmap bitmap : mSelectedFrames.bitmaps) {
+            if (bitmap != null && !bitmap.isRecycled()) bitmap.recycle();
+        }
+        mSelectedFrames = null;
     }
 
     private void importSkin(Uri uri) {
@@ -465,6 +600,10 @@ public class SkinLibraryFragment extends Fragment {
         mPreviewReceiver = null;
         if (mLoadFuture != null) mLoadFuture.cancel(true);
         mLoadFuture = null;
+        if (mFillFuture != null) mFillFuture.cancel(true);
+        mFillFuture = null;
+        mPreviewImage.stop();
+        clearDecoded();
         mLoading = false;
         mRequestToken++;
     }
@@ -489,7 +628,7 @@ public class SkinLibraryFragment extends Fragment {
         }
 
         class Holder extends RecyclerView.ViewHolder {
-            private final ImageView mImage;
+            private final CapePreviewView mImage;
             private final TextView mName;
             private ImageReceiver mReceiver;
 
@@ -508,6 +647,7 @@ public class SkinLibraryFragment extends Fragment {
                     ICON_CACHE.cancelImage(mReceiver);
                     mReceiver = null;
                 }
+                mImage.stop();
                 mImage.setImageDrawable(null);
                 ViewGroup.LayoutParams params = mImage.getLayoutParams();
                 params.height = dp(item.cape ? CAPE_IMAGE_HEIGHT_DP : SKIN_IMAGE_HEIGHT_DP);
@@ -533,13 +673,40 @@ public class SkinLibraryFragment extends Fragment {
                             if (result != null && mImage.getTag() == tag) mImage.setImageBitmap(result);
                         });
                     });
-                } else {
+                } else if (item.previewBytes != null) {
+                    bindBytes(item);
+                } else if (item.previewUrl != null) {
                     mReceiver = bitmap -> {
                         mReceiver = null;
                         if (bitmap != null) mImage.setImageBitmap(bitmap);
                     };
                     ICON_CACHE.getImage(mReceiver, item.getCacheTag(), item.previewUrl);
                 }
+            }
+
+            /** Cape textures are downloaded with the page, so the card can play them right away. */
+            private void bindBytes(SkinItem item) {
+                final Object tag = new Object();
+                mImage.setTag(tag);
+                final boolean cape = item.cape;
+                MojoApplication.sExecutorService.execute(() -> {
+                    SkinTexture.Frames frames = null;
+                    try {
+                        frames = SkinTexture.decode(item.previewBytes, cape);
+                    } catch (RuntimeException e) {
+                        e.printStackTrace();
+                    }
+                    final SkinTexture.Frames result = frames;
+                    Tools.runOnUiThread(() -> {
+                        if (result == null || mImage.getTag() != tag) return;
+                        if (cape) {
+                            mImage.setFrames(result.bitmaps, result.frameMillis);
+                        } else {
+                            Bitmap bitmap = result.first();
+                            if (bitmap != null) mImage.setImageBitmap(bitmap);
+                        }
+                    });
+                });
             }
         }
     }

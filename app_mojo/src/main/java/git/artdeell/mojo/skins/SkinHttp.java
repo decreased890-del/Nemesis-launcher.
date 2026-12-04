@@ -22,16 +22,47 @@ public class SkinHttp {
         return body == null ? null : new String(body, "UTF-8");
     }
 
+    /** @return the response body as text, asked with the given user agent */
+    public static String getString(String url, String userAgent) throws IOException {
+        byte[] body = getBytes(url, userAgent);
+        return body == null ? null : new String(body, "UTF-8");
+    }
+
+    /**
+     * Downloads an image used only as a preview, without any validation.
+     * @return the bytes of the image, or null when the url did not answer with an image
+     */
+    public static byte[] getImage(String url) {
+        if (url == null) return null;
+        try {
+            byte[] bytes = getBytes(url);
+            if (bytes == null || bytes.length < 64) return null;
+            boolean png = bytes[0] == (byte) 0x89 && bytes[1] == 'P' && bytes[2] == 'N' && bytes[3] == 'G';
+            boolean webp = bytes.length > 12 && bytes[0] == 'R' && bytes[1] == 'I' && bytes[2] == 'F'
+                    && bytes[3] == 'F' && bytes[8] == 'W' && bytes[9] == 'E' && bytes[10] == 'B' && bytes[11] == 'P';
+            boolean jpeg = bytes[0] == (byte) 0xFF && bytes[1] == (byte) 0xD8;
+            return png || webp || jpeg || bytes[0] == 'G' ? bytes : null;
+        } catch (IOException | RuntimeException e) {
+            return null;
+        }
+    }
+
     /** @return the response body, or null when the server did not answer with a success code */
     public static byte[] getBytes(String url) throws IOException {
+        return getBytes(url, USER_AGENT);
+    }
+
+    /** @return the response body asked with the given user agent, or null on a non-success code */
+    public static byte[] getBytes(String url, String userAgent) throws IOException {
         String current = url;
         for (int redirect = 0; redirect <= MAX_REDIRECTS; redirect++) {
             HttpURLConnection connection = (HttpURLConnection) new URL(current).openConnection();
             connection.setInstanceFollowRedirects(false);
             connection.setConnectTimeout(TIMEOUT_MS);
             connection.setReadTimeout(TIMEOUT_MS);
-            connection.setRequestProperty("User-Agent", USER_AGENT);
+            connection.setRequestProperty("User-Agent", userAgent == null ? USER_AGENT : userAgent);
             connection.setRequestProperty("Accept", "*/*");
+            connection.setRequestProperty("Accept-Language", "en-US,en;q=0.9");
             int code = connection.getResponseCode();
             if (code == HttpURLConnection.HTTP_MOVED_PERM || code == HttpURLConnection.HTTP_MOVED_TEMP
                     || code == HttpURLConnection.HTTP_SEE_OTHER || code == 307 || code == 308) {

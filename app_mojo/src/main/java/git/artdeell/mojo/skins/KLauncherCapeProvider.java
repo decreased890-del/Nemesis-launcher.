@@ -15,8 +15,9 @@ public class KLauncherCapeProvider implements SkinProvider {
     public static final int CATEGORY_ANIMATED = 4;
     public static final int CATEGORY_HD = 2;
 
+    /* A card of the grid: the pin button links to the cape and holds its preview texture. */
     private static final Pattern CARD = Pattern.compile(
-            "href=\"(?:https?://klauncher\\.gg)?/en/capes/(\\d+)\"[^>]*>\\s*<img[^>]*?src=\"([^\"]*?/anim_flat/([0-9a-f]{32})\\.png)\"");
+            "href=\"(?:https?://klauncher\\.gg)?/en/capes/(\\d+)\"[^>]*>\\s*<img[^>]*?src=\"([^\"]*?/([0-9a-f]{32})\\.png)\"");
     private static final Pattern RARITY = Pattern.compile(
             "href=\"(?:https?://klauncher\\.gg)?/en/capes/(\\d+)\"[^>]*title=\"([^\"]+)\"");
 
@@ -34,7 +35,11 @@ public class KLauncherCapeProvider implements SkinProvider {
         return parse(html);
     }
 
-    /** Reads the cape cards of a listing page: every card links to its page and shows its static texture. */
+    /**
+     * Reads the cape cards of a listing page. Every card links to its cape page and shows the
+     * texture of the cape: the flat png of the cape library, which keeps the frames of animated
+     * capes stacked one under another.
+     */
     public static List<SkinItem> parse(String html) {
         Map<String, String> rarity = new LinkedHashMap<>();
         Matcher rarityMatcher = RARITY.matcher(html);
@@ -43,14 +48,19 @@ public class KLauncherCapeProvider implements SkinProvider {
             if (!"Pin to stage".equals(title)) rarity.put(rarityMatcher.group(1), title);
         }
         List<SkinItem> items = new ArrayList<>();
+        Map<String, Boolean> seen = new LinkedHashMap<>();
         Matcher matcher = CARD.matcher(html);
         while (matcher.find()) {
             String id = matcher.group(1);
+            if (seen.containsKey(id)) continue;
+            seen.put(id, true);
             String hash = matcher.group(3);
-            String texture = STORAGE + "/anim_flat/" + hash + ".png";
-            SkinItem item = new SkinItem(id, "#" + id, texture, BASE + "/en/capes/" + id, true,
+            String texture = STORAGE + "/" + hash + ".png";
+            // The preview of the site is a downscaled animated sheet, so it is only a fallback.
+            String preview = STORAGE + "/anim_flat/" + hash + ".png";
+            SkinItem item = new SkinItem(id, "#" + id, preview, BASE + "/en/capes/" + id, true,
                     SkinItem.SOURCE_KLAUNCHER,
-                    new String[]{texture, STORAGE + "/" + hash + ".png"});
+                    new String[]{texture, preview});
             item.meta = rarity.get(id);
             items.add(item);
         }

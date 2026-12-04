@@ -4,6 +4,7 @@ import android.animation.ValueAnimator;
 import android.app.Activity;
 import android.app.Dialog;
 import android.content.Context;
+import android.content.ContextWrapper;
 import android.content.res.Resources;
 import android.graphics.Bitmap;
 import android.graphics.BitmapShader;
@@ -58,6 +59,8 @@ import git.artdeell.mojo.R;
 
 public class AccountSpinner extends AppCompatSpinner implements LoginListener, AdapterView.OnItemSelectedListener, ValueAnimator.AnimatorUpdateListener {
     private Adapter mAdapter;
+    /* The account sheet that is currently on screen, if any */
+    private Dialog mAccountDialog;
     /* Login progress bar stuff */
     private int mMaxSteps = 5;
     private final ValueAnimator mLoginStepAnimator = ValueAnimator.ofFloat(mMaxSteps);
@@ -212,13 +215,32 @@ public class AccountSpinner extends AppCompatSpinner implements LoginListener, A
 
     @Override
     public boolean performClick() {
-        showAccountDialog();
+        showAccountMenu();
         return true;
     }
 
+    /** Opens the account sheet: switch accounts, add an account or remove the current one. */
+    public void showAccountMenu() {
+        showAccountDialog();
+    }
+
+    /**
+     * Views inflated by AppCompat get a tinting ContextWrapper instead of the activity itself,
+     * so a plain "instanceof Activity" check silently swallowed every tap on the account chip.
+     */
+    private static Activity findActivity(Context context) {
+        while (context instanceof ContextWrapper) {
+            if (context instanceof Activity) return (Activity) context;
+            context = ((ContextWrapper) context).getBaseContext();
+        }
+        return context instanceof Activity ? (Activity) context : null;
+    }
+
     private void showAccountDialog() {
-        Context context = getContext();
-        if (!(context instanceof Activity) || ((Activity) context).isFinishing()) return;
+        Activity activity = findActivity(getContext());
+        if (activity == null || activity.isFinishing() || activity.isDestroyed()) return;
+        if (mAccountDialog != null && mAccountDialog.isShowing()) return;
+        Context context = activity;
 
         LinearLayout content = new LinearLayout(context);
         content.setOrientation(LinearLayout.VERTICAL);
@@ -256,6 +278,10 @@ public class AccountSpinner extends AppCompatSpinner implements LoginListener, A
             }));
         }
 
+        dialog.setOnDismissListener(d -> {
+            if (mAccountDialog == dialog) mAccountDialog = null;
+        });
+        mAccountDialog = dialog;
         dialog.setContentView(content);
         dialog.show();
         Window window = dialog.getWindow();
@@ -323,9 +349,10 @@ public class AccountSpinner extends AppCompatSpinner implements LoginListener, A
         invalidate();
 
         Context context = getContext();
-        if(!(context instanceof Activity)) return;
-        if(context instanceof LifecycleOwner) {
-            LifecycleOwner lifecycleOwner = (LifecycleOwner) context;
+        Activity activity = findActivity(context);
+        if(activity == null) return;
+        if(activity instanceof LifecycleOwner) {
+            LifecycleOwner lifecycleOwner = (LifecycleOwner) activity;
             Lifecycle.State state = lifecycleOwner.getLifecycle().getCurrentState();
             if(state != Lifecycle.State.RESUMED) return;
         }

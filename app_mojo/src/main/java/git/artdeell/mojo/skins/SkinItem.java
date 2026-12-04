@@ -22,6 +22,14 @@ public class SkinItem {
     public File localFile;
     /** Secondary line shown under the name */
     public String meta;
+    /** Texture downloaded by the provider, null when it still has to be fetched */
+    public byte[] textureBytes;
+    /** Preview image downloaded by the provider, null when it still has to be fetched */
+    public byte[] previewBytes;
+    /** Number of frames of an animated cape, 0 when the texture is not decoded yet */
+    public int frameCount;
+    /** Milliseconds per frame of an animated cape */
+    public int frameMillis;
 
     public SkinItem(String id, String name, String previewUrl, String pageUrl, boolean cape, int source,
                     String[] textureUrls) {
