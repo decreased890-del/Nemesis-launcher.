@@ -1,0 +1,88 @@
+name: Network probe
+
+on:
+  workflow_dispatch:
+
+jobs:
+  probe:
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Probe skin and wallpaper sources
+        env:
+          CF_KEY: ${{ secrets.CURSEFORGE_API_KEY }}
+        run: |
+          UA="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36"
+          echo "===== SKINMC LISTING ====="
+          code=$(curl -sS -A "$UA" -o /tmp/skins.html -w "%{http_code}" "https://skinmc.net/skins?page=1")
+          echo "status=$code size=$(wc -c </tmp/skins.html)"
+          head -c 400 /tmp/skins.html; echo
+          echo "--- skins hrefs ---"
+          grep -oE 'href="[^"]*/skins/[^"]*"' /tmp/skins.html | head -12
+          echo "--- render urls ---"
+          grep -oE 'https?://[^"'"'"']*api/v1/renders/skins/[^"'"'"']*' /tmp/skins.html | head -6
+          grep -oE '"[^"]*api/v1/renders/skins/[^"]*"' /tmp/skins.html | head -6
+          echo "--- first 2 card regions ---"
+          grep -oE '.{200}/skins/[0-9a-f-]{36}.{400}' /tmp/skins.html | head -3
+
+          echo "===== SKINMC TEXTURE ====="
+          for u in \
+            "https://skinmc.net/api/v1/skins/72c92963-4c3a-46cc-bf4b-be16a8a7931d" \
+            "https://skinmc.net/api/v1/skins/uuid/72c92963-4c3a-46cc-bf4b-be16a8a7931d" \
+            "https://skinmc.net/api/v1/renders/skins/72c92963-4c3a-46cc-bf4b-be16a8a7931d/skin" \
+            "https://skinmc.net/api/v1/renders/skins/72c92963-4c3a-46cc-bf4b-be16a8a7931d/full"; do
+            c=$(curl -sSL -A "$UA" -o /tmp/tex.bin -w "%{http_code}" "$u")
+            echo "$u -> $c $(wc -c </tmp/tex.bin)B $(file -b /tmp/tex.bin)"
+          done
+
+          echo "===== KLAUNCHER CAPE BYTES ====="
+          for h in 15fe214af90a4a589bf3d37864e66cf4 ff22e9c520c94d979b4c168d736be22f 984acace15634ae29b78211729b0e411; do
+            c=$(curl -sSL -A "$UA" -o /tmp/cape.bin -w "%{http_code}" "https://skin.klaun.ch/storage/capes/anim_flat/$h.png")
+            echo "anim_flat/$h -> $c $(wc -c </tmp/cape.bin)B $(file -b /tmp/cape.bin)"
+            identify /tmp/cape.bin 2>&1 | head -2
+            cp /tmp/cape.bin "/tmp/cape_$h.bin" || true
+            c=$(curl -sSL -A "$UA" -o /tmp/cape2.bin -w "%{http_code}" "https://skin.klaun.ch/storage/capes/$h.png")
+            echo "flat/$h -> $c $(wc -c </tmp/cape2.bin)B $(file -b /tmp/cape2.bin)"
+            identify /tmp/cape2.bin 2>&1 | head -2
+          done
+          echo "--- klauncher detail page for a cape (looking for asset links) ---"
+          curl -sSL -A "$UA" "https://klauncher.gg/en/capes/39235" | grep -oE 'https://[^"'"'"']*(cape|\.png|\.webp|\.gif)[^"'"'"']*' | sort -u | head -20
+
+          echo "===== WALLSFLOW LISTING ====="
+          curl -sSL -A "$UA" -o /tmp/wf.html "https://wallsflow.com/tags/minecraft/"
+          echo "size=$(wc -c </tmp/wf.html)"
+          grep -oE 'href="[^"]*live-wallpapers/[^"]*\.html"' /tmp/wf.html | head -8
+          grep -oE 'https://cloud\.wallsflow\.com/[^"]*' /tmp/wf.html | sort -u | head -10
+
+          echo "===== WALLSFLOW DETAIL + DOWNLOAD ====="
+          curl -sSL -A "$UA" -o /tmp/wfd.html "https://wallsflow.com/live-wallpapers/games/minecraft/1977-misty-minecraft-lagoon-spire.html"
+          echo "detail size=$(wc -c </tmp/wfd.html)"
+          grep -oE '(https://cloud\.wallsflow\.com/[^"'"'"' ]*\.(mp4|webm|webp))|(/download/[0-9]+\.html)' /tmp/wfd.html | sort -u | head -20
+          grep -oE 'property="og:(image|video[^"]*)"[^>]*' /tmp/wfd.html | head -5
+          d=$(grep -oE '/download/[0-9]+\.html' /tmp/wfd.html | head -1 | tr -d '"')
+          echo "download link: $d"
+          if [ -n "$d" ]; then
+            curl -sSL -A "$UA" -o /tmp/wfdl.html -w "download page status=%{http_code} size=%{size_download}\n" "https://wallsflow.com$d"
+            grep -oE 'https://[^"'"'"' ]*\.(mp4|webm)[^"'"'"' ]*' /tmp/wfdl.html | sort -u | head -5
+            grep -oE '<video[^>]*>|<source[^>]*>' /tmp/wfdl.html | head -5
+            head -c 300 /tmp/wfdl.html; echo
+          fi
+
+          echo "===== WALLSFLOW MP4 GUESS ====="
+          base="https://cloud.wallsflow.com/posts/2026-12/f0094a0a36_photon-shader-minecraft-montains-wallsflow-com"
+          for ext in mp4 webm; do
+            for p in "$base.$ext" "${base/\/posts\//\/posts\/thumbs\/}.$ext"; do
+              c=$(curl -sSL -A "$UA" -r 0-2000 -o /tmp/wfv.bin -w "%{http_code}" "$p")
+              echo "$p -> $c $(wc -c </tmp/wfv.bin)B $(file -b /tmp/wfv.bin)"
+            done
+          done
+
+          echo "===== CURSEFORGE ====="
+          echo "key length=${#CF_KEY}"
+          if [ -n "$CF_KEY" ]; then
+            curl -sS -o /tmp/cf.json -w "cf status=%{http_code}\n" \
+              -H "x-api-key: $CF_KEY" -H "Accept: application/json" \
+              "https://api.curseforge.com/v1/mods/search?gameId=432&searchFilter=jei&pageSize=1"
+            head -c 300 /tmp/cf.json; echo
+          else
+            echo "no secret"
+          fi
