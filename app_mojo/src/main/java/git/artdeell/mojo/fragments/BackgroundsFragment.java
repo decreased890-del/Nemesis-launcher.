@@ -58,6 +58,9 @@ public class BackgroundsFragment extends Fragment {
     private Future<?> mLoadFuture;
     private Wallpaper mSelected;
     private boolean mDownloading;
+    /** The wallpaper whose file is being downloaded right now, so its card can show progress */
+    private Wallpaper mDownloadTarget;
+    private int mDownloadPercent;
     private ImageReceiver mPreviewReceiver;
 
     private EditText mSearch;
@@ -161,7 +164,7 @@ public class BackgroundsFragment extends Fragment {
     }
 
     private void reset() {
-        BackgroundStore.setCurrent(requireContext(), null, null);
+        BackgroundStore.setCurrent(requireContext(), null, null, null);
         mPreview.setImageResource(R.drawable.bg_home_hero);
         mPreviewName.setText(R.string.backgrounds_select_hint);
         mPreviewMeta.setVisibility(View.GONE);
@@ -338,6 +341,9 @@ public class BackgroundsFragment extends Fragment {
             return;
         }
         mDownloading = true;
+        mDownloadTarget = wallpaper;
+        mDownloadPercent = 0;
+        mAdapter.notifyDataSetChanged();
         mDownloadButton.setEnabled(false);
         mDownloadStatus.setVisibility(View.VISIBLE);
         mDownloadStatus.setText(R.string.backgrounds_downloading);
@@ -346,7 +352,10 @@ public class BackgroundsFragment extends Fragment {
         BackgroundStore.download(url, wallpaper.id, new BackgroundStore.Callback() {
             @Override
             public void onProgress(int percent) {
-                if (!isAdded() || mSelected != wallpaper) return;
+                if (!isAdded()) return;
+                mDownloadPercent = percent;
+                mAdapter.notifyDataSetChanged();
+                if (mSelected != wallpaper) return;
                 mDownloadProgress.setProgress(percent);
                 mDownloadStatus.setText(getString(R.string.backgrounds_downloading, percent));
             }
@@ -355,6 +364,8 @@ public class BackgroundsFragment extends Fragment {
             public void onDone(File file, boolean success) {
                 if (!isAdded()) return;
                 mDownloading = false;
+                mDownloadTarget = null;
+                mAdapter.notifyDataSetChanged();
                 mDownloadProgress.setVisibility(View.GONE);
                 if (!success || file == null) {
                     mDownloadStatus.setText(R.string.backgrounds_download_failed);
@@ -363,7 +374,8 @@ public class BackgroundsFragment extends Fragment {
                 }
                 mDownloadStatus.setText(R.string.backgrounds_applying);
                 showPreview(file);
-                BackgroundStore.apply(requireContext().getApplicationContext(), file, wallpaper.title);
+                BackgroundStore.apply(requireContext().getApplicationContext(), file, wallpaper.title, wallpaper.id);
+                mAdapter.notifyDataSetChanged();
                 mDownloadStatus.setText(R.string.backgrounds_applied);
                 toast(getString(R.string.backgrounds_applied));
                 mDownloadButton.setEnabled(true);
@@ -424,12 +436,16 @@ public class BackgroundsFragment extends Fragment {
         class Holder extends RecyclerView.ViewHolder {
             private final ImageView mImage;
             private final TextView mName;
+            private final ProgressBar mProgress;
+            private final TextView mBadge;
             private ImageReceiver mReceiver;
 
             Holder(View view) {
                 super(view);
                 mImage = view.findViewById(R.id.background_item_image);
                 mName = view.findViewById(R.id.background_item_name);
+                mProgress = view.findViewById(R.id.background_item_progress);
+                mBadge = view.findViewById(R.id.background_item_badge);
                 view.setOnClickListener(v -> {
                     int position = getBindingAdapterPosition();
                     if (position != RecyclerView.NO_POSITION) select(mItems.get(position));
@@ -444,6 +460,20 @@ public class BackgroundsFragment extends Fragment {
                 mImage.setImageDrawable(null);
                 mName.setText(wallpaper.title == null ? wallpaper.id : wallpaper.title);
                 itemView.setSelected(wallpaper == mSelected);
+                // The download of this wallpaper is running: show it on its own card.
+                if(wallpaper == mDownloadTarget && mDownloading) {
+                    mProgress.setVisibility(View.VISIBLE);
+                    mProgress.setProgress(mDownloadPercent);
+                    mBadge.setVisibility(View.VISIBLE);
+                    mBadge.setText(getString(R.string.backgrounds_downloading, mDownloadPercent));
+                } else if(wallpaper == mSelected && BackgroundStore.isApplied(wallpaper.id)) {
+                    mProgress.setVisibility(View.GONE);
+                    mBadge.setVisibility(View.VISIBLE);
+                    mBadge.setText(R.string.backgrounds_live);
+                } else {
+                    mProgress.setVisibility(View.GONE);
+                    mBadge.setVisibility(View.GONE);
+                }
                 mReceiver = bitmap -> {
                     mReceiver = null;
                     if (bitmap != null) mImage.setImageBitmap(bitmap);

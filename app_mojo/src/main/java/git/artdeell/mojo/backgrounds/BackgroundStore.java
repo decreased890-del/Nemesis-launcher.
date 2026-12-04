@@ -119,8 +119,13 @@ public class BackgroundStore {
      * device wallpaper is set to the very same image, at the largest size the screen supports.
      */
     public static void apply(Context context, File file, String title) {
+        apply(context, file, title, file == null ? null : file.getName().replaceAll("\\.[^.]+$", ""));
+    }
+
+    /** @param sourceId id of the wallpaper the file came from, so its card can be marked as applied */
+    public static void apply(Context context, File file, String title, String sourceId) {
         MojoApplication.sExecutorService.execute(() -> {
-            setCurrent(context, file, title);
+            setCurrent(context, file, title, sourceId);
             Tools.runOnUiThread(() -> notifyChanged(context));
             setDeviceWallpaper(context, file);
         });
@@ -149,15 +154,31 @@ public class BackgroundStore {
     }
 
     public static void setCurrent(Context context, File file, String title) {
+        setCurrent(context, file, title, file == null ? null : file.getName().replaceAll("\\.[^.]+$", ""));
+    }
+
+    public static void setCurrent(Context context, File file, String title, String sourceId) {
         SharedPreferences.Editor editor = prefs(context).edit();
         if (file == null) {
-            editor.remove(KEY_CURRENT).remove(KEY_CURRENT + "_title");
+            editor.remove(KEY_CURRENT).remove(KEY_CURRENT + "_title").remove(KEY_CURRENT + "_source");
         } else {
             editor.putString(KEY_CURRENT, file.getAbsolutePath());
             editor.putString(KEY_CURRENT + "_title", title);
+            editor.putString(KEY_CURRENT + "_source", sourceId);
             remember(context, file, title);
         }
         editor.apply();
+    }
+
+    /** @return true when the wallpaper with this id is the background in use */
+    public static boolean isApplied(String id) {
+        if (id == null) return false;
+        Context context = ContextExecutor.getContext();
+        if (context == null) return false;
+        File current = getCurrent();
+        if (current == null) return false;
+        String source = prefs(context).getString(KEY_CURRENT + "_source", null);
+        return id.equals(source) || id.equals(current.getName().replaceAll("\\.[^.]+$", ""));
     }
 
     /** Keeps a small library of the backgrounds the user downloaded, newest first. */

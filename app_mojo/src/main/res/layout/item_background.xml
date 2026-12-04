@@ -25,6 +25,36 @@
             android:contentDescription="@null"
             android:scaleType="centerCrop"
             tools:src="@drawable/bg_home_hero" />
+
+        <!-- Download progress sits on the card that is downloading, at full width of the still. -->
+        <ProgressBar
+            android:id="@+id/background_item_progress"
+            style="?android:attr/progressBarStyleHorizontal"
+            android:layout_width="match_parent"
+            android:layout_height="3dp"
+            android:layout_gravity="bottom"
+            android:max="100"
+            android:progressBackgroundTint="#66000000"
+            android:progressTint="@color/minebutton_color"
+            android:visibility="gone" />
+
+        <TextView
+            android:id="@+id/background_item_badge"
+            style="@style/Nemesis.Ui.Meta"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="top|end"
+            android:layout_margin="5dp"
+            android:background="@drawable/bg_chip_soft"
+            android:paddingStart="6dp"
+            android:paddingTop="2dp"
+            android:paddingEnd="6dp"
+            android:paddingBottom="2dp"
+            android:textColor="@color/ui_chip_text_soft"
+            android:textSize="8sp"
+            android:visibility="gone"
+            tools:text="41%"
+            tools:visibility="visible" />
     </FrameLayout>
 
     <TextView

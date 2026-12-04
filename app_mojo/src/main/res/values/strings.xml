@@ -40,6 +40,7 @@
     <string name="backgrounds_current">Current background</string>
     <string name="backgrounds_reset_toast">Default background restored</string>
     <string name="backgrounds_meta">%1$s · %2$s</string>
+    <string name="capes_animated_frames">Animated · %1$d frames</string>
     <string name="launcher_wordmark" translatable="false">NEMESIS</string>
     <string name="launcher_wordmark_sub" translatable="false">LAUNCHER</string>
     <string name="home_hero_tag">SINGLEPLAYER</string>

@@ -506,6 +506,11 @@ public class SkinLibraryFragment extends Fragment {
                     }
                 }
                 mApplyButton.setEnabled(true);
+                if (item.cape && decoded.animated && item.meta == null) {
+                    item.meta = getString(R.string.capes_animated_frames, decoded.bitmaps.length);
+                    mPreviewMeta.setText(item.meta);
+                    mPreviewMeta.setVisibility(View.VISIBLE);
+                }
                 if (item.cape && decoded.animated) {
                     // The preview may have been drawn from the flat preview image.
                     mPreviewImage.stop();
