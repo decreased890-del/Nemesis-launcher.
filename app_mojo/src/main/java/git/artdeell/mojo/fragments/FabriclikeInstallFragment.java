@@ -186,7 +186,7 @@ public abstract class FabriclikeInstallFragment extends Fragment implements Modl
     }
 
     private void stopLoading() {
-        mProgressBar.setVisibility(View.GONE);
+        mProgressBar.setVisibility(View.INVISIBLE);
         // The "visibility on" is managed by the spinners
     }
 
@@ -196,7 +196,9 @@ public abstract class FabriclikeInstallFragment extends Fragment implements Modl
             if(!onlyStable || fabricVersion.stable) filteredVersions.add(fabricVersion);
         }
         filteredVersions.trimToSize();
-        return new ArrayAdapter<>(requireContext(), android.R.layout.simple_spinner_dropdown_item, filteredVersions);
+        ArrayAdapter<FabricVersion> adapter = new ArrayAdapter<>(requireContext(), R.layout.item_dropdown_value, filteredVersions);
+        adapter.setDropDownViewResource(R.layout.item_simple_list_1);
+        return adapter;
     }
 
     private void onException(Future<?> myFuture, Exception e) {

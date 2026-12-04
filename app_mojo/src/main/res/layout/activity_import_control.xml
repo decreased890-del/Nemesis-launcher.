@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<androidx.constraintlayout.widget.ConstraintLayout
-    xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:app="http://schemas.android.com/apk/res-auto"
+<!-- "Import Controls" dialog: the chosen file and the name of the new layout. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent">
@@ -10,63 +9,128 @@
         android:id="@+id/imageView"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:elevation="-10dp"
+        android:contentDescription="@null"
         android:scaleType="centerCrop"
-        android:src="@drawable/ic_setting_sign_in_background" />
+        android:src="@drawable/bg_controls" />
 
-    <androidx.constraintlayout.widget.ConstraintLayout
+    <View
         android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@drawable/bg_scrim_dialog" />
+
+    <LinearLayout
+        android:layout_width="250dp"
         android:layout_height="wrap_content"
-
-
-        android:layout_marginHorizontal="@dimen/_15sdp"
-        android:background="@drawable/bg_dialog_glass"
-        android:paddingVertical="20dp"
-        app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintTop_toTopOf="parent"
-        app:layout_constraintVertical_bias="0.3"
-        tools:layout_editor_absoluteX="16dp">
+        android:layout_gravity="center"
+        android:background="@drawable/bg_dialog_panel"
+        android:orientation="vertical"
+        android:padding="16dp">
 
         <TextView
-            android:id="@+id/textView_import_control_file_name"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="8dp"
-            android:layout_marginBottom="5dp"
-            android:text="File name:"
-            app:layout_constraintBottom_toTopOf="@+id/editText_import_control_file_name"
-            app:layout_constraintStart_toStartOf="@+id/editText_import_control_file_name" />
-
-        <com.kdt.mcgui.MineEditText
-            android:id="@+id/editText_import_control_file_name"
+            style="@style/Nemesis.Ui.DialogTitle"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginHorizontal="35dp"
-            android:layout_marginBottom="20dp"
-            android:hint="File name"
+            android:gravity="center"
+            android:text="@string/ui_import_controls_title" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="70dp"
+            android:layout_marginTop="10dp"
+            android:background="@drawable/bg_dropzone"
+            android:gravity="center"
+            android:orientation="vertical">
+
+            <ImageView
+                android:layout_width="20dp"
+                android:layout_height="20dp"
+                android:contentDescription="@null"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_ui_file"
+                android:tint="@color/ui_text_secondary" />
+
+            <TextView
+                style="@style/Nemesis.Ui.Meta"
+                android:layout_marginTop="6dp"
+                android:gravity="center"
+                android:text="@string/ui_import_controls_hint"
+                android:textSize="8.5sp" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="28dp"
+            android:layout_marginTop="8dp"
+            android:background="@drawable/bg_field"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="8dp"
+            android:paddingEnd="8dp">
+
+            <ImageView
+                android:layout_width="14dp"
+                android:layout_height="14dp"
+                android:contentDescription="@null"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_ui_file"
+                android:tint="@color/ui_green_text" />
+
+            <TextView
+                android:id="@+id/textView_import_control_file_name"
+                style="@style/Nemesis.Ui.Body"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:layout_weight="1"
+                android:ellipsize="middle"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:textSize="9.5sp"
+                tools:text="default.json" />
+        </LinearLayout>
+
+        <TextView
+            style="@style/Nemesis.Ui.SectionLabel"
+            android:layout_marginTop="10dp"
+            android:text="@string/ui_import_controls_layout_name" />
+
+        <EditText
+            android:id="@+id/editText_import_control_file_name"
+            style="@style/Nemesis.Ui.Field"
+            android:layout_marginTop="4dp"
+            android:background="@drawable/bg_field"
+            android:hint="@string/ui_import_controls_layout_name"
             android:imeOptions="flagForceAscii"
+            android:inputType="text"
+            android:maxLines="1"
+            tools:ignore="Autofill" />
 
-            app:layout_constraintBottom_toTopOf="@+id/mineButton_import_control" />
-
-        <com.kdt.mcgui.MineButton
-            android:id="@+id/mineButton_import_control"
-            android:layout_width="0dp"
+        <LinearLayout
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginHorizontal="15dp"
+            android:layout_marginTop="12dp"
+            android:orientation="horizontal">
 
-            android:background="@drawable/mine_button_background"
-            android:onClick="startImport"
+            <androidx.appcompat.widget.AppCompatButton
+                android:id="@+id/import_control_cancel"
+                style="@style/Nemesis.Ui.Button.Outline"
+                android:layout_width="0dp"
+                android:layout_height="28dp"
+                android:layout_marginEnd="6dp"
+                android:layout_weight="1"
+                android:onClick="cancelImport"
+                android:text="@string/ui_cancel"
+                android:textSize="10sp" />
 
-            android:text="@string/import_control_import_button"
-            android:textColor="@color/on_amber"
-            app:layout_constraintBottom_toBottomOf="parent"
-            app:layout_constraintEnd_toEndOf="@+id/editText_import_control_file_name"
-
-            app:layout_constraintStart_toStartOf="@+id/editText_import_control_file_name"
-
-            app:layout_constraintVertical_bias="0.70" />
-
-    </androidx.constraintlayout.widget.ConstraintLayout>
-</androidx.constraintlayout.widget.ConstraintLayout>
-
-
+            <androidx.appcompat.widget.AppCompatButton
+                android:id="@+id/mineButton_import_control"
+                style="@style/Nemesis.Ui.Button"
+                android:layout_width="0dp"
+                android:layout_height="28dp"
+                android:layout_weight="1"
+                android:onClick="startImport"
+                android:text="@string/ui_import_controls_import"
+                android:textSize="10sp" />
+        </LinearLayout>
+    </LinearLayout>
+</FrameLayout>

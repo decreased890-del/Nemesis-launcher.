@@ -36,6 +36,7 @@ public class ImportControlActivity extends Activity {
     private volatile boolean mIsFileVerified = false;
 
     private EditText mEditText;
+    private android.widget.TextView mFileNameView;
 
     
     @Override
@@ -50,6 +51,7 @@ public class ImportControlActivity extends Activity {
 
         setContentView(R.layout.activity_import_control);
         mEditText = findViewById(R.id.editText_import_control_file_name);
+        mFileNameView = findViewById(R.id.textView_import_control_file_name);
     }
 
     /**
@@ -81,7 +83,9 @@ public class ImportControlActivity extends Activity {
             finishAndRemoveTask();
             return;
         }
-        mEditText.setText(trimFileName(Tools.getFileName(this, mUriData)));
+        String sourceName = Tools.getFileName(this, mUriData);
+        mFileNameView.setText(sourceName);
+        mEditText.setText(trimFileName(sourceName));
         mHasIntentChanged = false;
 
         //Import and verify thread
@@ -105,6 +109,11 @@ public class ImportControlActivity extends Activity {
             imm.toggleSoftInput(InputMethodManager.SHOW_IMPLICIT, 0);
             mEditText.setSelection(mEditText.getText().length());
         }, 100);
+    }
+
+    /** Leave without importing. */
+    public void cancelImport(View view) {
+        finishAndRemoveTask();
     }
 
     /**

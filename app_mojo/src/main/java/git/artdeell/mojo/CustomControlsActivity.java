@@ -45,7 +45,17 @@ public class CustomControlsActivity extends BaseActivity implements EditorExitab
 
 		findViewById(R.id.controls_back).setOnClickListener(v -> onBackPressed());
 		findViewById(R.id.controls_save).setOnClickListener(v -> mControlLayout.openSaveDialog(null));
+		findViewById(R.id.controls_share).setOnClickListener(v -> shareLayout());
 		findViewById(R.id.controls_add).setOnClickListener(v -> showMenuDialog());
+		findViewById(R.id.controls_load).setOnClickListener(v -> {
+			mControlLayout.openLoadDialog();
+			mControlLayout.post(this::updateTitle);
+		});
+		findViewById(R.id.controls_default).setOnClickListener(v -> {
+			mControlLayout.openSetDefaultDialog();
+			mControlLayout.post(this::updateTitle);
+		});
+		mTitleView.setOnClickListener(v -> showMenuDialog());
 
 		mControlLayout.setModifiable(true);
 	}

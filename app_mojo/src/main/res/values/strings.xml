@@ -62,6 +62,11 @@
     <string name="ui_login_success_ready">You can now launch the game.</string>
     <string name="ui_login_success_add_another">Add another account</string>
     <string name="ui_microsoft_login_title">Microsoft Login</string>
+    <string name="ui_import_controls_title">Import Controls</string>
+    <string name="ui_import_controls_hint">Choose a control JSON file, supported .json</string>
+    <string name="ui_import_controls_layout_name">Layout name</string>
+    <string name="ui_import_controls_import">Import</string>
+    <string name="fabric_install_note">The loader will be added to the selected profile.</string>
     <string name="ui_microsoft_login_sign_in">Sign in</string>
     <string name="ui_elyby_login_title">Ely.by Login</string>
     <string name="ui_select_instance">Select Instance</string>
