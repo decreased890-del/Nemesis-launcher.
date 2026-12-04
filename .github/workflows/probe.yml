@@ -11,8 +11,8 @@ jobs:
               -A "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36" \
               "$1" || echo "ERR")
             size=$(wc -c < /tmp/body 2>/dev/null || echo 0)
-            echo "$1 -> http=$code size=$size"
-            if [ "$size" -gt 0 ] && [ "$size" -lt 400 ]; then echo "  body: $(head -c 200 /tmp/body | tr '\n' ' ')"; fi
+            echo "$1 -> http=$code size=$size" >> $GITHUB_STEP_SUMMARY
+            if [ "$size" -gt 0 ] && [ "$size" -lt 400 ]; then echo "body: $(head -c 200 /tmp/body | tr '\n' ' ')" >> $GITHUB_STEP_SUMMARY; fi
           }
           probe "https://skinmc.net/skins?page=1"
           probe "https://klauncher.gg/en/capes?category=4&page=1"
