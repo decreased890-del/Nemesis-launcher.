@@ -260,7 +260,7 @@ public class SkinLibraryFragment extends Fragment {
             int pagesLoaded = 0;
             while (pagesLoaded < MAX_AUTO_PAGES) {
                 if (Thread.currentThread().isInterrupted() || token != mRequestToken) return;
-                List<SkinItem> loaded = loadPageBlocking(next, token);
+                final List<SkinItem> loaded = loadPageBlocking(next, token);
                 if (loaded == null) {
                     // A failed page stops the auto fill but does not fail the grid: the pages that
                     // did load stay on screen.
@@ -285,10 +285,11 @@ public class SkinLibraryFragment extends Fragment {
                 }
                 pagesLoaded++;
                 final int loadedCount = pagesLoaded;
+                final int loadedPage = next;
                 Tools.runOnUiThread(() -> {
                     if (!isAdded() || token != mRequestToken) return;
                     mLoading = false;
-                    mPage = next;
+                    mPage = loadedPage;
                     mItems.addAll(loaded);
                     mAdapter.notifyDataSetChanged();
                     if (loadedCount == 1) mProgress.setVisibility(View.GONE);

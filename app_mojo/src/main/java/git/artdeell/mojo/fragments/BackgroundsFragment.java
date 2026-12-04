@@ -186,12 +186,11 @@ public class BackgroundsFragment extends Fragment {
     /** Fills the first screen; a page of the site is smaller than the grid of a tablet. */
     private void loadUntilFilled(int page) {
         final int token = mRequestToken;
-        final Future<?>[] holder = new Future<?>[1];
-        holder[0] = MojoApplication.sExecutorService.submit(() -> {
+        mLoadFuture = MojoApplication.sExecutorService.submit(() -> {
             int next = page;
             for (int loaded = 0; loaded < MAX_PAGES; loaded++) {
                 if (Thread.currentThread().isInterrupted() || token != mRequestToken) return;
-                List<Wallpaper> wallpapers = fetch(next);
+                final List<Wallpaper> wallpapers = fetch(next);
                 if (wallpapers == null || wallpapers.isEmpty()) {
                     if (loaded == 0) {
                         Tools.runOnUiThread(() -> {
@@ -225,7 +224,6 @@ public class BackgroundsFragment extends Fragment {
                 if (next > MAX_PAGES) return;
             }
         });
-        mLoadFuture = holder[0];
     }
 
     private List<Wallpaper> fetch(int page) {
