@@ -213,6 +213,9 @@ public class VersionSelectorFragment extends Fragment {
             if (!query.isEmpty() && !item.id.toLowerCase(Locale.ROOT).contains(query)) continue;
             mShown.add(item);
         }
+        // Nothing picked yet: aim at the newest version of the list, so SELECT is never a dead
+        // button and the highlighted row shows what it would apply.
+        if (mSelectedItem == null && !mShown.isEmpty()) mSelectedItem = mShown.get(0);
         if (mAdapter != null) mAdapter.notifyDataSetChanged();
     }
 

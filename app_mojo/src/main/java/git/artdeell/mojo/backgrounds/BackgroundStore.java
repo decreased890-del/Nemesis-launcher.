@@ -239,67 +239,6 @@ public class BackgroundStore {
 
     public static final String ACTION_CHANGED = "git.artdeell.mojo.BACKGROUND_CHANGED";
 
-    /**
-     * Sets the device wallpaper. The image is re-encoded at the exact size of the screen, so the
-     * system does not have to scale it and the wallpaper keeps every pixel of the download.
-     */
-    private static void setDeviceWallpaper(Context context, File file) {
-        try {
-            Bitmap source = BitmapFactory.decodeFile(file.getAbsolutePath());
-            if (source == null) return;
-            android.app.WallpaperManager manager = android.app.WallpaperManager.getInstance(context);
-            android.graphics.Point size = new android.graphics.Point();
-            // The screen size is what the wallpaper has to cover.
-            android.view.WindowManager windowManager =
-                    (android.view.WindowManager) context.getSystemService(Context.WINDOW_SERVICE);
-            if (windowManager != null) windowManager.getDefaultDisplay().getRealSize(size);
-            if (size.x <= 0 || size.y <= 0) {
-                size.x = source.getWidth();
-                size.y = source.getHeight();
-            }
-            Bitmap scaled = scaleToCover(source, size.x, size.y);
-            if (scaled != source) source.recycle();
-            Bitmap output = scaled;
-            if (output.getConfig() != Bitmap.Config.ARGB_8888) {
-                output = scaled.copy(Bitmap.Config.ARGB_8888, false);
-                scaled.recycle();
-            }
-            //noinspection MissingPermission
-            manager.setBitmap(output, null, true,
-                    android.app.WallpaperManager.FLAG_SYSTEM | android.app.WallpaperManager.FLAG_LOCK);
-            output.recycle();
-        } catch (Exception e) {
-            Log.w(TAG, "could not set the device wallpaper", e);
-        }
-    }
-
-    /** Scales the image to cover the screen, keeping its aspect ratio, without upscaling noise. */
-    private static Bitmap scaleToCover(Bitmap source, int width, int height) {
-        if (width <= 0 || height <= 0) return source;
-        float scale = Math.max((float) width / source.getWidth(), (float) height / source.getHeight());
-        int scaledWidth = Math.round(source.getWidth() * scale);
-        int scaledHeight = Math.round(source.getHeight() * scale);
-        Bitmap scaled = Bitmap.createScaledBitmap(source, scaledWidth, scaledHeight, true);
-        int left = Math.max(0, (scaledWidth - width) / 2);
-        int top = Math.max(0, (scaledHeight - height) / 2);
-        if (scaledWidth == width && scaledHeight == height) return scaled;
-        Bitmap cropped = Bitmap.createBitmap(scaled, left, top, Math.min(width, scaledWidth),
-                Math.min(height, scaledHeight));
-        if (cropped != scaled) scaled.recycle();
-        return cropped;
-    }
-
-    /** @return the background as a bitmap, at the size of the screen, or null */
-    public static Bitmap loadCurrentBitmap() {
-        File file = getCurrent();
-        if (file == null) return null;
-        try {
-            return BitmapFactory.decodeFile(file.getAbsolutePath());
-        } catch (RuntimeException | OutOfMemoryError e) {
-            return null;
-        }
-    }
-
     private static String sanitize(String id) {
         if (id == null || id.isEmpty()) return "background_" + System.currentTimeMillis();
         return id.replaceAll("[^A-Za-z0-9_-]", "_");
