@@ -7,25 +7,29 @@ jobs:
   probe:
     runs-on: ubuntu-22.04
     steps:
-      - name: Probe skinmc markup
+      - name: Probe skin sources
         run: |
-          UA="Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36"
+          UA="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36"
           R=""
           add() { R="$R$1%0A"; }
-          curl -sSL -A "$UA" -o /tmp/s.html -w "%{http_code}" "https://skinmc.net/skins?page=1" > /tmp/code.txt
-          add "status=$(cat /tmp/code.txt) size=$(wc -c </tmp/s.html)"
-          # Print a small, readable slice around the first UUID link
-          id=$(grep -oE '/skins/[0-9a-f]{8}-[0-9a-f-]{27}' /tmp/s.html | head -1)
-          add "first-id=$id"
-          # Extract ~600 chars around that link and strip newlines
-          add "CONTEXT: $(python3 - <<PY
-          import re
-          html=open('/tmp/s.html',encoding='utf-8',errors='replace').read()
-          i=html.find('$id')
-          chunk=html[max(0,i-700):i+900]
-          chunk=re.sub(r'\s+',' ',chunk)
-          print(chunk[:1200])
-          PY
-          )"
+          probe() {
+            local name="$1" url="$2"
+            local code size info
+            code=$(curl -sSL -A "$UA" -o /tmp/o.bin -w "%{http_code}" "$url")
+            size=$(wc -c </tmp/o.bin)
+            info=$(head -c 90 /tmp/o.bin | tr '\n' ' ' | tr -d '\r')
+            add "$name -> $code ${size}B | $info"
+          }
+          probe "minecraftskins-top" "https://www.minecraftskins.com/top-skins/?page=1"
+          probe "minecraftskins-popular" "https://www.minecraftskins.com/popular/?page=1"
+          probe "minecraftskins-recent" "https://www.minecraftskins.com/recent/?page=1"
+          probe "minecraftskins-new" "https://www.minecraftskins.com/new-skins/?page=1"
+          probe "minecraftskins-api" "https://www.minecraftskins.com/api/skins?page=1"
+          probe "minecraftskins-sitemap" "https://www.minecraftskins.com/sitemap.xml"
+          probe "skinsmc-api" "https://skinsmc.net/api/skins?page=1"
+          probe "skinmc-html" "https://skinmc.net/skins?page=1"
+          probe "skinmc-html2" "https://skinmc.net/skins?page=2"
+          probe "namemc-popular" "https://namemc.com/minecraft-skins/popular"
+          probe "namemc-library" "https://namemc.com/minecraft-skins/library"
           echo "REPORT:$R"
           echo "::error title=PROBE::$R"
