@@ -65,6 +65,21 @@ public interface ModpackApi {
         });
     }
 
+    /**
+     * Download and install the selected version of a project: modpacks create a new instance,
+     * everything else is installed into the selected instance.
+     * @param modDetail The mod detail data
+     * @param selectedVersion The selected version, or {@link ContentInstaller#VERSION_AUTO} to pick
+     *                        the best version for the selected instance
+     */
+    default void handleInstallation(Context context, ModDetail modDetail, int selectedVersion) {
+        if (modDetail.isModpack) {
+            handleModpackInstallation(context, modDetail, selectedVersion);
+        } else {
+            ContentInstaller.handleInstallation(context, modDetail, selectedVersion);
+        }
+    }
+
     LoaderInstaller installLocalModpack(String modpackName, File modpackFile, String icon) throws IOException;
 
     /**

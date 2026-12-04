@@ -17,6 +17,8 @@ public class ModItem extends ModSource {
     public int modCount;
     /** Screenshot urls, may be null */
     public String[] gallery;
+    /** One of the SearchFilters.CONTENT_* constants */
+    public int contentType;
 
     public ModItem(int apiSource, boolean isModpack, String id, String title, String description, String imageUrl) {
         this.apiSource = apiSource;

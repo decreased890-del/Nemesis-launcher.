@@ -27,6 +27,7 @@ import git.artdeell.mojo.R;
 import git.artdeell.mojo.Tools;
 import git.artdeell.mojo.modding.modpacks.ModpackFormat;
 import git.artdeell.mojo.modding.modpacks.api.CommonApi;
+import git.artdeell.mojo.modding.modpacks.api.ContentInstaller;
 import git.artdeell.mojo.modding.modpacks.api.ModpackApi;
 import git.artdeell.mojo.modding.modpacks.imagecache.ImageReceiver;
 import git.artdeell.mojo.modding.modpacks.imagecache.ModIconCache;
@@ -205,7 +206,9 @@ public class ModDetailFragment extends Fragment {
     private void install(int versionIndex) {
         if (mDetail == null) return;
         if (!ProgressLayout.ensureNoOngoingTasks(requireContext())) return;
-        mApi.handleModpackInstallation(requireContext().getApplicationContext(), mDetail, versionIndex);
+        // The install button installs the best version for the selected instance, unless it is a modpack
+        if (!mDetail.isModpack && versionIndex == 0) versionIndex = ContentInstaller.VERSION_AUTO;
+        mApi.handleInstallation(requireContext().getApplicationContext(), mDetail, versionIndex);
     }
 
     @Override

@@ -207,7 +207,7 @@ public class ModpackVersionsFragment extends Fragment {
     private void install(int versionIndex) {
         if (mDetail == null) return;
         if (!ProgressLayout.ensureNoOngoingTasks(requireContext())) return;
-        mApi.handleModpackInstallation(requireContext().getApplicationContext(), mDetail, versionIndex);
+        mApi.handleInstallation(requireContext().getApplicationContext(), mDetail, versionIndex);
     }
 
     private class Adapter extends BaseAdapter {

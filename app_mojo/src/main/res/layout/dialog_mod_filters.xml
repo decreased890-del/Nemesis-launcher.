@@ -1,11 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Mod(pack) search filters. -->
-<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/search_mod_filters_scroll"
     android:layout_width="wrap_content"
-    android:layout_height="wrap_content">
+    android:layout_height="wrap_content"
+    android:fillViewport="true"
+    android:scrollbars="none">
 
     <LinearLayout
+        android:id="@+id/search_mod_filters_card"
         android:layout_width="238dp"
         android:layout_height="wrap_content"
         android:background="@drawable/bg_dialog_card"
@@ -70,21 +74,16 @@
             android:text="@string/ui_categories"
             android:textSize="10.5sp" />
 
+        <!-- Rows are filled at runtime, they depend on the selected content type. -->
         <LinearLayout
             android:id="@+id/search_mod_category_chips"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="6dp"
-            android:orientation="horizontal" />
-
-        <LinearLayout
-            android:id="@+id/search_mod_category_chips_2"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="5dp"
-            android:orientation="horizontal" />
+            android:orientation="vertical" />
 
         <TextView
+            android:id="@+id/search_mod_modloader_label"
             style="@style/Nemesis.Ui.Label"
             android:layout_marginTop="10dp"
             android:text="@string/ui_modloader"
@@ -144,4 +143,4 @@
                 android:textSize="10.5sp" />
         </LinearLayout>
     </LinearLayout>
-</FrameLayout>
+</ScrollView>

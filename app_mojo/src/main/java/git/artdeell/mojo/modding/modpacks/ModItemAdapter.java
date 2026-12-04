@@ -71,7 +71,8 @@ public class ModItemAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
             mTaskInProgress.cancel(true);
             mTaskInProgress = null;
         }
-        this.mSearchFilters = searchFilters;
+        // The query runs in the background: keep a snapshot so the ui can keep editing its filters
+        this.mSearchFilters = searchFilters.copy();
         this.mLastPage = false;
         mTaskInProgress = new SelfReferencingFuture(new SearchApiTask(mSearchFilters, null))
                 .startOnExecutor(MojoApplication.sExecutorService);

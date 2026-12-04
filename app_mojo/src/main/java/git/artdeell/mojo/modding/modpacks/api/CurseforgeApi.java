@@ -20,6 +20,7 @@ import git.artdeell.mojo.modding.modpacks.api.modloader.FabriclikeLoaderInstalle
 import git.artdeell.mojo.modding.modpacks.api.modloader.ForgelikeLoaderInstaller;
 import git.artdeell.mojo.modding.modpacks.api.modloader.LoaderInstaller;
 import git.artdeell.mojo.modding.modpacks.models.Constants;
+import git.artdeell.mojo.modding.modpacks.models.ContentCategories;
 import git.artdeell.mojo.modding.modpacks.models.CurseManifest;
 import git.artdeell.mojo.modding.modpacks.models.ModDetail;
 import git.artdeell.mojo.modding.modpacks.models.ModItem;
@@ -35,6 +36,8 @@ import java.net.URL;
 import java.net.URLDecoder;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.regex.Pattern;
 import java.util.zip.ZipFile;
 
@@ -47,14 +50,82 @@ public class CurseforgeApi implements ModpackApi{
     private static final int CURSEFORGE_MODPACK_CLASS_ID = 4471;
     // https://api.curseforge.com/v1/categories?gameId=432 and search for "Mods" (case-sensitive)
     private static final int CURSEFORGE_MOD_CLASS_ID = 6;
+    private static final int CURSEFORGE_RESOURCEPACK_CLASS_ID = 12;
+    private static final int CURSEFORGE_WORLD_CLASS_ID = 17;
+    private static final int CURSEFORGE_SHADER_CLASS_ID = 6552;
+    /** Files read for a single project when it is not a modpack */
+    private static final int CURSEFORGE_MAX_PAGES = 3;
     private static final int CURSEFORGE_SORT_RELEVANCY = 1;
     private static final int CURSEFORGE_PAGINATION_SIZE = 50;
     private static final int CURSEFORGE_PAGINATION_END_REACHED = -1;
     private static final int CURSEFORGE_PAGINATION_ERROR = -2;
 
     private final ApiHandler mApiHandler;
+    private final Map<Integer, List<CurseforgeCategory>> mCategoryCache = new HashMap<>();
     public CurseforgeApi(String apiKey) {
         mApiHandler = new ApiHandler("https://api.curseforge.com/v1", apiKey);
+    }
+
+    private static class CurseforgeCategory {
+        int id;
+        String name;
+        String slug;
+    }
+
+    private static int classIdFor(int contentType) {
+        switch (contentType) {
+            case SearchFilters.CONTENT_MOD: return CURSEFORGE_MOD_CLASS_ID;
+            case SearchFilters.CONTENT_RESOURCEPACK: return CURSEFORGE_RESOURCEPACK_CLASS_ID;
+            case SearchFilters.CONTENT_SHADER: return CURSEFORGE_SHADER_CLASS_ID;
+            case SearchFilters.CONTENT_WORLD: return CURSEFORGE_WORLD_CLASS_ID;
+            default: return CURSEFORGE_MODPACK_CLASS_ID;
+        }
+    }
+
+    private static String normalize(String name) {
+        return name == null ? "" : name.toLowerCase(java.util.Locale.ROOT).replaceAll("[^a-z0-9]+", "");
+    }
+
+    /** The categories of a class, fetched once and kept for the lifetime of the api. */
+    private List<CurseforgeCategory> getCategories(int classId) {
+        List<CurseforgeCategory> cached = mCategoryCache.get(classId);
+        if (cached != null) return cached;
+        List<CurseforgeCategory> categories = new ArrayList<>();
+        HashMap<String, Object> params = new HashMap<>();
+        params.put("gameId", CURSEFORGE_MC_GAME_ID);
+        params.put("classId", classId);
+        JsonObject response = mApiHandler.get("categories", params, JsonObject.class);
+        JsonArray data = response == null ? null : response.getAsJsonArray("data");
+        if (data != null) {
+            for (int i = 0; i < data.size(); i++) {
+                JsonObject element = data.get(i).getAsJsonObject();
+                CurseforgeCategory category = new CurseforgeCategory();
+                category.id = element.get("id").getAsInt();
+                category.name = element.get("name").getAsString();
+                JsonElement slug = element.get("slug");
+                category.slug = slug == null || slug.isJsonNull() ? null : slug.getAsString();
+                categories.add(category);
+            }
+        }
+        mCategoryCache.put(classId, categories);
+        return categories;
+    }
+
+    /** @return the id of the first selected category known to CurseForge, or null */
+    private Integer findCategoryId(SearchFilters searchFilters) {
+        if (searchFilters.categories.isEmpty()) return null;
+        List<CurseforgeCategory> categories = getCategories(classIdFor(searchFilters.contentType));
+        for (String key : searchFilters.categories) {
+            String curseforgeName = ContentCategories.curseforgeName(searchFilters.contentType, key);
+            if (curseforgeName == null) continue;
+            String wanted = normalize(curseforgeName);
+            for (CurseforgeCategory category : categories) {
+                if (wanted.equals(normalize(category.name)) || wanted.equals(normalize(category.slug))) {
+                    return category.id;
+                }
+            }
+        }
+        return null;
     }
 
     @Override
@@ -63,13 +134,15 @@ public class CurseforgeApi implements ModpackApi{
 
         HashMap<String, Object> params = new HashMap<>();
         params.put("gameId", CURSEFORGE_MC_GAME_ID);
-        params.put("classId", searchFilters.isModpack ? CURSEFORGE_MODPACK_CLASS_ID : CURSEFORGE_MOD_CLASS_ID);
+        params.put("classId", classIdFor(searchFilters.contentType));
         params.put("searchFilter", searchFilters.name);
         params.put("sortField", CURSEFORGE_SORT_RELEVANCY);
         params.put("sortOrder", "desc");
-        if(searchFilters.mcVersion != null && !searchFilters.mcVersion.isEmpty())
+        if(searchFilters.mcVersion != null && !searchFilters.mcVersion.isEmpty() && !searchFilters.showIncompatible)
             params.put("gameVersion", searchFilters.mcVersion);
-        if(searchFilters.loader != null && !searchFilters.loader.isEmpty()) {
+        Integer categoryId = findCategoryId(searchFilters);
+        if(categoryId != null) params.put("categoryId", categoryId);
+        if(searchFilters.usesLoader() && searchFilters.loader != null && !searchFilters.loader.isEmpty()) {
             Integer modLoaderType = getModLoaderType(searchFilters.loader);
             if(modLoaderType != null) params.put("modLoaderType", modLoaderType);
         }
@@ -91,12 +164,15 @@ public class CurseforgeApi implements ModpackApi{
                 Log.i("CurseforgeApi", "Skipping modpack "+dataElement.get("name").getAsString() + " because curseforge sucks");
                 continue;
             }
+            JsonObject logo = dataElement.getAsJsonObject("logo");
+            JsonElement thumbnailUrl = logo == null ? null : logo.get("thumbnailUrl");
             ModItem modItem = new ModItem(Constants.SOURCE_CURSEFORGE,
                     searchFilters.isModpack,
                     dataElement.get("id").getAsString(),
                     dataElement.get("name").getAsString(),
                     dataElement.get("summary").getAsString(),
-                    dataElement.getAsJsonObject("logo").get("thumbnailUrl").getAsString());
+                    thumbnailUrl == null || thumbnailUrl.isJsonNull() ? null : thumbnailUrl.getAsString());
+            modItem.contentType = searchFilters.contentType;
             JsonArray authors = dataElement.getAsJsonArray("authors");
             if (authors != null && authors.size() != 0) {
                 JsonElement authorName = authors.get(0).getAsJsonObject().get("name");
@@ -104,7 +180,7 @@ public class CurseforgeApi implements ModpackApi{
             }
             JsonElement downloadCount = dataElement.get("downloadCount");
             if (downloadCount != null && !downloadCount.isJsonNull()) modItem.downloads = downloadCount.getAsLong();
-            modItem.loader = findLoader(dataElement);
+            if (searchFilters.usesLoader()) modItem.loader = findLoader(dataElement);
             JsonArray screenshots = dataElement.getAsJsonArray("screenshots");
             if (screenshots != null && screenshots.size() != 0) {
                 String[] urls = new String[screenshots.size()];
@@ -128,8 +204,10 @@ public class CurseforgeApi implements ModpackApi{
     public ModDetail getModDetails(ModItem item) {
         ArrayList<JsonObject> allModDetails = new ArrayList<>();
         int index = 0;
+        int pages = 0;
         while(index != CURSEFORGE_PAGINATION_END_REACHED &&
-                index != CURSEFORGE_PAGINATION_ERROR) {
+                index != CURSEFORGE_PAGINATION_ERROR &&
+                (item.isModpack || pages++ < CURSEFORGE_MAX_PAGES)) {
             index = getPaginatedDetails(allModDetails, index, item.id);
         }
         if(index == CURSEFORGE_PAGINATION_ERROR) return null;
@@ -138,25 +216,39 @@ public class CurseforgeApi implements ModpackApi{
         String[] mcVersionNames = new String[length];
         String[] versionUrls = new String[length];
         String[] hashes = new String[length];
+        String[] fileNames = new String[length];
         String[] dates = new String[length];
         String[] types = new String[length];
         long[] sizes = new long[length];
         long[] versionDownloads = new long[length];
         for(int i = 0; i < allModDetails.size(); i++) {
             JsonObject modDetail = allModDetails.get(i);
-            versionNames[i] = modDetail.get("displayName").getAsString();
+            JsonElement displayName = modDetail.get("displayName");
+            versionNames[i] = displayName == null || displayName.isJsonNull() ? item.title : displayName.getAsString();
+
+            JsonElement fileName = modDetail.get("fileName");
+            fileNames[i] = fileName == null || fileName.isJsonNull() ? null : fileName.getAsString();
 
             JsonElement downloadUrl = modDetail.get("downloadUrl");
-            versionUrls[i] = downloadUrl.getAsString();
+            if (downloadUrl == null || downloadUrl.isJsonNull() || downloadUrl.getAsString().isEmpty()) {
+                // Projects that opted out of the official download endpoint are still on the CDN
+                long fileId = modDetail.get("id").getAsLong();
+                versionUrls[i] = String.format("https://edge.forgecdn.net/files/%s/%s/%s", fileId / 1000, fileId % 1000, fileNames[i]);
+            } else {
+                versionUrls[i] = downloadUrl.getAsString();
+            }
 
+            mcVersionNames[i] = "";
             JsonArray gameVersions = modDetail.getAsJsonArray("gameVersions");
-            for(JsonElement jsonElement : gameVersions) {
-                String gameVersion = jsonElement.getAsString();
-                if(!sMcVersionPattern.matcher(gameVersion).matches()) {
-                    continue;
+            if (gameVersions != null) {
+                for(JsonElement jsonElement : gameVersions) {
+                    String gameVersion = jsonElement.getAsString();
+                    if(!sMcVersionPattern.matcher(gameVersion).matches()) {
+                        continue;
+                    }
+                    mcVersionNames[i] = gameVersion;
+                    break;
                 }
-                mcVersionNames[i] = gameVersion;
-                break;
             }
 
             hashes[i] = getSha1FromModData(modDetail);
@@ -182,6 +274,7 @@ public class CurseforgeApi implements ModpackApi{
         detail.versionTypes = types;
         detail.versionSizes = sizes;
         detail.versionDownloads = versionDownloads;
+        detail.versionFileNames = fileNames;
         if (sizes.length != 0) detail.size = sizes[0];
         return detail;
     }
