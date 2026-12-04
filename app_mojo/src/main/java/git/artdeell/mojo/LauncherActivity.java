@@ -118,7 +118,8 @@ public class LauncherActivity extends BaseActivity {
         public void onFragmentResumed(@NonNull FragmentManager fm, @NonNull Fragment f) {
             if(f instanceof DialogFragment) {
                 // Dialogs float over the current screen: only soften the artwork behind them.
-                mBackgroundBlur.setVisibility(View.VISIBLE);
+                // A background the user downloaded stays sharp, it is the point of the download.
+                if(BackgroundStore.getCurrent() == null) mBackgroundBlur.setVisibility(View.VISIBLE);
                 return;
             }
             updateNavSelection(f);
@@ -312,6 +313,22 @@ public class LauncherActivity extends BaseActivity {
     protected void onStart() {
         super.onStart();
         getSupportFragmentManager().registerFragmentLifecycleCallbacks(mFragmentCallbackListener, true);
+        if(Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            registerReceiver(mBackgroundReceiver, new android.content.IntentFilter(BackgroundStore.ACTION_CHANGED),
+                    Context.RECEIVER_NOT_EXPORTED);
+        } else {
+            registerReceiver(mBackgroundReceiver, new android.content.IntentFilter(BackgroundStore.ACTION_CHANGED));
+        }
+        mBackgroundReceiverRegistered = true;
+    }
+
+    @Override
+    protected void onStop() {
+        super.onStop();
+        if(mBackgroundReceiverRegistered) {
+            unregisterReceiver(mBackgroundReceiver);
+            mBackgroundReceiverRegistered = false;
+        }
     }
 
     @Override
@@ -531,13 +548,14 @@ public class LauncherActivity extends BaseActivity {
         mSidebar.setVisibility(rail ? View.VISIBLE : View.GONE);
 
         int art = modal ? R.drawable.bg_home_hero : artFor(fragment);
-        if(!showCustomBackground()) {
-            mBackgroundArt.setImageResource(art);
-            mBackgroundBlur.setImageResource(blurFor(art));
-        }
-        mBackgroundBlur.setVisibility(isHome || modal ? View.GONE : View.VISIBLE);
         mBackgroundScrim.setVisibility(isHome ? View.VISIBLE : View.GONE);
         mBackgroundDim.setVisibility(modal ? View.VISIBLE : View.GONE);
+        if(!showCustomBackground()) {
+            mBackgroundArt.setImageResource(art);
+            mBackgroundArt.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            mBackgroundBlur.setImageResource(blurFor(art));
+            mBackgroundBlur.setVisibility(isHome || modal ? View.GONE : View.VISIBLE);
+        }
 
         // Screens with their own header take the whole window, the rest sit next to the rail.
         ConstraintLayout root = findViewById(R.id.mojo_root);
@@ -586,6 +604,18 @@ public class LauncherActivity extends BaseActivity {
         mBackgroundBlur.setVisibility(View.GONE);
         return true;
     }
+
+    /* The backgrounds library broadcasts when the applied background changes. */
+    private final android.content.BroadcastReceiver mBackgroundReceiver = new android.content.BroadcastReceiver() {
+        @Override
+        public void onReceive(Context context, Intent intent) {
+            mCustomBackground = null;
+            mCustomBackgroundFile = null;
+            Fragment current = getCurrentFragment();
+            if(current != null) updateChrome(current);
+        }
+    };
+    private boolean mBackgroundReceiverRegistered;
 
     private int dp(int value) {
         return (int) (value * getResources().getDisplayMetrics().density + 0.5f);

@@ -1,7 +1,10 @@
 package git.artdeell.mojo.backgrounds;
 
+import org.json.JSONArray;
+import org.json.JSONObject;
+
 import java.io.IOException;
-import java.net.URLEncoder;
+import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -40,17 +43,25 @@ public class WallsflowProvider {
      * @param page 1-based page of the tag listing
      * @param query search text, empty for the whole tag
      * @return the wallpapers of the page, never null
+     * @throws IOException when the site could not be read and the bundled catalog is empty too
      */
     public List<Wallpaper> load(int page, String query) throws IOException {
+        // The site sits behind a bot challenge that some networks do not pass, so the bundled
+        // catalog is the floor: the library is never empty, only older than the live page.
+        List<Wallpaper> items = new ArrayList<>(getCatalog());
         String url = TAGS;
         if (page > 1) url += "?page=" + page;
-        String html = getHtml(url);
-        if (html == null && page > 1) {
-            // The tag page may ignore paging entirely; the first page is then the honest answer.
-            html = getHtml(TAGS);
+        String html = null;
+        try {
+            html = getHtml(url);
+            if (html != null && !isWallpaperPage(html)) html = null;
+        } catch (IOException ignored) {
+            // offline or throttled: the bundled catalog is used
         }
-        if (html == null) throw new IOException("wallsflow.com did not return the tag page");
-        List<Wallpaper> items = parse(html);
+        if (html != null) {
+            List<Wallpaper> parsed = parse(html);
+            if (!parsed.isEmpty()) items = parsed;
+        }
         if (query != null && !query.trim().isEmpty()) {
             String needle = query.trim().toLowerCase();
             List<Wallpaper> filtered = new ArrayList<>();
@@ -59,8 +70,54 @@ public class WallsflowProvider {
                     filtered.add(wallpaper);
                 }
             }
-            return filtered;
+            items = filtered;
         }
+        if (page > 1) {
+            // The bundled catalog has no pages of its own: only the first page is served from it.
+            if (html == null) return new ArrayList<>();
+        }
+        if (items.isEmpty() && html == null) throw new IOException("wallsflow.com is not reachable");
+        return items;
+    }
+
+    /** @return true when the body really is a wallpaper listing and not the bot challenge page */
+    private static boolean isWallpaperPage(String html) {
+        return html != null && html.contains("/live-wallpapers/") && html.contains("cloud.wallsflow.com");
+    }
+
+    private static final String CATALOG = "backgrounds/wallsflow_minecraft.json";
+    private static List<Wallpaper> sCatalog;
+
+    /** Reads the bundled catalog of minecraft wallpapers, newest first. */
+    public static synchronized List<Wallpaper> getCatalog() {
+        if (sCatalog != null) return sCatalog;
+        List<Wallpaper> items = new ArrayList<>();
+        android.content.Context context = git.artdeell.mojo.utils.lifecycle.ContextExecutor.getContext();
+        if (context == null) return items;
+        try (InputStream inputStream = context.getAssets().open(CATALOG)) {
+            java.io.ByteArrayOutputStream buffer = new java.io.ByteArrayOutputStream();
+            byte[] chunk = new byte[8192];
+            int read;
+            while ((read = inputStream.read(chunk)) != -1) buffer.write(chunk, 0, read);
+            JSONArray array = new JSONArray(new String(buffer.toByteArray(), "UTF-8"));
+            for (int i = 0; i < array.length(); i++) {
+                JSONObject entry = array.getJSONObject(i);
+                String month = entry.optString("month");
+                String hash = entry.optString("hash");
+                String file = entry.optString("file");
+                String cloud = "https://cloud.wallsflow.com/posts/" + month + "/";
+                String still = cloud + hash + "_" + file + ".webp";
+                String thumb = cloud + "thumbs/" + hash + "_" + file + ".webp";
+                Wallpaper wallpaper = new Wallpaper(entry.optString("id"), entry.optString("title"),
+                        thumb, still, null,
+                        BASE + "/live-wallpapers/" + entry.optString("category") + "/"
+                                + entry.optString("id") + "-" + entry.optString("slug") + ".html");
+                items.add(wallpaper);
+            }
+        } catch (Exception e) {
+            // An unreadable catalog is not fatal: the live page still fills the grid.
+        }
+        sCatalog = items;
         return items;
     }
 
