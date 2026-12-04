@@ -321,7 +321,8 @@ public class BackgroundsFragment extends Fragment {
         }
         mPreviewName.setText(wallpaper.title == null ? wallpaper.id : wallpaper.title);
         mOpenPageButton.setVisibility(View.VISIBLE);
-        mLiveBadge.setVisibility(View.GONE);
+        // Say live as soon as it is known; loadDetails confirms it for the cards that need a page.
+        mLiveBadge.setVisibility(wallpaper.videoUrl != null ? View.VISIBLE : View.GONE);
         updateMeta(wallpaper);
         mPreview.setImageDrawable(null);
         if (wallpaper.stillUrl != null) {
