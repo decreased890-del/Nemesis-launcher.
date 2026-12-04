@@ -7,27 +7,40 @@ jobs:
   probe:
     runs-on: ubuntu-22.04
     steps:
-      - name: Probe wallsflow access
+      - name: Verify wallsflow stills
         run: |
-          UA="Mozilla/5.0 (Linux; Android 13; SM-X700) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36"
           R=""
           add() { R="$R$1%0A"; }
-          t() { # name url [extra headers...]
-            local name="$1"; local url="$2"; shift 2
-            local out code
-            out=$(curl -sSL -A "$UA" "$@" -o /tmp/p.html -w "%{http_code}" "$url")
-            local size=$(wc -c </tmp/p.html)
-            local chal=$(grep -qiE "just a moment|cf-challenge|challenge-platform|Enable JavaScript" /tmp/p.html && echo CHALLENGE || echo plain)
-            add "$name -> $code ${size}B $chal"
-          }
-          t "tags" "https://wallsflow.com/tags/minecraft/"
-          t "tags+hdr" "https://wallsflow.com/tags/minecraft/" -H "Accept: text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8" -H "Accept-Language: en-US,en;q=0.9" -H "Sec-Fetch-Site: none" -H "Sec-Fetch-Mode: navigate" -H "Sec-Fetch-User: ?1" -H "Sec-Fetch-Dest: document" -H "Upgrade-Insecure-Requests: 1"
-          t "tags-www" "https://www.wallsflow.com/tags/minecraft/"
-          t "cat" "https://wallsflow.com/live-wallpapers/games/minecraft/"
-          t "home" "https://wallsflow.com/"
-          t "detail" "https://wallsflow.com/live-wallpapers/games/minecraft/1977-misty-minecraft-lagoon-spire.html"
-          t "sitemap" "https://wallsflow.com/sitemap.xml"
-          t "cloud-thumb" "https://cloud.wallsflow.com/posts/2026-12/thumbs/f0094a0a36_photon-shader-minecraft-montains-wallsflow-com.webp"
-          t "cloud-full" "https://cloud.wallsflow.com/posts/2026-12/f0094a0a36_photon-shader-minecraft-montains-wallsflow-com.webp"
+          list="
+          2026-12|f0094a0a36|photon-shader-minecraft-montains-wallsflow-com|Misty Minecraft Lagoon Spire
+          2026-11|952986d4b5|autumn-bliss-wallsflow-com|Autumn Bliss
+          2026-11|cd3e0dfe86|minecraft-video-wallsflow-com|Minecraft Autumn Cafe by the Window
+          2026-11|879d51a2b7|holidaycraft-s2-wallsflow-com|Minecraft Winter Campfire Gathering
+          2026-11|b87e7304d5|minecraft-mc-wallsflow-com|Minecraft Campfire in the Cherry Grove
+          2026-11|ad3cf4f38d|minecraft-wallsflow-com|Minecraft Bedroom with a Gramophone
+          2026-11|91502e6e3c|minecraft-cat-wallsflow-com|Cat by a Frozen Lake Campfire
+          2026-11|8d7ae05e44|minecraft-wallsflow-com|Minecraft Lantern Pond at Dusk
+          2026-11|f7e83b05ca|sakura-forest-in-mincraft-wallsflow-com|Sakura Forest in Minecraft
+          2026-10|1dab2c16a3|minecraft-sakura-spring-wallsflow-com|Minecraft Cherry Grove Sunset Lake
+          2026-10|8a4b663022|porche-minecraft-wallsflow-com|Porsche 911 in a Minecraft Forest
+          2026-09|a947345ab9|mitsubishi-eclipse-x-minecraft-live-wallpaper-wallsflow-com|Mitsubishi Eclipse X Minecraft
+          2026-09|eede1917c8|minecraft-lantern-garden-night-live-wallpaper-wallsflow-com|Minecraft Lantern Garden at Night
+          2026-12|faaae71734|wallpaper-wallsflow-com|Red-Haired Girl in a Wildflower Field
+          2026-12|ef7b5731c7|drifting-away-by-visualdon-wallsflow-com|Bed Adrift on a Moonlit Sea
+          2026-12|4ad9f0c654|world-of-warcraft-magtheridon-wallsflow-com|Chained Magtheridon Amid Fel Fire
+          2026-12|758e98957c|power-winter-doomer-wallsflow-com|Power by a Snowy Shuttered Kiosk
+          "
+          echo "$list" | while IFS='|' read -r month hash slug title; do
+            [ -z "$hash" ] && continue
+            u="https://cloud.wallsflow.com/posts/$month/$hash\_$slug.webp"
+            t="https://cloud.wallsflow.com/posts/$month/thumbs/$hash\_$slug.webp"
+            fc=$(curl -sSL -o /tmp/f.bin -w "%{http_code}" "$u")
+            ts=$(wc -c </tmp/f.bin)
+            dims=$(identify -format '%wx%h' /tmp/f.bin 2>/dev/null)
+            tc=$(curl -sSL -r 0-64 -o /tmp/t.bin -w "%{http_code}" "$t")
+            echo "RESULT $hash full=$fc ${ts}B $dims thumb=$tc" >> /tmp/rep.txt
+          done
+          cat /tmp/rep.txt | sed 's/^/ /' > /dev/null
+          while read -r line; do add "$line"; done < /tmp/rep.txt
           echo "REPORT:$R"
           echo "::error title=PROBE::$R"
