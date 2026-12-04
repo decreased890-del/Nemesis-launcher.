@@ -10,7 +10,9 @@ import java.io.*;
 import java.util.*;
 
 import android.os.*;
+import android.view.*;
 
+import git.artdeell.mojo.R;
 import git.artdeell.mojo.Tools;
 
 public class FileListView extends LinearLayout
@@ -117,7 +119,7 @@ public class FileListView extends LinearLayout
                     fullPath = path;
 
                     File[] listFile = path.listFiles();
-                    FileListAdapter fileAdapter = new FileListAdapter(context);
+                    EntryAdapter fileAdapter = new EntryAdapter(context);
                     if(!path.equals(lockPath)){
                         fileAdapter.add(new File(path, ".."));
                     }
@@ -185,5 +187,64 @@ public class FileListView extends LinearLayout
 
     public void setShowFolders(boolean showFolders){
         this.showFolders = showFolders;
+    }
+
+    /** Row of the folder browser: icon, name and the number of items (folders) or the size (files). */
+    private static class EntryAdapter extends BaseAdapter {
+        private final Context context;
+        private final ArrayList<File> files = new ArrayList<>();
+
+        EntryAdapter(Context context) {
+            this.context = context;
+        }
+
+        void add(File file) {
+            files.add(file);
+        }
+
+        @Override
+        public int getCount() {
+            return files.size();
+        }
+
+        @Override
+        public Object getItem(int position) {
+            return files.get(position);
+        }
+
+        @Override
+        public long getItemId(int position) {
+            return position;
+        }
+
+        @Override
+        public View getView(int position, View convertView, ViewGroup parent) {
+            View view = convertView;
+            if (view == null) {
+                view = LayoutInflater.from(context).inflate(R.layout.item_storage_entry, parent, false);
+            }
+            File file = files.get(position);
+            boolean directory = file.isDirectory();
+            ((TextView) view.findViewById(R.id.entry_name)).setText(file.getName());
+            ((ImageView) view.findViewById(R.id.entry_icon)).setImageResource(
+                    directory ? R.drawable.ic_ui_folder_outline : R.drawable.ic_ui_file);
+            String meta;
+            if (directory) {
+                File[] children = file.listFiles();
+                int count = children == null ? 0 : children.length;
+                meta = file.getName().equals("..") ? "" : count + " items";
+            } else {
+                meta = formatSize(file.length());
+            }
+            ((TextView) view.findViewById(R.id.entry_meta)).setText(meta);
+            return view;
+        }
+
+        private static String formatSize(long bytes) {
+            if (bytes < 1024) return bytes + " B";
+            if (bytes < 1024 * 1024) return String.format(Locale.US, "%.1f KB", bytes / 1024f);
+            if (bytes < 1024L * 1024 * 1024) return String.format(Locale.US, "%.1f MB", bytes / (1024f * 1024f));
+            return String.format(Locale.US, "%.1f GB", bytes / (1024f * 1024f * 1024f));
+        }
     }
 }

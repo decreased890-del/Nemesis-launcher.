@@ -3,7 +3,7 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
-    android:layout_height="30dp"
+    android:layout_height="22dp"
     android:background="?attr/selectableItemBackground"
     android:clickable="true"
     android:focusable="true"
@@ -14,23 +14,25 @@
 
     <ImageView
         android:id="@+id/entry_icon"
-        android:layout_width="15dp"
-        android:layout_height="15dp"
+        android:layout_width="13dp"
+        android:layout_height="13dp"
         android:layout_marginStart="2dp"
         android:contentDescription="@null"
         android:scaleType="fitCenter"
-        android:src="@drawable/ic_ui_folder_outline" />
+        android:src="@drawable/ic_ui_folder_outline"
+        android:tint="@color/ui_green_text" />
 
     <TextView
         android:id="@+id/entry_name"
         style="@style/Nemesis.Ui.Body"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:layout_marginStart="10dp"
+        android:layout_marginStart="9dp"
         android:layout_weight="1"
         android:ellipsize="end"
+        android:includeFontPadding="false"
         android:singleLine="true"
-        android:textSize="10.5sp"
+        android:textSize="10sp"
         tools:text="instances" />
 
     <TextView
@@ -39,7 +41,8 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginStart="8dp"
+        android:includeFontPadding="false"
         android:textColor="@color/ui_text_secondary"
-        android:textSize="9.5sp"
+        android:textSize="8.5sp"
         tools:text="12 folders" />
 </LinearLayout>

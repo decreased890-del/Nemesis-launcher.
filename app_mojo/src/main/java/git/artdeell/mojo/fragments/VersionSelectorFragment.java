@@ -9,7 +9,6 @@ import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.BaseAdapter;
-import android.widget.CheckBox;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ListView;
@@ -43,15 +42,20 @@ public class VersionSelectorFragment extends Fragment {
     public static final String RESULT_ID = "id";
     public static final String RESULT_SNAPSHOT = "snapshot";
 
+    private static final int GROUP_ALL = -1;
     private static final int GROUP_INSTALLED = 0;
     private static final int GROUP_RELEASE = 1;
     private static final int GROUP_SNAPSHOT = 2;
     private static final int GROUP_OLD_BETA = 3;
     private static final int GROUP_OLD_ALPHA = 4;
 
+    private static final int[] CHIP_GROUPS = {
+            GROUP_ALL, GROUP_INSTALLED, GROUP_RELEASE, GROUP_SNAPSHOT, GROUP_OLD_BETA, GROUP_OLD_ALPHA
+    };
+
     private static final int[] CHIP_LABELS = {
-            R.string.ui_chip_installed, R.string.ui_chip_releases, R.string.ui_chip_snapshots,
-            R.string.ui_chip_old_beta, R.string.ui_chip_old_alpha
+            R.string.ui_chip_all, R.string.ui_chip_installed, R.string.ui_chip_releases,
+            R.string.ui_chip_snapshots, R.string.ui_chip_old_beta, R.string.ui_chip_old_alpha
     };
 
     private static final class VersionItem {
@@ -69,12 +73,14 @@ public class VersionSelectorFragment extends Fragment {
     private final List<VersionItem> mItems = new ArrayList<>();
     private final List<VersionItem> mShown = new ArrayList<>();
     private final List<TextView> mChips = new ArrayList<>();
-    private int mChip = GROUP_RELEASE;
+    private int mChip = GROUP_ALL;
     private String mQuery = "";
     private String mSelected;
     private String mRequestKey;
     private ListView mList;
     private Adapter mAdapter;
+    private VersionItem mSelectedItem;
+    private VersionItem mLatestRelease;
 
     public VersionSelectorFragment() {
         super(R.layout.fragment_version_selector);
@@ -88,17 +94,21 @@ public class VersionSelectorFragment extends Fragment {
         mRequestKey = arguments == null ? null : arguments.getString(ARG_REQUEST_KEY);
         mSelected = arguments == null ? null : arguments.getString(ARG_SELECTED);
 
-        view.findViewById(R.id.version_selector_back).setOnClickListener(v ->
+        view.findViewById(R.id.version_selector_cancel).setOnClickListener(v ->
                 Tools.removeCurrentFragment(requireActivity()));
+        view.findViewById(R.id.version_selector_select).setOnClickListener(v -> {
+            if (mSelectedItem != null) select(mSelectedItem);
+        });
 
         loadItems(hideCustom);
 
         LinearLayout chipRow = view.findViewById(R.id.version_selector_chips);
         LayoutInflater inflater = LayoutInflater.from(requireContext());
-        for (int group = 0; group < CHIP_LABELS.length; group++) {
+        for (int index = 0; index < CHIP_LABELS.length; index++) {
+            int group = CHIP_GROUPS[index];
             if (group == GROUP_INSTALLED && !hasGroup(GROUP_INSTALLED)) continue;
             TextView chip = (TextView) inflater.inflate(R.layout.item_filter_chip, chipRow, false);
-            chip.setText(CHIP_LABELS[group]);
+            chip.setText(CHIP_LABELS[index]);
             chip.setTag(group);
             chip.setOnClickListener(v -> {
                 mChip = (int) v.getTag();
@@ -108,13 +118,16 @@ public class VersionSelectorFragment extends Fragment {
             chipRow.addView(chip);
             mChips.add(chip);
         }
-        // The picker opens on the release list, like the design does
         updateChips();
 
         mList = view.findViewById(R.id.version_selector_list);
         mAdapter = new Adapter();
         mList.setAdapter(mAdapter);
-        mList.setOnItemClickListener((parent, v, position, id) -> select(mShown.get(position)));
+        mList.setOnItemClickListener((parent, v, position, id) -> {
+            // A tap highlights the version; the Select button confirms it.
+            mSelectedItem = mShown.get(position);
+            mAdapter.notifyDataSetChanged();
+        });
 
         EditText search = view.findViewById(R.id.version_selector_search);
         search.addTextChangedListener(new TextWatcher() {
@@ -167,7 +180,17 @@ public class VersionSelectorFragment extends Fragment {
                     // keep an empty date
                 }
             }
-            mItems.add(new VersionItem(version.id, date, group));
+            VersionItem item = new VersionItem(version.id, date, group);
+            mItems.add(item);
+            if (group == GROUP_RELEASE && mLatestRelease == null) mLatestRelease = item;
+        }
+        if (mSelected != null) {
+            for (VersionItem item : mItems) {
+                if (item.id.equals(mSelected)) {
+                    mSelectedItem = item;
+                    break;
+                }
+            }
         }
     }
 
@@ -186,7 +209,7 @@ public class VersionSelectorFragment extends Fragment {
         mShown.clear();
         String query = mQuery == null ? "" : mQuery.trim().toLowerCase(Locale.ROOT);
         for (VersionItem item : mItems) {
-            if (item.group != mChip) continue;
+            if (mChip != GROUP_ALL && item.group != mChip) continue;
             if (!query.isEmpty() && !item.id.toLowerCase(Locale.ROOT).contains(query)) continue;
             mShown.add(item);
         }
@@ -228,7 +251,17 @@ public class VersionSelectorFragment extends Fragment {
             VersionItem item = mShown.get(position);
             ((TextView) view.findViewById(R.id.version_row_id)).setText(item.id);
             ((TextView) view.findViewById(R.id.version_row_date)).setText(item.date);
-            ((CheckBox) view.findViewById(R.id.version_row_radio)).setChecked(item.id.equals(mSelected));
+            TextView badge = view.findViewById(R.id.version_row_badge);
+            if (item == mLatestRelease) {
+                badge.setText(R.string.ui_version_latest_release);
+                badge.setVisibility(View.VISIBLE);
+            } else if (item.group == GROUP_SNAPSHOT) {
+                badge.setText(R.string.ui_chip_snapshots);
+                badge.setVisibility(View.VISIBLE);
+            } else {
+                badge.setVisibility(View.GONE);
+            }
+            view.setSelected(item == mSelectedItem);
             return view;
         }
     }

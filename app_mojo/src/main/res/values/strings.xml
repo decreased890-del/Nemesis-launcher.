@@ -109,6 +109,7 @@
     <string name="ui_chip_old_beta">Old Beta</string>
     <string name="ui_chip_old_alpha">Old Alpha</string>
     <string name="ui_chip_installed">Installed</string>
+    <string name="ui_version_latest_release">Latest Release</string>
     <string name="ui_search_modpacks">Search modpacks...</string>
     <string name="ui_search_mods">Search mods...</string>
     <string name="ui_chip_all">All</string>

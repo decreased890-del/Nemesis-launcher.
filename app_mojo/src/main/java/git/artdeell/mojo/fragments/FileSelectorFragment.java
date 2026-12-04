@@ -59,22 +59,9 @@ public class FileSelectorFragment extends Fragment {
         mFileListView.setDialogTitleListener((title)->mFilePathView.setText(removeLockPath(title)));
         mFileListView.refreshPath();
 
-        mCreateFolderButton.setOnClickListener(v -> {
-            final EditText editText = new EditText(getContext());
-            new AlertDialog.Builder(getContext())
-                    .setTitle(R.string.folder_dialog_insert_name)
-                    .setView(editText)
-                    .setNegativeButton(android.R.string.cancel, null)
-                    .setPositiveButton(R.string.folder_dialog_create, (dialog, which) -> {
-                        File folder = new File(mFileListView.getFullPath(), editText.getText().toString());
-                        boolean success = folder.mkdir();
-                        if(success){
-                            mFileListView.listFileAt(new File(mFileListView.getFullPath(),editText.getText().toString()));
-                        }else{
-                            mFileListView.refreshPath();
-                        }
-                    }).show();
-        });
+        mCreateFolderButton.setOnClickListener(v -> showNewFolderDialog());
+        view.findViewById(R.id.file_selector_cancel).setOnClickListener(
+                v -> Tools.removeCurrentFragment(requireActivity()));
 
         mSelectFolderButton.setOnClickListener(v -> {
             ExtraCore.setValue(ExtraConstants.FILE_SELECTOR, removeLockPath(mFileListView.getFullPath().getAbsolutePath()));
@@ -88,6 +75,25 @@ public class FileSelectorFragment extends Fragment {
                 Tools.removeCurrentFragment(requireActivity());
             }
         });
+    }
+
+    private void showNewFolderDialog() {
+        View content = getLayoutInflater().inflate(R.layout.dialog_new_folder, null);
+        EditText name = content.findViewById(R.id.new_folder_name);
+        AlertDialog dialog = new AlertDialog.Builder(requireContext())
+                .setView(content)
+                .create();
+        content.findViewById(R.id.new_folder_cancel).setOnClickListener(v -> dialog.dismiss());
+        content.findViewById(R.id.new_folder_create).setOnClickListener(v -> {
+            File folder = new File(mFileListView.getFullPath(), name.getText().toString());
+            if (folder.mkdir()) {
+                mFileListView.listFileAt(folder);
+            } else {
+                mFileListView.refreshPath();
+            }
+            dialog.dismiss();
+        });
+        dialog.show();
     }
 
     private String removeLockPath(String path){
