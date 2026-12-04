@@ -37,10 +37,7 @@ import git.artdeell.mojo.utils.GpuUtils;
 /** Miscellaneous tab of the settings screen. */
 public class LauncherPreferenceMiscellaneousFragment extends SettingsTabFragment {
 
-    private Row mMicrophone, mNotifications, mMigration, mClearMetadata, mClearPartfiles;
-    private TextView mDownloadSourceSubtitle;
-    private boolean mHasPartfiles;
-
+    private Row mMicrophone, mNotifications;
     private final ActivityResultLauncher<Uri> mMigrateLauncher = registerForActivityResult(
             new ActivityResultContracts.OpenDocumentTree(), (Uri uri) -> {
                 if (uri != null) {
@@ -67,46 +64,31 @@ public class LauncherPreferenceMiscellaneousFragment extends SettingsTabFragment
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
         LinearLayout col1 = view.findViewById(R.id.settings_misc_col1);
-        LinearLayout col2 = view.findViewById(R.id.settings_misc_col2);
         LinearLayout col3 = view.findViewById(R.id.settings_misc_col3);
 
-        // Column 1
+        // General
         addCardToggle(col1, R.string.ui_settings_verify_game_files, "checkGameFiles", true);
         addCardToggle(col1, R.string.ui_settings_rapid_start, "fastStartupCheck", true);
-        Row downloadSource = addCardToggle(col1, R.string.ui_settings_download_source,
-                "bmclapi".equals(prefs().getString("downloadSource", "default")), (button, checked) -> {
-                    prefs().edit().putString("downloadSource", checked ? "bmclapi" : "default").apply();
+        addDropdown(col1, R.string.ui_settings_download_source,
+                new String[]{getString(R.string.ui_settings_download_source_default),
+                        getString(R.string.ui_settings_download_source_bmclapi)},
+                new String[]{"default", "bmclapi"},
+                prefs().getString("downloadSource", "default"),
+                value -> {
+                    prefs().edit().putString("downloadSource", value).apply();
                     reloadPreferences();
-                    updateDownloadSourceSubtitle();
                 });
-        mDownloadSourceSubtitle = downloadSource.view.findViewById(R.id.row_subtitle);
-        updateDownloadSourceSubtitle();
         addCardToggle(col1, R.string.ui_settings_verify_manifest, "verifyManifest", true);
         mMicrophone = addCardToggle(col1, R.string.ui_settings_microphone, false, (button, checked) -> {
             if (checked) getLauncherActivity().askForPermission(23, Manifest.permission.RECORD_AUDIO);
             button.postDelayed(this::refreshStates, 300);
         });
-        mMigration = addCardToggle(col1, R.string.ui_settings_data_migration, false, (button, checked) -> {
-            if (!checked) return;
-            if (!ProgressLayout.ensureNoOngoingTasks(requireContext())) {
-                mMigration.setCheckedSilently(false);
-                return;
-            }
+        addAction(col1, R.string.ui_settings_data_migration, null, v -> {
+            if (!ProgressLayout.ensureNoOngoingTasks(requireContext())) return;
             mMigrateLauncher.launch(null);
         });
-
-        // Column 2
-        addCardToggle(col2, R.string.ui_settings_force_english, "force_english", false);
-        mNotifications = addCardToggle(col2, R.string.ui_settings_notifications, false, (button, checked) -> {
-            if (checked) getLauncherActivity().askForPermission(33, Manifest.permission.POST_NOTIFICATIONS);
-            button.postDelayed(this::refreshStates, 300);
-        });
-        mClearMetadata = addCardToggle(col2, R.string.ui_settings_clear_metadata, false, (button, checked) -> {
-            if (!checked) return;
-            if (!ProgressLayout.ensureNoOngoingTasks(requireContext())) {
-                mClearMetadata.setCheckedSilently(false);
-                return;
-            }
+        addButtonRow(col1, R.string.ui_settings_clear_metadata, v -> {
+            if (!ProgressLayout.ensureNoOngoingTasks(requireContext())) return;
             MojoApplication.sExecutorService.submit(() -> {
                 try {
                     FileUtils.deleteDirectory(new File(Tools.DIR_CACHE, "string_cache"));
@@ -114,18 +96,11 @@ public class LauncherPreferenceMiscellaneousFragment extends SettingsTabFragment
                     Tools.showErrorRemote(requireActivity(), R.string.preference_metadata_clear_fail, e);
                     return;
                 }
-                Tools.runOnUiThread(() -> {
-                    Toast.makeText(requireActivity(), R.string.preference_metadata_clear_complete, Toast.LENGTH_LONG).show();
-                    refreshStates();
-                });
+                Tools.runOnUiThread(() -> Toast.makeText(requireActivity(),
+                        R.string.preference_metadata_clear_complete, Toast.LENGTH_LONG).show());
             });
-        });
-        mClearPartfiles = addCardToggle(col2, R.string.ui_settings_clear_partfiles, false, (button, checked) -> {
-            if (!checked) return;
-            if (!ProgressLayout.ensureNoOngoingTasks(requireContext())) {
-                mClearPartfiles.setCheckedSilently(false);
-                return;
-            }
+        }, R.string.ui_settings_clear_partfiles, v -> {
+            if (!ProgressLayout.ensureNoOngoingTasks(requireContext())) return;
             MojoApplication.sExecutorService.execute(() -> {
                 ProgressLayout.setProgress(ProgressLayout.DATA_MIGRATION, 0, R.string.clean_partfiles_wait);
                 try {
@@ -134,22 +109,22 @@ public class LauncherPreferenceMiscellaneousFragment extends SettingsTabFragment
                     Tools.showErrorRemote(e);
                 }
                 ProgressLayout.clearProgress(ProgressLayout.DATA_MIGRATION);
-                Tools.runOnUiThread(this::refreshStates);
             });
         });
-        addCardToggle(col2, R.string.ui_settings_show_memory_warning, "showMemoryWarning", true);
-        addCardToggle(col2, R.string.ui_settings_disable_blocklist, "disableServerBlocklist", true);
+        addCardToggle(col1, R.string.ui_settings_show_memory_warning, "showMemoryWarning", true);
+        addCardToggle(col1, R.string.ui_settings_disable_blocklist, "disableServerBlocklist", true);
+        addCardToggle(col1, R.string.ui_settings_force_english, "force_english", false);
+        mNotifications = addCardToggle(col1, R.string.ui_settings_notifications, false, (button, checked) -> {
+            if (checked) getLauncherActivity().askForPermission(33, Manifest.permission.POST_NOTIFICATIONS);
+            button.postDelayed(this::refreshStates, 300);
+        });
         File storageRoot = Tools.getStorageRoot(requireContext());
-        addAction(col2, R.string.ui_settings_game_folder,
+        addAction(col1, R.string.ui_settings_game_folder,
                 storageRoot == null ? null : storageRoot.getName(),
                 v -> startActivity(new Intent(requireContext(), StorageFolderActivity.class)
                         .putExtra(StorageFolderActivity.EXTRA_RESTART, true)));
 
-        // Column 3
-        View experimental = LayoutInflater.from(requireContext())
-                .inflate(R.layout.item_settings_card_title, col3, false);
-        ((TextView) experimental.findViewById(R.id.row_title)).setText(R.string.ui_settings_experimental);
-        col3.addView(experimental);
+        // Experimental
         addCardToggle(col3, R.string.ui_settings_shader_dump, "dump_shaders", false);
         addCardToggle(col3, R.string.ui_settings_big_core, "bigCoreAffinity", false);
         boolean adreno = GpuUtils.getGlInfo().isAdreno();
@@ -157,13 +132,6 @@ public class LauncherPreferenceMiscellaneousFragment extends SettingsTabFragment
         addCardToggle(col3, R.string.ui_settings_force_opensl, "alsoftForceOpenSL", false);
         addCardToggle(col3, R.string.ui_settings_ubwc, "ubwcWorkaround", false).setVisible(adreno);
 
-        MojoApplication.sExecutorService.execute(() -> {
-            double size = Downloader.calculateCacheSizeMegabytes();
-            Tools.runOnUiThread(() -> {
-                mHasPartfiles = size > 0;
-                refreshStates();
-            });
-        });
         refreshStates();
     }
 
@@ -177,22 +145,11 @@ public class LauncherPreferenceMiscellaneousFragment extends SettingsTabFragment
         return (LauncherActivity) requireActivity();
     }
 
-    private void updateDownloadSourceSubtitle() {
-        if (mDownloadSourceSubtitle == null) return;
-        mDownloadSourceSubtitle.setVisibility(View.VISIBLE);
-        mDownloadSourceSubtitle.setText("bmclapi".equals(prefs().getString("downloadSource", "default"))
-                ? R.string.ui_settings_download_source_bmclapi
-                : R.string.ui_settings_download_source_default);
-    }
-
     /** Syncs the cards whose state is not stored in the preferences. */
     private void refreshStates() {
         if (mMicrophone == null) return;
         LauncherActivity activity = getLauncherActivity();
         mMicrophone.setCheckedSilently(activity.checkForPermission(23, Manifest.permission.RECORD_AUDIO));
         mNotifications.setCheckedSilently(activity.checkForPermission(33, Manifest.permission.POST_NOTIFICATIONS));
-        mMigration.setCheckedSilently(false);
-        mClearMetadata.setCheckedSilently(new File(Tools.DIR_CACHE, "string_cache").exists());
-        mClearPartfiles.setCheckedSilently(mHasPartfiles);
     }
 }

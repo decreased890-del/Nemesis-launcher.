@@ -3,7 +3,7 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
-    android:layout_height="37dp"
+    android:layout_height="28dp"
     android:gravity="center_vertical"
     android:orientation="horizontal">
 
@@ -14,25 +14,27 @@
         android:layout_height="wrap_content"
         android:layout_weight="1"
         android:ellipsize="end"
+        android:includeFontPadding="false"
         android:maxLines="1"
-        android:textSize="11sp"
+        android:textSize="10sp"
         tools:text="Resolution scale" />
 
     <androidx.appcompat.widget.AppCompatSeekBar
         android:id="@+id/row_seekbar"
         style="@style/Nemesis.Ui.Slider"
-        android:layout_width="176dp"
+        android:layout_width="150dp"
         android:layout_height="wrap_content"
-        android:layout_marginStart="12dp" />
+        android:layout_marginStart="10dp" />
 
     <TextView
         android:id="@+id/row_value"
         style="@style/Nemesis.Ui.Body"
-        android:layout_width="50dp"
+        android:layout_width="46dp"
         android:layout_height="wrap_content"
-        android:layout_marginStart="8dp"
+        android:layout_marginStart="6dp"
         android:gravity="end"
+        android:includeFontPadding="false"
         android:maxLines="1"
-        android:textSize="10.5sp"
+        android:textSize="10sp"
         tools:text="100%" />
 </LinearLayout>

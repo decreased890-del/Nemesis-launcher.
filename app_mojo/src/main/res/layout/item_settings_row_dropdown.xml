@@ -3,7 +3,7 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
-    android:layout_height="37dp"
+    android:layout_height="28dp"
     android:gravity="center_vertical"
     android:orientation="horizontal">
 
@@ -14,18 +14,19 @@
         android:layout_height="wrap_content"
         android:layout_weight="1"
         android:ellipsize="end"
+        android:includeFontPadding="false"
         android:maxLines="1"
-        android:textSize="11sp"
+        android:textSize="10sp"
         tools:text="Renderer" />
 
     <androidx.appcompat.widget.AppCompatSpinner
         android:id="@+id/row_spinner"
         android:layout_width="wrap_content"
-        android:layout_height="26dp"
-        android:layout_marginStart="12dp"
+        android:layout_height="24dp"
+        android:layout_marginStart="10dp"
         android:background="@drawable/bg_dropdown"
         android:dropDownWidth="220dp"
-        android:minWidth="82dp"
+        android:minWidth="88dp"
         android:popupBackground="@drawable/bg_card_white"
         android:spinnerMode="dropdown" />
 </LinearLayout>

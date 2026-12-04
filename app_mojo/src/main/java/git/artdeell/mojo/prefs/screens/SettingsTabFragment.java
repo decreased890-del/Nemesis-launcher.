@@ -134,7 +134,7 @@ public abstract class SettingsTabFragment extends Fragment {
         ((TextView) row.findViewById(R.id.row_title)).setText(title);
         SwitchCompat toggle = row.findViewById(R.id.row_switch);
         toggle.setChecked(checked);
-        Row result = addRow(parent, row, toggle, null, null, null, false);
+        Row result = addRow(parent, row, toggle, null, null, null, true);
         result.setToggleListener(listener);
         row.setOnClickListener(v -> toggle.setChecked(!toggle.isChecked()));
         return result;
@@ -216,13 +216,31 @@ public abstract class SettingsTabFragment extends Fragment {
         View row = inflate(parent, R.layout.item_settings_row_action);
         ((TextView) row.findViewById(R.id.row_title)).setText(title);
         TextView valueView = row.findViewById(R.id.row_value);
+        View chevron = row.findViewById(R.id.row_chevron);
         if (value == null) {
             valueView.setVisibility(View.GONE);
+            chevron.setVisibility(View.VISIBLE);
         } else {
             valueView.setText(value);
+            chevron.setVisibility(View.GONE);
         }
         row.setOnClickListener(listener);
         return addRow(parent, row, null, null, null, valueView, true);
+    }
+
+    /** Adds two action buttons side by side. */
+    protected View addButtonRow(LinearLayout parent, @StringRes int firstTitle,
+                                View.OnClickListener firstListener, @StringRes int secondTitle,
+                                View.OnClickListener secondListener) {
+        View row = inflate(parent, R.layout.item_settings_button_row);
+        android.widget.Button first = row.findViewById(R.id.row_button_1);
+        android.widget.Button second = row.findViewById(R.id.row_button_2);
+        first.setText(firstTitle);
+        second.setText(secondTitle);
+        first.setOnClickListener(firstListener);
+        second.setOnClickListener(secondListener);
+        addRow(parent, row, null, null, null, null, true);
+        return row;
     }
 
     /** Adds a bold section heading. */

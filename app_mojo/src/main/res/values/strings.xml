@@ -872,6 +872,7 @@
     <string name="ui_settings_memory_value">%1$d MB</string>
     <string name="ui_settings_memory_total">%1$d MB / %2$d MB Total</string>
     <string name="ui_settings_java_sandbox">Java Sandbox</string>
+    <string name="ui_settings_java_sandbox_description">Enables a secure execution environment for Java applications.</string>
     <string name="ui_settings_installed_runtimes">Installed Runtimes</string>
     <string name="ui_settings_no_runtimes">No Java runtimes are installed yet.</string>
     <string name="ui_settings_manage">Manage</string>

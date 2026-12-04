@@ -272,6 +272,23 @@
         <item name="android:includeFontPadding">false</item>
     </style>
 
+    <!-- Entry of the settings section list. -->
+    <style name="Nemesis.SettingsTab">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">30dp</item>
+        <item name="android:layout_marginBottom">2dp</item>
+        <item name="android:background">@drawable/bg_settings_tab</item>
+        <item name="android:clickable">true</item>
+        <item name="android:focusable">true</item>
+        <item name="android:gravity">center_vertical</item>
+        <item name="android:drawablePadding">9dp</item>
+        <item name="android:includeFontPadding">false</item>
+        <item name="android:paddingStart">10dp</item>
+        <item name="android:paddingEnd">8dp</item>
+        <item name="android:textColor">@color/ui_settings_tab_text</item>
+        <item name="android:textSize">10sp</item>
+    </style>
+
     <!-- Create-instance loader tile. -->
     <style name="Nemesis.LoaderTile">
         <item name="android:layout_width">0dp</item>
