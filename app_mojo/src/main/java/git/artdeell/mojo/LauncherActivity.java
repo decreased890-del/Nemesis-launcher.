@@ -558,11 +558,12 @@ public class LauncherActivity extends BaseActivity {
             mBackgroundBlur.setVisibility(isHome || modal ? View.GONE : View.VISIBLE);
         }
 
-        // Screens with their own header take the whole window, the rest sit next to the rail.
+        // Screens with their own header take the whole window, the rest step aside for the rail.
+        // A 0dp child needs BOTH horizontal constraints: clearing one without reconnecting it
+        // collapses the content area to zero width and every screen turns up blank.
         ConstraintLayout root = findViewById(R.id.mojo_root);
         ConstraintSet constraints = new ConstraintSet();
         constraints.clone(root);
-        constraints.clear(R.id.container_fragment, ConstraintSet.START);
         constraints.clear(R.id.container_fragment, ConstraintSet.END);
         if(rail) {
             constraints.connect(R.id.container_fragment, ConstraintSet.END,
