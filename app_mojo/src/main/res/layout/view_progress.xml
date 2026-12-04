@@ -66,33 +66,47 @@
                     android:gravity="center_vertical"
                     android:orientation="horizontal">
 
-                    <ProgressBar
-                        android:id="@+id/progress_bar"
-                        style="@style/Nemesis.Ui.Progress"
+                    <TextView
+                        android:id="@+id/progress_header_title"
+                        style="@style/Nemesis.Ui.CardTitle"
                         android:layout_width="0dp"
-                        android:layout_height="5dp"
+                        android:layout_height="wrap_content"
                         android:layout_weight="1"
-                        android:max="100"
-                        tools:progress="45" />
+                        android:ellipsize="end"
+                        android:includeFontPadding="false"
+                        android:letterSpacing="0.04"
+                        android:maxLines="1"
+                        android:textAllCaps="true"
+                        android:textSize="11sp"
+                        tools:text="Installing Better MC" />
 
                     <TextView
                         android:id="@+id/progress_percent"
                         style="@style/Nemesis.Ui.Body"
-                        android:layout_width="38dp"
+                        android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:gravity="end"
+                        android:layout_marginStart="8dp"
                         android:includeFontPadding="false"
                         android:maxLines="1"
                         android:textSize="10.5sp"
                         tools:text="45%" />
                 </LinearLayout>
 
+                <ProgressBar
+                    android:id="@+id/progress_bar"
+                    style="@style/Nemesis.Ui.Progress"
+                    android:layout_width="match_parent"
+                    android:layout_height="5dp"
+                    android:layout_marginTop="5dp"
+                    android:max="100"
+                    tools:progress="45" />
+
                 <TextView
                     android:id="@+id/progress_message"
                     style="@style/Nemesis.Ui.Body"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="6dp"
+                    android:layout_marginTop="5dp"
                     android:ellipsize="end"
                     android:maxLines="2"
                     android:textColor="@color/ui_text_secondary"

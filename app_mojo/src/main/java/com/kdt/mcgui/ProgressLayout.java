@@ -76,12 +76,14 @@ public class ProgressLayout extends ConstraintLayout implements TaskCountListene
     private TextView mPill;
     private ImageView mIcon;
     private TextView mTitle;
+    private TextView mHeaderTitle;
     private TextView mPercent;
     private TextView mMessage;
     private TextView mFile;
     private TextView mRingMessage;
     private ProgressBar mBar;
     private View mBarRow;
+    private View mHeader;
     private View mRingFrame;
     private ProgressRingView mRing;
     private TextView mRingPercent;
@@ -126,10 +128,12 @@ public class ProgressLayout extends ConstraintLayout implements TaskCountListene
         mPill = findViewById(R.id.progress_pill);
         mIcon = findViewById(R.id.progress_icon);
         mTitle = findViewById(R.id.progress_title);
+        mHeaderTitle = findViewById(R.id.progress_header_title);
         mPercent = findViewById(R.id.progress_percent);
         mMessage = findViewById(R.id.progress_message);
         mBar = findViewById(R.id.progress_bar);
         mBarRow = findViewById(R.id.progress_bar_row);
+        mHeader = findViewById(R.id.progress_header);
         mRingFrame = findViewById(R.id.progress_ring_frame);
         mRing = findViewById(R.id.progress_ring);
         mRingPercent = findViewById(R.id.progress_ring_percent);
@@ -276,9 +280,13 @@ public class ProgressLayout extends ConstraintLayout implements TaskCountListene
             mCard.requestLayout();
         }
         mRingFrame.setVisibility(ring ? VISIBLE : GONE);
-        mBarRow.setVisibility(ring ? GONE : VISIBLE);
-        mIcon.setVisibility(ring ? GONE : VISIBLE);
-        mTitle.setText(titleOf(primary.key));
+        mHeader.setVisibility(ring ? GONE : VISIBLE);
+        // The ring card has its title on top, the bar card next to the task icon.
+        String title = titleOf(primary.key);
+        mTitle.setText(title);
+        mTitle.setVisibility(ring ? VISIBLE : GONE);
+        mHeaderTitle.setText(title);
+        mHeaderTitle.setVisibility(ring ? GONE : VISIBLE);
 
         int progress = primary.state.getProgress();
         if(progress < 0) {
