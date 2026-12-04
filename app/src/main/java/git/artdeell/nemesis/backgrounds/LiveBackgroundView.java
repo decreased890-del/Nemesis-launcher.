@@ -133,7 +133,7 @@ public class LiveBackgroundView extends FrameLayout {
                 frame = retriever.getFrameAtTime(0, MediaMetadataRetriever.OPTION_CLOSEST_SYNC);
             } catch (RuntimeException ignored) {
             } finally {
-                try { retriever.release(); } catch (RuntimeException ignored) {}
+                try { retriever.release(); } catch (Exception ignored) {}
             }
             if (frame == null) return;
             final Bitmap poster = frame;

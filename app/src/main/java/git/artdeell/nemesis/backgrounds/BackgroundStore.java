@@ -178,7 +178,7 @@ public class BackgroundStore {
             if (first != null && !first.isRecycled()) first.recycle();
             if (mid != null && !mid.isRecycled()) mid.recycle();
             if (late != null && !late.isRecycled()) late.recycle();
-            try { retriever.release(); } catch (RuntimeException ignored) {}
+            try { retriever.release(); } catch (Exception ignored) {}
         }
     }
 

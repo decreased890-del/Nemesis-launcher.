@@ -482,7 +482,7 @@ public class BackgroundsFragment extends Fragment {
                     frame = retriever.getFrameAtTime(0, android.media.MediaMetadataRetriever.OPTION_CLOSEST_SYNC);
                 } catch (RuntimeException ignored) {
                 } finally {
-                    try { retriever.release(); } catch (RuntimeException ignored) {}
+                    try { retriever.release(); } catch (Exception ignored) {}
                 }
                 if (frame == null) return;
                 final Bitmap poster = frame;
