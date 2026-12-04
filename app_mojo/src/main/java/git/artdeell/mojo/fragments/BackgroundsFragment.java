@@ -135,8 +135,8 @@ public class BackgroundsFragment extends Fragment {
         });
         view.findViewById(R.id.backgrounds_reset).setOnClickListener(v -> reset());
 
-        showCurrentBackground();
         reload();
+        showCurrentBackground();
     }
 
     private int dp(int value) {
@@ -147,6 +147,12 @@ public class BackgroundsFragment extends Fragment {
     private void showCurrentBackground() {
         File current = BackgroundStore.getCurrent();
         if (current == null) return;
+        // Put the applied background first in the grid, so it is one tap away from being re-applied.
+        Wallpaper applied = appliedWallpaper(current);
+        if (applied != null && !mItems.contains(applied)) {
+            mItems.add(0, applied);
+            mAdapter.notifyDataSetChanged();
+        }
         final String title = BackgroundStore.getCurrentTitle();
         MojoApplication.sExecutorService.execute(() -> {
             Bitmap bitmap = BitmapFactory.decodeFile(current.getAbsolutePath());
@@ -161,6 +167,18 @@ public class BackgroundsFragment extends Fragment {
                 mPreviewMeta.setVisibility(View.GONE);
             });
         });
+    }
+
+    /** @return the wallpaper of the library that produced the applied file, or null */
+    private Wallpaper appliedWallpaper(File file) {
+        String id = file.getName().replaceAll("\\.[^.]+$", "");
+        for (Wallpaper wallpaper : WallsflowProvider.getCatalog()) {
+            if (wallpaper.id.equals(id)) return wallpaper;
+        }
+        for (Wallpaper wallpaper : mItems) {
+            if (wallpaper.id.equals(id)) return wallpaper;
+        }
+        return null;
     }
 
     private void reset() {
