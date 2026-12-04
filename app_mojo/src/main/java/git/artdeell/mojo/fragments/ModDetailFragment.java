@@ -119,6 +119,8 @@ public class ModDetailFragment extends Fragment {
             mDownloadsGroup.setVisibility(View.GONE);
         }
         mDescription.setText(mItem.description == null ? "" : mItem.description);
+        TextView heading = view.findViewById(R.id.mod_detail_heading);
+        heading.setText(getString(R.string.ui_mod_detail_explore, mItem.title));
 
         mIconReceiver = bitmap -> {
             mIconReceiver = null;
@@ -147,6 +149,16 @@ public class ModDetailFragment extends Fragment {
                 if (detail != null && detail.size > 0) {
                     mStatSize.setText(ModpackFormat.formatSize(detail.size));
                     mSizeGroup.setVisibility(View.VISIBLE);
+                }
+                if (detail != null && detail.versionNames != null && detail.versionNames.length > 0) {
+                    ((TextView) view.findViewById(R.id.mod_detail_version))
+                            .setText(detail.versionNames[0]);
+                    if (detail.mcVersionNames != null && detail.mcVersionNames.length > 0
+                            && detail.mcVersionNames[0] != null) {
+                        ((TextView) view.findViewById(R.id.mod_detail_mc_version))
+                                .setText(getString(R.string.ui_mod_detail_mc_version,
+                                        detail.mcVersionNames[0]));
+                    }
                 }
                 mInstall.setEnabled(detail != null);
             });

@@ -78,7 +78,12 @@ public class ProgressLayout extends ConstraintLayout implements TaskCountListene
     private TextView mTitle;
     private TextView mPercent;
     private TextView mMessage;
+    private TextView mFile;
     private ProgressBar mBar;
+    private View mBarRow;
+    private View mRingFrame;
+    private ProgressRingView mRing;
+    private TextView mRingPercent;
     private LinearLayout mList;
     private Button mCancel;
     private boolean mMinimized;
@@ -123,6 +128,11 @@ public class ProgressLayout extends ConstraintLayout implements TaskCountListene
         mPercent = findViewById(R.id.progress_percent);
         mMessage = findViewById(R.id.progress_message);
         mBar = findViewById(R.id.progress_bar);
+        mBarRow = findViewById(R.id.progress_bar_row);
+        mRingFrame = findViewById(R.id.progress_ring_frame);
+        mRing = findViewById(R.id.progress_ring);
+        mRingPercent = findViewById(R.id.progress_ring_percent);
+        mFile = findViewById(R.id.progress_file);
         mList = findViewById(R.id.progress_list);
         mCancel = findViewById(R.id.progress_cancel);
         mCancel.setOnClickListener(v -> onSecondaryClicked());
@@ -255,22 +265,41 @@ public class ProgressLayout extends ConstraintLayout implements TaskCountListene
             mPill.setVisibility(GONE);
         }
 
-        mIcon.setVisibility(DOWNLOAD_GAME.equals(primary.key) ? VISIBLE : GONE);
+        // The game download shows a ring, everything else a bar next to the task icon.
+        boolean ring = DOWNLOAD_GAME.equals(primary.key);
+        boolean wide = INSTALL_MODPACK.equals(primary.key) || INSTANCE_INSTALL.equals(primary.key);
+        int cardWidth = Math.round((wide ? 360 : 300) * getResources().getDisplayMetrics().density);
+        if(mCard.getLayoutParams().width != cardWidth) {
+            mCard.getLayoutParams().width = cardWidth;
+            mCard.requestLayout();
+        }
+        mRingFrame.setVisibility(ring ? VISIBLE : GONE);
+        mBarRow.setVisibility(ring ? GONE : VISIBLE);
+        mIcon.setVisibility(ring ? GONE : VISIBLE);
         mTitle.setText(titleOf(primary.key));
 
         int progress = primary.state.getProgress();
         if(progress < 0) {
             mBar.setIndeterminate(true);
             mPercent.setText("");
+            mRing.setIndeterminate(true);
+            mRingPercent.setText("");
         }else {
             mBar.setIndeterminate(false);
             mBar.setProgress(Math.min(100, progress));
             mPercent.setText(progress + "%");
+            mRing.setIndeterminate(false);
+            mRing.setProgress(progress);
+            mRingPercent.setText(progress + "%");
         }
 
-        String message = DOWNLOAD_GAME.equals(primary.key) ? "" : formatMessage(primary.state);
+        String message = formatMessage(primary.state);
         mMessage.setText(message);
         mMessage.setVisibility(message.isEmpty() ? GONE : VISIBLE);
+
+        String file = ring ? activeFile(primary) : "";
+        mFile.setText(file);
+        mFile.setVisibility(file.isEmpty() ? GONE : VISIBLE);
 
         updateList(primary, states);
 
@@ -309,6 +338,17 @@ public class ProgressLayout extends ConstraintLayout implements TaskCountListene
         return "";
     }
 
+    /** Name of the file that is being downloaded right now, if the task reports one. */
+    private String activeFile(ProgressKeeper.Entry primary) {
+        Object detail = primary.state.getDetail();
+        if(!(detail instanceof DownloadSnapshot)) return "";
+        DownloadSnapshot snapshot = (DownloadSnapshot) detail;
+        for(int i = 0; i < snapshot.count; i++) {
+            if(snapshot.states[i] == STATE_ACTIVE && snapshot.names[i] != null) return snapshot.names[i];
+        }
+        return "";
+    }
+
     private void updateList(ProgressKeeper.Entry primary, List<ProgressKeeper.Entry> states) {
         ArrayList<Row> rows = new ArrayList<>();
         boolean card = false;
@@ -335,7 +375,7 @@ public class ProgressLayout extends ConstraintLayout implements TaskCountListene
             return;
         }
         int padding = card ? Math.round(6 * getResources().getDisplayMetrics().density) : 0;
-        mList.setBackgroundResource(card ? R.drawable.bg_card_soft : 0);
+        mList.setBackgroundResource(card ? R.drawable.bg_code_box : 0);
         mList.setPadding(padding, padding, padding, padding);
         for(Row row : rows) mList.addView(inflateRow(row));
         mList.setVisibility(VISIBLE);

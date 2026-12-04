@@ -204,6 +204,8 @@
     <string name="skins_invalid_file">That file is not a Minecraft skin (64x64 or 64x32 PNG)</string>
     <string name="capes_invalid_file">That file is not a Minecraft cape (64x32 PNG)</string>
     <string name="ui_mod_detail_by">by %1$s</string>
+    <string name="ui_mod_detail_explore">Explore %1$s:</string>
+    <string name="ui_mod_detail_mc_version">MC %1$s</string>
     <string name="ui_mod_detail_mods">%1$s mods</string>
     <string name="ui_mod_detail_downloads">%1$s downloads</string>
     <string name="ui_tab_description">Description</string>
@@ -915,6 +917,7 @@
     <string name="ui_progress_title_migration">Importing data</string>
     <string name="ui_progress_title_driver">Installing driver</string>
     <string name="ui_progress_cancel">Cancel</string>
+    <string name="ui_progress_downloading_label">Downloading</string>
     <string name="ui_progress_hide">Hide</string>
     <string name="ui_progress_cancelling">Cancelling…</string>
     <string name="ui_progress_step_manifest">Version manifest</string>
