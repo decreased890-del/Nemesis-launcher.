@@ -15,7 +15,7 @@ dependencyResolutionManagement {
 }
 
 rootProject.name='NemesisLauncher'
-include ':app_mojo'
+include ':app'
 
 include ':forge_installer'
 include ':NoBlocklist'

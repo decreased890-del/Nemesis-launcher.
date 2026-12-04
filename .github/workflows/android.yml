@@ -30,7 +30,7 @@ jobs:
           workflow: android.yml
           workflow_conclusion: success
           name: output-aar
-          path: app_mojo/libs
+          path: app/libs
 
       - name: Get Mesa
         uses: dawidd6/action-download-artifact@v6  
@@ -42,7 +42,7 @@ jobs:
           workflow_conclusion: success
           branch: mojo/26.3
           name: mesa-aar
-          path: app_mojo/libs
+          path: app/libs
 
       - uses: gradle/actions/setup-gradle@v4
         with:
@@ -58,14 +58,14 @@ jobs:
       - name: Build Publishing .aab
         if: github.repository_owner == 'MojoLauncher' && github.ref_name == 'v3_openjdk'
         run: |
-          gradle :app_mojo:bundleFullGplay
-          mv app_mojo/build/outputs/bundle/fullGplay/app_mojo-full-gplay.aab out/app-gplay.aab
+          gradle :app:bundleFullGplay
+          mv app/build/outputs/bundle/fullGplay/app-full-gplay.aab out/app-gplay.aab
 
       - name: Build Debug .apk
         run: |
           # Build the launcher and keep the log so failed builds are diagnosable from CI.
-          gradle :app_mojo:assembleFullDebug --stacktrace 2>&1 | tee out/build-full-debug.log
-          mv app_mojo/build/outputs/apk/full/debug/app_mojo-full-debug.apk out/app-debug-full.apk
+          gradle :app:assembleFullDebug --stacktrace 2>&1 | tee out/build-full-debug.log
+          mv app/build/outputs/apk/full/debug/app-full-debug.apk out/app-debug-full.apk
 
       - name: Report debug build failure
         if: failure()
@@ -89,13 +89,13 @@ jobs:
 
       - name: Build Debug .apk (No runtime)
         run: |
-          gradle :app_mojo:assembleNoruntimeDebug
-          mv app_mojo/build/outputs/apk/noruntime/debug/app_mojo-noruntime-debug.apk out/app-debug-noruntime.apk
+          gradle :app:assembleNoruntimeDebug
+          mv app/build/outputs/apk/noruntime/debug/app-noruntime-debug.apk out/app-debug-noruntime.apk
       - name: Build Nightly Release .apk
         if: github.repository_owner == 'MojoLauncher' && github.ref_name == 'v3_openjdk'
         run: |
-          gradle :app_mojo:assembleFullPubRelease
-          mv app_mojo/build/outputs/apk/full/pubRelease/app_mojo-full-pubRelease.apk out/NemesisLauncher-release.apk
+          gradle :app:assembleFullPubRelease
+          mv app/build/outputs/apk/full/pubRelease/app-full-pubRelease.apk out/NemesisLauncher-release.apk
       - name: Gen md5sums
         run: |
           md5sum out/app-debug-full.apk > out/app-debug-full.md5

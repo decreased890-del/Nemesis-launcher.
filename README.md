@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="./app_mojo/src/main/assets/nemesislauncher.png" alt="Nemesis Launcher" width="420">
+<img src="./app/src/main/assets/nemesislauncher.png" alt="Nemesis Launcher" width="420">
 
 <br>
 <br>

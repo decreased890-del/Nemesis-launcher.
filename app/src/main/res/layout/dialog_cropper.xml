@@ -1,0 +1,132 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Image cropper: the frame in the middle is the part of the image that is kept. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="320dp"
+    android:layout_height="wrap_content"
+    android:background="@drawable/bg_card_white"
+    android:orientation="vertical"
+    android:padding="16dp">
+
+    <TextView
+        style="@style/Nemesis.Ui.DialogTitle"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center"
+        android:text="@string/ui_crop_title" />
+
+    <git.artdeell.nemesis.imgcropper.CropperView
+        android:id="@+id/crop_dialog_view"
+        android:layout_width="match_parent"
+        android:layout_height="200dp"
+        android:layout_marginTop="12dp" />
+
+    <ProgressBar
+        android:id="@+id/crop_dialog_progressbar"
+        style="@style/Widget.AppCompat.ProgressBar.Horizontal"
+        android:layout_width="match_parent"
+        android:layout_height="3dp"
+        android:layout_marginTop="6dp"
+        android:indeterminate="true"
+        android:indeterminateTint="@color/ui_green" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <androidx.appcompat.widget.SwitchCompat
+            android:id="@+id/crop_dialog_hlock"
+            android:layout_width="wrap_content"
+            android:layout_height="32dp"
+            android:thumb="@drawable/ui_toggle_thumb"
+            android:track="@drawable/ui_toggle_track"
+            app:thumbTint="@null"
+            app:trackTint="@null" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="6dp"
+            android:text="@string/ui_crop_lock_horizontal"
+            android:textColor="@color/ui_text"
+            android:textSize="9sp" />
+
+        <ImageView
+            android:layout_width="13dp"
+            android:layout_height="13dp"
+            android:layout_marginStart="4dp"
+            android:contentDescription="@null"
+            android:src="@drawable/ic_ui_lock" />
+
+        <View
+            android:layout_width="0dp"
+            android:layout_height="1dp"
+            android:layout_weight="1" />
+
+        <androidx.appcompat.widget.SwitchCompat
+            android:id="@+id/crop_dialog_vlock"
+            android:layout_width="wrap_content"
+            android:layout_height="32dp"
+            android:thumb="@drawable/ui_toggle_thumb"
+            android:track="@drawable/ui_toggle_track"
+            app:thumbTint="@null"
+            app:trackTint="@null" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="6dp"
+            android:text="@string/ui_crop_lock_vertical"
+            android:textColor="@color/ui_text"
+            android:textSize="9sp" />
+
+        <ImageView
+            android:layout_width="13dp"
+            android:layout_height="13dp"
+            android:layout_marginStart="4dp"
+            android:contentDescription="@null"
+            android:src="@drawable/ic_ui_lock" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="10dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <androidx.appcompat.widget.AppCompatButton
+            android:id="@+id/crop_dialog_reset"
+            style="@style/Nemesis.Ui.Button.Outline"
+            android:layout_width="wrap_content"
+            android:layout_height="28dp"
+            android:text="@string/cropper_reset"
+            tools:ignore="DuplicateSpeakableTextCheck" />
+
+        <View
+            android:layout_width="0dp"
+            android:layout_height="1dp"
+            android:layout_weight="1" />
+
+        <androidx.appcompat.widget.AppCompatButton
+            android:id="@+id/crop_dialog_cancel"
+            style="@style/Nemesis.Ui.Button.Outline"
+            android:layout_width="wrap_content"
+            android:layout_height="28dp"
+            android:layout_marginEnd="6dp"
+            android:background="@null"
+            android:text="@string/ui_crop_cancel"
+            android:textColor="@color/ui_text_secondary" />
+
+        <androidx.appcompat.widget.AppCompatButton
+            android:id="@+id/crop_dialog_save"
+            style="@style/Nemesis.Ui.Button"
+            android:layout_width="wrap_content"
+            android:layout_height="28dp"
+            android:text="@string/ui_crop_save" />
+    </LinearLayout>
+</LinearLayout>
