@@ -5,6 +5,9 @@
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="38dp"
+    android:background="@drawable/bg_instance_row"
+    android:clickable="true"
+    android:focusable="true"
     android:gravity="center_vertical"
     android:orientation="horizontal"
     android:paddingStart="12dp"
@@ -68,11 +71,11 @@
         android:textSize="9.5sp"
         tools:text="1.2M" />
 
-    <androidx.appcompat.widget.AppCompatButton
+    <TextView
         android:id="@+id/version_item_download"
         style="@style/Nemesis.Ui.Button"
         android:layout_width="76dp"
         android:layout_height="24dp"
-        android:text="@string/ui_download"
+        android:text="@string/ui_install_from_list"
         android:textSize="9.5sp" />
 </LinearLayout>

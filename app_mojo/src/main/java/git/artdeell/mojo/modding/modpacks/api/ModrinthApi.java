@@ -44,6 +44,18 @@ public class ModrinthApi implements ModpackApi{
         mApiHandler = new ApiHandler("https://api.modrinth.com/v2");
     }
 
+    /** @return the Modrinth search index (sort mode) for a {@link SearchFilters#SORT_*} constant */
+    private static String modrinthSortIndex(int sort) {
+        switch (sort) {
+            case SearchFilters.SORT_DOWNLOADS: return "downloads";
+            case SearchFilters.SORT_FOLLOWS: return "follows";
+            case SearchFilters.SORT_NEWEST: return "newest";
+            case SearchFilters.SORT_UPDATED: return "updated";
+            case SearchFilters.SORT_RELEVANCE:
+            default: return "relevance";
+        }
+    }
+
     /**
      * @return the category slugs Modrinth knows for a project type, or null when they are unknown
      * (the category list is fetched once; a failure is not retried)
@@ -119,7 +131,7 @@ public class ModrinthApi implements ModpackApi{
         params.put("facets", facetString.toString());
         params.put("query", searchFilters.name);
         params.put("limit", 50);
-        params.put("index", "relevance");
+        params.put("index", modrinthSortIndex(searchFilters.sort));
         if(modrinthSearchResult != null)
             params.put("offset", modrinthSearchResult.previousOffset);
 

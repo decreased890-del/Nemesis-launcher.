@@ -10,12 +10,11 @@ import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.util.DisplayMetrics;
 import android.view.Window;
 import android.widget.Button;
 import android.widget.EditText;
-import android.widget.ImageButton;
 import android.widget.LinearLayout;
-import android.widget.CompoundButton;
 import android.widget.ProgressBar;
 import android.widget.TextView;
 
@@ -25,7 +24,6 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
 import androidx.recyclerview.widget.GridLayoutManager;
-import androidx.appcompat.widget.SwitchCompat;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.kdt.mcgui.ProgressLayout;
@@ -54,8 +52,8 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
-import java.util.LinkedHashSet;
-import java.util.Set;
+import java.util.ArrayList;
+import java.util.List;
 
 
 public class SearchModFragment extends Fragment implements ModItemAdapter.SearchResultCallback, ModItemAdapter.ItemCallback {
@@ -67,9 +65,11 @@ public class SearchModFragment extends Fragment implements ModItemAdapter.Search
     public static final String ARG_CONTENT_TYPE = "content_type";
 
     private static final int CARD_WIDTH_DP = 180;
-    private static final int CARD_GAP_DP = 9;
+    /** Cards stay readable: the grid never squeezes more of them in than this. */
+    private static final int MAX_SPAN = 5;
+    /** Gap between two cards of the grid, shared with the cards themselves. */
+    private static final int GRID_GAP_DP = 8;
     /** Width available for the category chips inside the filter dialog (238dp - 2 * 18dp) */
-    private static final int FILTER_CONTENT_WIDTH_DP = 202;
 
     private static final int[] TAB_IDS = {
             R.id.search_mod_tab_modpack, R.id.search_mod_tab_mods, R.id.search_mod_tab_resourcepacks,
@@ -91,7 +91,6 @@ public class SearchModFragment extends Fragment implements ModItemAdapter.Search
     };
 
     private EditText mSearchEditText;
-    private ImageButton mFilterButton;
     private RecyclerView mRecyclerview;
     private ModItemAdapter mModItemAdapter;
     private ProgressBar mSearchProgressBar;
@@ -105,15 +104,31 @@ public class SearchModFragment extends Fragment implements ModItemAdapter.Search
     private TaskCountListener mTaskCountListener;
 
     private View mChipAll, mChipModrinth, mChipCurseforge;
+    private TextView mVersionDropdown, mCategoryDropdown, mSortDropdown, mLoaderDropdown;
     private int mSource = ModItemAdapter.SOURCE_ALL;
 
-    // Draft of the filter dialog: it survives the trip to the full screen version picker
-    private boolean mDialogDraftActive;
-    private boolean mKeepDraft;
-    private String mDraftVersion;
-    private String mDraftLoader;
-    private boolean mDraftIncompatible;
-    private final Set<String> mDraftCategories = new LinkedHashSet<>();
+    private static final int[] SORT_VALUES = {
+            SearchFilters.SORT_RELEVANCE, SearchFilters.SORT_DOWNLOADS, SearchFilters.SORT_FOLLOWS,
+            SearchFilters.SORT_NEWEST, SearchFilters.SORT_UPDATED, SearchFilters.SORT_NAME
+    };
+    private static final int[] SORT_LABELS = {
+            R.string.ui_sort_relevance, R.string.ui_sort_downloads, R.string.ui_sort_follows,
+            R.string.ui_sort_newest, R.string.ui_sort_updated, R.string.ui_sort_name
+    };
+
+    /* A row of one of the anchored menus of the filter bar */
+    private static class MenuEntry {
+        final String label;
+        final boolean checked;
+        final Runnable action;
+
+        MenuEntry(String label, boolean checked, Runnable action) {
+            this.label = label;
+            this.checked = checked;
+            this.action = action;
+        }
+    }
+
 
     ActivityResultLauncher<String> mImportLauncher = registerForActivityResult(new ActivityResultContracts.GetContent(),
             uri -> {
@@ -180,25 +195,12 @@ public class SearchModFragment extends Fragment implements ModItemAdapter.Search
         mSearchProgressBar = view.findViewById(R.id.search_mod_progressbar);
         mRecyclerview = view.findViewById(R.id.search_mod_list);
         mStatusTextView = view.findViewById(R.id.search_mod_status_text);
-        mFilterButton = view.findViewById(R.id.search_mod_filter);
 
         mRecyclerview.setLayoutManager(createLayoutManager());
         mRecyclerview.setAdapter(mModItemAdapter);
-        // Fit as many 180dp cards as the screen allows
-        view.post(() -> {
-            if (!isAdded()) return;
-            ViewGroup parent = (ViewGroup) mRecyclerview.getParent();
-            int card = dp(CARD_WIDTH_DP);
-            int gap = dp(CARD_GAP_DP);
-            int span = Math.max(1, (parent.getWidth() + gap) / (card + gap));
-            ViewGroup.LayoutParams params = mRecyclerview.getLayoutParams();
-            params.width = span * (card + gap);
-            mRecyclerview.setLayoutParams(params);
-            if (span != mSpanCount) {
-                mSpanCount = span;
-                mRecyclerview.setLayoutManager(createLayoutManager());
-            }
-        });
+        // Fit as many 180dp cards as the screen allows, then spread them over the full width so
+        // the grid does not leave an empty strip on the right.
+        view.post(this::fitGrid);
 
         mSearchEditText.setOnEditorActionListener((v, actionId, event) -> {
             searchMods(mSearchEditText.getText().toString());
@@ -214,13 +216,22 @@ public class SearchModFragment extends Fragment implements ModItemAdapter.Search
         mChipCurseforge.setOnClickListener(v -> selectSource(Constants.SOURCE_CURSEFORGE));
         selectSource(ModItemAdapter.SOURCE_ALL);
 
+        mVersionDropdown = view.findViewById(R.id.search_mod_dropdown_version);
+        mCategoryDropdown = view.findViewById(R.id.search_mod_dropdown_category);
+        mSortDropdown = view.findViewById(R.id.search_mod_dropdown_sort);
+        mLoaderDropdown = view.findViewById(R.id.search_mod_dropdown_loader);
+        mVersionDropdown.setOnClickListener(v -> showVersionMenu());
+        mSortDropdown.setOnClickListener(v -> showSortMenu());
+        mCategoryDropdown.setOnClickListener(v -> showCategoryMenu());
+        mLoaderDropdown.setOnClickListener(v -> showLoaderMenu());
+        updateDropdownLabels();
+
         for (int i = 0; i < TAB_IDS.length; i++) {
             final int type = TAB_TYPES[i];
             view.findViewById(TAB_IDS[i]).setOnClickListener(v -> selectContentType(type, true));
         }
         selectContentType(mSearchFilters.contentType, false);
 
-        mFilterButton.setOnClickListener(v -> displayFilterDialog());
         mImportButton = view.findViewById(R.id.mineButton_import_local_modpack);
         // Importing a local archive only makes sense for modpacks.
         mImportButton.setVisibility(View.GONE);
@@ -234,6 +245,21 @@ public class SearchModFragment extends Fragment implements ModItemAdapter.Search
         ProgressKeeper.addTaskCountListener(mTaskCountListener);
 
         searchMods(null);
+    }
+
+    /** Spreads the card grid over the whole content width, so no empty strip is left over. */
+    private void fitGrid() {
+        if (!isAdded() || mRecyclerview == null) return;
+        ViewGroup parent = (ViewGroup) mRecyclerview.getParent();
+        int width = parent.getWidth() - parent.getPaddingStart() - parent.getPaddingEnd();
+        if (width <= 0) return;
+        // The cards stretch to their column: only the number of columns depends on the width
+        int gap = dp(GRID_GAP_DP);
+        int span = Math.max(1, Math.min(MAX_SPAN, Math.round((float) width / (dp(CARD_WIDTH_DP) + gap))));
+        if (span != mSpanCount) {
+            mSpanCount = span;
+            mRecyclerview.setLayoutManager(createLayoutManager());
+        }
     }
 
     private GridLayoutManager createLayoutManager() {
@@ -272,6 +298,8 @@ public class SearchModFragment extends Fragment implements ModItemAdapter.Search
             if (TAB_TYPES[i] == contentType) hint = TAB_HINTS[i];
         }
         mSearchEditText.setHint(hint);
+        mLoaderDropdown.setVisibility(mSearchFilters.usesLoader() ? View.VISIBLE : View.GONE);
+        updateDropdownLabels();
 
         boolean modrinthAvailable = contentType != SearchFilters.CONTENT_WORLD;
         mChipModrinth.setEnabled(modrinthAvailable);
@@ -364,137 +392,173 @@ public class SearchModFragment extends Fragment implements ModItemAdapter.Search
         });
     }
 
-    private void displayFilterDialog() {
-        if (!mDialogDraftActive) {
-            mDraftVersion = mSearchFilters.mcVersion;
-            mDraftLoader = mSearchFilters.loader;
-            mDraftIncompatible = mSearchFilters.showIncompatible;
-            mDraftCategories.clear();
-            mDraftCategories.addAll(mSearchFilters.categories);
-            mDialogDraftActive = true;
+    /** Reflects the active filters on the filter row under the search field. */
+    private void updateDropdownLabels() {
+        if (mVersionDropdown == null) return;
+        mVersionDropdown.setText(mSearchFilters.mcVersion == null || mSearchFilters.mcVersion.isEmpty()
+                ? getString(R.string.ui_version_label) : mSearchFilters.mcVersion);
+        mVersionDropdown.setSelected(mSearchFilters.mcVersion != null && !mSearchFilters.mcVersion.isEmpty());
+
+        String category = categoryLabel();
+        mCategoryDropdown.setText(category == null ? getString(R.string.ui_category_label) : category);
+        mCategoryDropdown.setSelected(category != null);
+
+        mSortDropdown.setText(sortLabel());
+        mSortDropdown.setSelected(mSearchFilters.sort != SearchFilters.SORT_RELEVANCE);
+
+        mLoaderDropdown.setText(mSearchFilters.loader == null || mSearchFilters.loader.isEmpty()
+                ? getString(R.string.ui_modloader) : mSearchFilters.loader);
+        mLoaderDropdown.setSelected(mSearchFilters.loader != null && !mSearchFilters.loader.isEmpty());
+    }
+
+    /** @return the label of the active sort mode; the default mode only reads "Sort" */
+    private String sortLabel() {
+        if (mSearchFilters.sort == SearchFilters.SORT_RELEVANCE) return getString(R.string.ui_sort);
+        for (int i = 0; i < SORT_VALUES.length; i++) {
+            if (SORT_VALUES[i] == mSearchFilters.sort) return getString(SORT_LABELS[i]);
         }
-        final boolean usesLoader = mSearchFilters.usesLoader();
+        return getString(R.string.ui_sort);
+    }
 
-        Dialog dialog = new Dialog(requireContext(), R.style.Nemesis_Ui_Dialog);
-        dialog.setContentView(R.layout.dialog_mod_filters);
+    /** @return the label of the single selected category, or null when every category is shown */
+    @Nullable
+    private String categoryLabel() {
+        if (mSearchFilters.categories.size() != 1) return null;
+        String key = mSearchFilters.categories.get(0);
+        for (ContentCategories.Category category : ContentCategories.forType(mSearchFilters.contentType)) {
+            if (category.key().equals(key)) return getString(category.label);
+        }
+        return null;
+    }
 
-        TextView selectedVersion = dialog.findViewById(R.id.search_mod_selected_mc_version_textview);
-        selectedVersion.setText(mDraftVersion);
+    private void showSortMenu() {
+        List<MenuEntry> entries = new ArrayList<>();
+        for (int i = 0; i < SORT_VALUES.length; i++) {
+            final int sort = SORT_VALUES[i];
+            entries.add(new MenuEntry(getString(SORT_LABELS[i]), mSearchFilters.sort == sort,
+                    () -> applySort(sort)));
+        }
+        showMenu(mSortDropdown, R.string.ui_sort, entries);
+    }
 
-        // Category chips: filled with the categories of the selected content type
-        LayoutInflater inflater = LayoutInflater.from(requireContext());
-        ViewGroup categoryContainer = dialog.findViewById(R.id.search_mod_category_chips);
-        LinearLayout categoryRow = null;
-        int remainingWidth = 0;
+    private void applySort(int sort) {
+        if (mSearchFilters.sort == sort) return;
+        mSearchFilters.sort = sort;
+        updateDropdownLabels();
+        searchMods(mSearchEditText.getText().toString());
+    }
+
+    private void showCategoryMenu() {
+        List<MenuEntry> entries = new ArrayList<>();
+        entries.add(new MenuEntry(getString(R.string.ui_category_all),
+                mSearchFilters.categories.isEmpty(),
+                () -> applyCategories(null)));
         for (ContentCategories.Category category : ContentCategories.forType(mSearchFilters.contentType)) {
             final String key = category.key();
-            TextView chip = (TextView) inflater.inflate(R.layout.item_toggle_chip, categoryContainer, false);
-            chip.setText(category.label);
-            chip.setTag(key);
-            chip.setSelected(mDraftCategories.contains(key));
-            chip.setOnClickListener(v -> {
-                boolean selected = !v.isSelected();
-                v.setSelected(selected);
-                if (selected) mDraftCategories.add(key);
-                else mDraftCategories.remove(key);
-            });
-            chip.measure(View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED),
-                    View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
-            int chipWidth = chip.getMeasuredWidth();
-            if (categoryRow == null || (chipWidth > remainingWidth && categoryRow.getChildCount() != 0)) {
-                categoryRow = new LinearLayout(requireContext());
-                categoryRow.setOrientation(LinearLayout.HORIZONTAL);
-                LinearLayout.LayoutParams rowParams = new LinearLayout.LayoutParams(
-                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-                if (categoryContainer.getChildCount() != 0) rowParams.topMargin = dp(4);
-                categoryContainer.addView(categoryRow, rowParams);
-                remainingWidth = dp(FILTER_CONTENT_WIDTH_DP);
-            }
-            categoryRow.addView(chip);
-            remainingWidth -= chipWidth;
+            entries.add(new MenuEntry(getString(category.label), mSearchFilters.categories.contains(key),
+                    () -> applyCategories(key)));
         }
+        showMenu(mCategoryDropdown, R.string.ui_categories, entries);
+    }
 
-        // Mod loader chips: only modpacks and mods are tied to a loader
-        View loaderLabel = dialog.findViewById(R.id.search_mod_modloader_label);
-        ViewGroup loaderRow = dialog.findViewById(R.id.search_mod_modloader_chips);
-        loaderLabel.setVisibility(usesLoader ? View.VISIBLE : View.GONE);
-        loaderRow.setVisibility(usesLoader ? View.VISIBLE : View.GONE);
-        final String[] selectedLoader = {usesLoader ? mDraftLoader : null};
+    /** @param key the category to filter by, null to show every category */
+    private void applyCategories(@Nullable String key) {
+        mSearchFilters.categories.clear();
+        if (key != null) mSearchFilters.categories.add(key);
+        updateDropdownLabels();
+        searchMods(mSearchEditText.getText().toString());
+    }
+
+    private void showLoaderMenu() {
+        List<MenuEntry> entries = new ArrayList<>();
         for (int i = 0; i < MODLOADERS.length; i++) {
-            TextView chip = (TextView) inflater.inflate(R.layout.item_toggle_chip, loaderRow, false);
-            chip.setText(MODLOADER_LABELS[i]);
-            chip.setTag(MODLOADERS[i]);
-            chip.setSelected(MODLOADERS[i] == null ? selectedLoader[0] == null : MODLOADERS[i].equals(selectedLoader[0]));
-            chip.setOnClickListener(v -> {
-                selectedLoader[0] = (String) v.getTag();
-                mDraftLoader = selectedLoader[0];
-                for (int c = 0; c < loaderRow.getChildCount(); c++) {
-                    View child = loaderRow.getChildAt(c);
-                    Object tag = child.getTag();
-                    child.setSelected(tag == null ? selectedLoader[0] == null : tag.equals(selectedLoader[0]));
-                }
-            });
-            loaderRow.addView(chip);
+            final String loader = MODLOADERS[i];
+            boolean checked = loader == null
+                    ? mSearchFilters.loader == null || mSearchFilters.loader.isEmpty()
+                    : loader.equals(mSearchFilters.loader);
+            entries.add(new MenuEntry(getString(MODLOADER_LABELS[i]), checked, () -> {
+                mSearchFilters.loader = loader;
+                updateDropdownLabels();
+                searchMods(mSearchEditText.getText().toString());
+            }));
         }
+        showMenu(mLoaderDropdown, R.string.ui_modloader, entries);
+    }
 
-        SwitchCompat incompatibleSwitch = dialog.findViewById(R.id.search_mod_incompatible_switch);
-        incompatibleSwitch.setChecked(mDraftIncompatible);
-        incompatibleSwitch.setOnCheckedChangeListener((CompoundButton button, boolean checked) ->
-                mDraftIncompatible = checked);
+    private void showVersionMenu() {
+        List<MenuEntry> entries = new ArrayList<>();
+        entries.add(new MenuEntry(getString(R.string.ui_any_game_version),
+                mSearchFilters.mcVersion == null || mSearchFilters.mcVersion.isEmpty(),
+                () -> applyVersion(null)));
+        entries.add(new MenuEntry(getString(R.string.ui_choose_game_version), false,
+                this::openMinecraftVersionPicker));
+        entries.add(new MenuEntry(getString(R.string.ui_show_incompatible),
+                mSearchFilters.showIncompatible, this::toggleIncompatible));
+        showMenu(mVersionDropdown, R.string.ui_game_version, entries);
+    }
 
-        // The version picker is a full screen fragment: the dialog has to make way for it
-        dialog.findViewById(R.id.search_mod_mc_version_button).setOnClickListener(v -> {
-            mKeepDraft = true;
-            dialog.dismiss();
-            VersionSelectorDialog.open(this, true, mDraftVersion, (id, snapshot) -> {
-                mDraftVersion = id;
-                displayFilterDialog();
-            });
-        });
+    private void toggleIncompatible() {
+        mSearchFilters.showIncompatible = !mSearchFilters.showIncompatible;
+        searchMods(mSearchEditText.getText().toString());
+    }
 
-        dialog.findViewById(R.id.search_mod_reset_filters).setOnClickListener(v -> {
-            mDraftVersion = null;
-            mDraftLoader = null;
-            mDraftIncompatible = false;
-            mDraftCategories.clear();
-            selectedVersion.setText("");
-            selectedLoader[0] = null;
-            for (int c = 0; c < loaderRow.getChildCount(); c++) {
-                loaderRow.getChildAt(c).setSelected(loaderRow.getChildAt(c).getTag() == null);
-            }
-            for (int c = 0; c < categoryContainer.getChildCount(); c++) {
-                ViewGroup row = (ViewGroup) categoryContainer.getChildAt(c);
-                for (int r = 0; r < row.getChildCount(); r++) row.getChildAt(r).setSelected(false);
-            }
-            incompatibleSwitch.setChecked(false);
-        });
-
-        dialog.findViewById(R.id.search_mod_apply_filters).setOnClickListener(v -> {
-            mSearchFilters.mcVersion = mDraftVersion;
-            mSearchFilters.loader = usesLoader ? selectedLoader[0] : null;
-            mSearchFilters.showIncompatible = mDraftIncompatible;
-            mSearchFilters.categories.clear();
-            mSearchFilters.categories.addAll(mDraftCategories);
-            mDialogDraftActive = false;
+    /** Opens the full screen game version list of Minecraft. */
+    private void openMinecraftVersionPicker() {
+        VersionSelectorDialog.open(this, true, mSearchFilters.mcVersion, (id, snapshot) -> {
+            mSearchFilters.mcVersion = id;
+            updateDropdownLabels();
             searchMods(mSearchEditText.getText().toString());
-            dialog.dismiss();
         });
+    }
 
-        dialog.setOnDismissListener(d -> {
-            if (!mKeepDraft) mDialogDraftActive = false;
-            mKeepDraft = false;
-        });
+    private void applyVersion(@Nullable String version) {
+        mSearchFilters.mcVersion = version;
+        updateDropdownLabels();
+        searchMods(mSearchEditText.getText().toString());
+    }
 
-        Window window = dialog.getWindow();
-        if (window != null) {
-            // Never let the dialog grow past the screen: its content scrolls instead
-            View card = dialog.findViewById(R.id.search_mod_filters_card);
-            card.measure(View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED),
-                    View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
-            int maxHeight = (int) (getResources().getDisplayMetrics().heightPixels * 0.92f);
-            window.setLayout(ViewGroup.LayoutParams.WRAP_CONTENT, Math.min(card.getMeasuredHeight(), maxHeight));
+    /**
+     * Anchors a small menu under one of the filter chips. The list of game versions is too long
+     * for a menu, so entries may also open another screen themselves.
+     */
+    private void showMenu(View anchor, int title, List<MenuEntry> entries) {
+        if (!isAdded()) return;
+        Dialog dialog = new Dialog(requireContext(), R.style.Nemesis_Ui_Dialog);
+        dialog.setContentView(R.layout.dialog_search_menu);
+
+        ((TextView) dialog.findViewById(R.id.search_menu_title)).setText(title);
+        LinearLayout list = dialog.findViewById(R.id.search_menu_list);
+        LayoutInflater inflater = LayoutInflater.from(requireContext());
+        for (MenuEntry entry : entries) {
+            View row = inflater.inflate(R.layout.item_search_menu_row, list, false);
+            ((TextView) row.findViewById(R.id.search_menu_row_label)).setText(entry.label);
+            row.findViewById(R.id.search_menu_row_check)
+                    .setVisibility(entry.checked ? View.VISIBLE : View.INVISIBLE);
+            row.setOnClickListener(v -> {
+                dialog.dismiss();
+                entry.action.run();
+            });
+            list.addView(row);
         }
 
         dialog.show();
+        Window window = dialog.getWindow();
+        if (window != null) {
+            // The panel floats just under the chip that opened it, kept inside the screen
+            int[] anchorLocation = new int[2];
+            anchor.getLocationOnScreen(anchorLocation);
+            DisplayMetrics metrics = getResources().getDisplayMetrics();
+            int width = dp(212);
+            int height = Math.min(dp(210), (int) (metrics.heightPixels * 0.55f));
+            int x = Math.min(anchorLocation[0], Math.max(0, metrics.widthPixels - width - dp(6)));
+            int y = Math.max(0, Math.min(anchorLocation[1] + anchor.getHeight() + dp(4),
+                    metrics.heightPixels - height - dp(4)));
+            window.setGravity(android.view.Gravity.TOP | android.view.Gravity.START);
+            window.setLayout(width, height);
+            window.getAttributes().x = x;
+            window.getAttributes().y = y;
+            window.getAttributes().gravity = android.view.Gravity.TOP | android.view.Gravity.START;
+        }
     }
+
 }

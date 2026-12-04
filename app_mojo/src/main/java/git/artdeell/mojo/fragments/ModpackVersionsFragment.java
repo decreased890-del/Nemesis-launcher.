@@ -7,8 +7,8 @@ import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.BaseAdapter;
-import android.widget.Button;
 import android.widget.EditText;
+import android.widget.ImageView;
 import android.widget.ListView;
 import android.widget.TextView;
 
@@ -33,7 +33,11 @@ import git.artdeell.mojo.modding.modpacks.api.ModpackApi;
 import git.artdeell.mojo.modding.modpacks.models.ModDetail;
 import git.artdeell.mojo.modding.modpacks.models.ModItem;
 
-/** Version list of a mod(pack) with Release/Beta/Alpha segments. */
+/**
+ * Version picker of a mod(pack): every downloadable version with its release date, size and
+ * downloads. Tapping a version installs it, so the install button of the detail screen can simply
+ * open this screen and let the user choose what to install.
+ */
 public class ModpackVersionsFragment extends Fragment {
     public static final String TAG = "ModpackVersionsFragment";
 
@@ -59,7 +63,7 @@ public class ModpackVersionsFragment extends Fragment {
     private String mType = TYPE_RELEASE;
     private ListView mList;
     private Adapter mAdapter;
-    private TextView mSegmentRelease, mSegmentBeta, mSegmentAlpha;
+    private TextView mSegmentRelease, mSegmentBeta, mSegmentAlpha, mHeader, mEmpty;
 
     public ModpackVersionsFragment() {
         super(R.layout.fragment_modpack_versions);
@@ -86,6 +90,9 @@ public class ModpackVersionsFragment extends Fragment {
         ((TextView) view.findViewById(R.id.modpack_versions_title)).setText(mItem.title);
         view.findViewById(R.id.modpack_versions_back).setOnClickListener(v ->
                 Tools.removeCurrentFragment(requireActivity()));
+
+        mHeader = view.findViewById(R.id.modpack_versions_hint);
+        mEmpty = view.findViewById(R.id.modpack_versions_empty);
 
         mSegmentRelease = view.findViewById(R.id.modpack_versions_segment_release);
         mSegmentBeta = view.findViewById(R.id.modpack_versions_segment_beta);
@@ -148,7 +155,22 @@ public class ModpackVersionsFragment extends Fragment {
             }
             mLatest[i] = latest;
         }
+        // Open on a segment that has content: betas and alphas are common for smaller projects
+        if (!hasType(mType)) {
+            if (hasType(TYPE_BETA)) mType = TYPE_BETA;
+            else if (hasType(TYPE_ALPHA)) mType = TYPE_ALPHA;
+        }
+        updateSegments();
         applyFilter();
+    }
+
+    /** @return true when at least one version of the loaded project is of this release type */
+    private boolean hasType(String type) {
+        if (mDetail == null || mDetail.versionNames == null) return false;
+        for (int i = 0; i < mDetail.versionNames.length; i++) {
+            if (type.equals(typeOf(i))) return true;
+        }
+        return false;
     }
 
     private String typeOf(int index) {
@@ -182,6 +204,7 @@ public class ModpackVersionsFragment extends Fragment {
     }
 
     private void updateSegments() {
+        if (mSegmentRelease == null) return;
         mSegmentRelease.setSelected(TYPE_RELEASE.equals(mType));
         mSegmentBeta.setSelected(TYPE_BETA.equals(mType));
         mSegmentAlpha.setSelected(TYPE_ALPHA.equals(mType));
@@ -201,13 +224,28 @@ public class ModpackVersionsFragment extends Fragment {
                 mShown.add(i);
             }
         }
+        if (mHeader != null) {
+            mHeader.setText(mShown.isEmpty()
+                    ? getString(R.string.ui_install_version_hint)
+                    : getString(R.string.ui_install_version_hint_count,
+                            getString(typeLabel(mType)), mShown.size()));
+        }
+        if (mEmpty != null) mEmpty.setVisibility(mShown.isEmpty() ? View.VISIBLE : View.GONE);
         if (mAdapter != null) mAdapter.notifyDataSetChanged();
+    }
+
+    private static int typeLabel(String type) {
+        if (TYPE_BETA.equals(type)) return R.string.ui_segment_beta;
+        if (TYPE_ALPHA.equals(type)) return R.string.ui_segment_alpha;
+        return R.string.ui_segment_release;
     }
 
     private void install(int versionIndex) {
         if (mDetail == null) return;
         if (!ProgressLayout.ensureNoOngoingTasks(requireContext())) return;
         mApi.handleInstallation(requireContext().getApplicationContext(), mDetail, versionIndex);
+        // Back to the browser: the installation runs in the background with its progress card
+        Tools.removeCurrentFragment(requireActivity());
     }
 
     private class Adapter extends BaseAdapter {
@@ -276,8 +314,11 @@ public class ModpackVersionsFragment extends Fragment {
                 downloadsView.setText("");
             }
 
-            Button download = view.findViewById(R.id.version_item_download);
+            TextView download = (TextView) view.findViewById(R.id.version_item_download);
+            download.setText(R.string.generic_install);
             download.setOnClickListener(v -> install(index));
+            // The whole row installs the version it shows
+            view.setOnClickListener(v -> install(index));
             return view;
         }
     }

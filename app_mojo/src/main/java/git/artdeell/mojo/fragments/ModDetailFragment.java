@@ -27,7 +27,6 @@ import git.artdeell.mojo.R;
 import git.artdeell.mojo.Tools;
 import git.artdeell.mojo.modding.modpacks.ModpackFormat;
 import git.artdeell.mojo.modding.modpacks.api.CommonApi;
-import git.artdeell.mojo.modding.modpacks.api.ContentInstaller;
 import git.artdeell.mojo.modding.modpacks.api.ModpackApi;
 import git.artdeell.mojo.modding.modpacks.imagecache.ImageReceiver;
 import git.artdeell.mojo.modding.modpacks.imagecache.ModIconCache;
@@ -121,6 +120,8 @@ public class ModDetailFragment extends Fragment {
         mDescription.setText(mItem.description == null ? "" : mItem.description);
         TextView heading = view.findViewById(R.id.mod_detail_heading);
         heading.setText(getString(R.string.ui_mod_detail_explore, mItem.title));
+        // The install button says what it does now that it opens the version list
+        mInstall.setText(R.string.ui_install_choose_version);
         TextView summary = view.findViewById(R.id.mod_detail_summary);
         summary.setText(mItem.description == null ? "" : mItem.description);
         summary.setVisibility(mItem.description == null || mItem.description.isEmpty() ? View.GONE : View.VISIBLE);
@@ -144,7 +145,8 @@ public class ModDetailFragment extends Fragment {
         selectTab(0);
 
         mInstall.setEnabled(false);
-        mInstall.setOnClickListener(v -> install(0));
+        // The install button lets the user choose the version first
+        mInstall.setOnClickListener(v -> openVersionPicker());
 
         MojoApplication.sExecutorService.execute(() -> {
             ModDetail detail = mApi.getModDetails(mItem);
@@ -220,12 +222,10 @@ public class ModDetailFragment extends Fragment {
         if (mGalleryRow.getChildCount() == 0) mGalleryScroll.setVisibility(View.GONE);
     }
 
-    private void install(int versionIndex) {
-        if (mDetail == null) return;
+    /** Opens the version picker, where a single tap installs the chosen version. */
+    private void openVersionPicker() {
         if (!ProgressLayout.ensureNoOngoingTasks(requireContext())) return;
-        // The install button installs the best version for the selected instance, unless it is a modpack
-        if (!mDetail.isModpack && versionIndex == 0) versionIndex = ContentInstaller.VERSION_AUTO;
-        mApi.handleInstallation(requireContext().getApplicationContext(), mDetail, versionIndex);
+        ModpackVersionsFragment.open(requireActivity(), mItem, mDetail);
     }
 
     @Override

@@ -1,9 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Video settings: display with a play glyph. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="120dp"
-    android:height="120dp"
+    android:width="16dp"
+    android:height="16dp"
     android:viewportWidth="24"
     android:viewportHeight="24">
-  <path
-      android:pathData="M18,0h2v4h4v2h-2v2h-2v2h-2L18,6h-4L14,4h2L16,2h2zM4,3h8v2L4,5v14h16v-7h2v9L2,21L2,3zM14,9h-2v2h-2v2L8,13v2L6,15v2h2v-2h2v-2h2v-2h2v2h2v2h2v-2h-2v-2h-2zM8,7L6,7v2h2z"
-      android:fillColor="@color/icon_outline_color"/>
+    <path
+        android:pathData="M3.4,4 L20.6,4 A1.9,1.9 0 0 1 22.5,5.9 L22.5,15.1 A1.9,1.9 0 0 1 20.6,17 L3.4,17 A1.9,1.9 0 0 1 1.5,15.1 L1.5,5.9 A1.9,1.9 0 0 1 3.4,4 Z"
+        android:fillColor="@color/nt_00000000"
+        android:strokeColor="@color/icon_outline_color"
+        android:strokeWidth="1.9"
+        android:strokeLineJoin="round" />
+    <path
+        android:pathData="M10.1,7.3 L15.3,10.5 L10.1,13.7 Z"
+        android:fillColor="@color/icon_outline_color"
+        android:strokeColor="@color/icon_outline_color"
+        android:strokeWidth="1.2"
+        android:strokeLineJoin="round" />
+    <path
+        android:pathData="M8.2,20.5 L15.8,20.5 M12,17.2 L12,20.5"
+        android:fillColor="@color/nt_00000000"
+        android:strokeColor="@color/icon_outline_color"
+        android:strokeWidth="1.9"
+        android:strokeLineCap="round" />
 </vector>

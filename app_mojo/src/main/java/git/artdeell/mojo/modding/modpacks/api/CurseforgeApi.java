@@ -56,6 +56,11 @@ public class CurseforgeApi implements ModpackApi{
     /** Files read for a single project when it is not a modpack */
     private static final int CURSEFORGE_MAX_PAGES = 3;
     private static final int CURSEFORGE_SORT_RELEVANCY = 1;
+    private static final int CURSEFORGE_SORT_TOTAL_DOWNLOADS = 6;
+    private static final int CURSEFORGE_SORT_POPULARITY = 2;
+    private static final int CURSEFORGE_SORT_RELEASED = 11;
+    private static final int CURSEFORGE_SORT_UPDATED = 3;
+    private static final int CURSEFORGE_SORT_NAME = 4;
     private static final int CURSEFORGE_PAGINATION_SIZE = 50;
     private static final int CURSEFORGE_PAGINATION_END_REACHED = -1;
     private static final int CURSEFORGE_PAGINATION_ERROR = -2;
@@ -128,6 +133,19 @@ public class CurseforgeApi implements ModpackApi{
         return null;
     }
 
+    /** @return the CurseForge sort field for a {@link SearchFilters#SORT_*} constant */
+    private static int curseforgeSortField(int sort) {
+        switch (sort) {
+            case SearchFilters.SORT_DOWNLOADS: return CURSEFORGE_SORT_TOTAL_DOWNLOADS;
+            case SearchFilters.SORT_FOLLOWS: return CURSEFORGE_SORT_POPULARITY;
+            case SearchFilters.SORT_NEWEST: return CURSEFORGE_SORT_RELEASED;
+            case SearchFilters.SORT_UPDATED: return CURSEFORGE_SORT_UPDATED;
+            case SearchFilters.SORT_NAME: return CURSEFORGE_SORT_NAME;
+            case SearchFilters.SORT_RELEVANCE:
+            default: return CURSEFORGE_SORT_RELEVANCY;
+        }
+    }
+
     @Override
     public SearchResult searchMod(SearchFilters searchFilters, SearchResult previousPageResult) {
         CurseforgeSearchResult curseforgeSearchResult = (CurseforgeSearchResult) previousPageResult;
@@ -136,8 +154,8 @@ public class CurseforgeApi implements ModpackApi{
         params.put("gameId", CURSEFORGE_MC_GAME_ID);
         params.put("classId", classIdFor(searchFilters.contentType));
         params.put("searchFilter", searchFilters.name);
-        params.put("sortField", CURSEFORGE_SORT_RELEVANCY);
-        params.put("sortOrder", "desc");
+        params.put("sortField", curseforgeSortField(searchFilters.sort));
+        params.put("sortOrder", searchFilters.sort == SearchFilters.SORT_NAME ? "asc" : "desc");
         if(searchFilters.mcVersion != null && !searchFilters.mcVersion.isEmpty() && !searchFilters.showIncompatible)
             params.put("gameVersion", searchFilters.mcVersion);
         Integer categoryId = findCategoryId(searchFilters);

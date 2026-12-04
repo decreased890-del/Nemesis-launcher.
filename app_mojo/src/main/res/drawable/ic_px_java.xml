@@ -1,5 +1,26 @@
-<vector xmlns:android="http://schemas.android.com/apk/res/android" android:height="120dp" android:viewportHeight="24" android:viewportWidth="24" android:width="120dp">
-      
-    <path android:fillColor="@color/icon_outline_color" android:pathData="M4,4h18v7h-4v5L4,16zM18,9h2L20,6h-2zM16,6L6,6v8h10zM19,20L3,20v-2h16z"/>
-    
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Java settings: steaming coffee mug (the Java mark made simple). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="16dp"
+    android:height="16dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:pathData="M4.5,10.5 L4.5,16.2 A3.6,3.6 0 0 0 8.1,19.8 L13.4,19.8 A3.6,3.6 0 0 0 17,16.2 L17,10.5 Z"
+        android:fillColor="@color/nt_00000000"
+        android:strokeColor="@color/icon_outline_color"
+        android:strokeWidth="1.9"
+        android:strokeLineJoin="round" />
+    <path
+        android:pathData="M17,12 L18.4,12 A2.7,2.7 0 0 1 18.4,17.4 L17,17.4"
+        android:fillColor="@color/nt_00000000"
+        android:strokeColor="@color/icon_outline_color"
+        android:strokeWidth="1.9"
+        android:strokeLineCap="round" />
+    <path
+        android:pathData="M8.6,7.8 A1.3,1.3 0 0 1 8.6,5.4 A1.3,1.3 0 0 1 8.6,3 M12.4,7.8 A1.3,1.3 0 0 1 12.4,5.4 A1.3,1.3 0 0 1 12.4,3"
+        android:fillColor="@color/nt_00000000"
+        android:strokeColor="@color/icon_outline_color"
+        android:strokeWidth="1.6"
+        android:strokeLineCap="round" />
 </vector>

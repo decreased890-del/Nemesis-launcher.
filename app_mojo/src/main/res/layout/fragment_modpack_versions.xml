@@ -98,14 +98,37 @@
         </LinearLayout>
     </LinearLayout>
 
-    <ListView
-        android:id="@+id/modpack_versions_list"
+    <TextView
+        android:id="@+id/modpack_versions_hint"
+        style="@style/Nemesis.Ui.Meta"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="7dp"
+        android:text="@string/ui_install_version_hint"
+        android:textSize="9sp" />
+
+    <FrameLayout
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_marginTop="8dp"
-        android:layout_weight="1"
-        android:background="@drawable/bg_card_white"
-        android:divider="@color/ui_divider"
-        android:dividerHeight="1dp"
-        android:scrollbars="none" />
+        android:layout_marginTop="5dp"
+        android:layout_weight="1">
+
+        <ListView
+            android:id="@+id/modpack_versions_list"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:background="@drawable/bg_card_white"
+            android:divider="@color/ui_divider"
+            android:dividerHeight="1dp"
+            android:scrollbars="none" />
+
+        <TextView
+            android:id="@+id/modpack_versions_empty"
+            style="@style/Nemesis.Ui.Meta"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center"
+            android:text="@string/ui_versions_empty"
+            android:visibility="gone" />
+    </FrameLayout>
 </LinearLayout>

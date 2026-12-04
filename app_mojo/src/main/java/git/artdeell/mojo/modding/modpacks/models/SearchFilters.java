@@ -26,6 +26,15 @@ public class SearchFilters {
     public final List<String> categories = new ArrayList<>();
     /** Keep results that do not support the selected game version */
     public boolean showIncompatible;
+    /** One of the SORT_* constants: order of the results */
+    public int sort = SORT_RELEVANCE;
+
+    public static final int SORT_RELEVANCE = 0;
+    public static final int SORT_DOWNLOADS = 1;
+    public static final int SORT_FOLLOWS = 2;
+    public static final int SORT_NEWEST = 3;
+    public static final int SORT_UPDATED = 4;
+    public static final int SORT_NAME = 5;
 
     /** @return a snapshot of these filters, safe to read from a search running in the background */
     public SearchFilters copy() {
@@ -36,6 +45,7 @@ public class SearchFilters {
         copy.mcVersion = mcVersion;
         copy.loader = loader;
         copy.showIncompatible = showIncompatible;
+        copy.sort = sort;
         copy.categories.addAll(categories);
         return copy;
     }

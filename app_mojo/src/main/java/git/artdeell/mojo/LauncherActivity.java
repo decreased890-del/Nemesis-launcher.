@@ -9,6 +9,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.system.Os;
 import android.view.View;
+import android.view.ViewGroup;
 import android.widget.ImageView;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -70,6 +71,10 @@ import java.io.File;
 
 public class LauncherActivity extends BaseActivity {
     public static final String SETTING_FRAGMENT_TAG = "SETTINGS_FRAGMENT";
+
+    /* Geometry of the navigation rail, shared with the insets and the chrome constraints */
+    private static final int LAUNCHER_RAIL_WIDTH_DP = 34;
+    private static final int LAUNCHER_RAIL_MARGIN_DP = 5;
 
     /* Sidebar destinations, in display order */
     private static final int[] NAV_BUTTON_IDS = {
@@ -237,10 +242,12 @@ public class LauncherActivity extends BaseActivity {
                     .replace(R.id.container_fragment, new MainMenuFragment(), MainMenuFragment.TAG)
                     .commit();
         }
-        // The system bars are hidden, but the camera cutout still covers part of the window.
+        // The system bars are hidden and the artwork runs edge to edge, camera cutout included.
+        // Only interactive chrome (the rail, the wordmark, the account chip) is pushed out of the
+        // cutout, so the launcher fills the whole screen instead of leaving a black band.
         ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.mojo_root), (v, insets) -> {
             Insets cutout = insets.getInsets(WindowInsetsCompat.Type.displayCutout());
-            v.setPadding(cutout.left, cutout.top, cutout.right, cutout.bottom);
+            applyCutoutInsets(cutout);
             return insets;
         });
         mRequestPermissionLauncher = this.registerForActivityResult(
@@ -571,6 +578,37 @@ public class LauncherActivity extends BaseActivity {
         }
         for(int id : NAV_BUTTON_IDS) {
             findViewById(id).setSelected(id == activeId);
+        }
+    }
+
+    /** Push the rail and the top bar out of the display cutout, leaving the artwork full bleed. */
+    private void applyCutoutInsets(Insets cutout) {
+        View rail = findViewById(R.id.sidebar);
+        if (rail != null) {
+            ViewGroup.MarginLayoutParams params = (ViewGroup.MarginLayoutParams) rail.getLayoutParams();
+            params.setMarginStart(dp(LAUNCHER_RAIL_MARGIN_DP) + cutout.left);
+            rail.setLayoutParams(params);
+        }
+        // The wordmark follows the rail, the chips of the top right corner follow the right cutout.
+        View wordmark = findViewById(R.id.nav_wordmark);
+        if (wordmark != null) {
+            ViewGroup.MarginLayoutParams params = (ViewGroup.MarginLayoutParams) wordmark.getLayoutParams();
+            params.topMargin = dp(17) + cutout.top;
+            wordmark.setLayoutParams(params);
+        }
+        View settings = findViewById(R.id.shell_settings_button);
+        if (settings != null) {
+            ViewGroup.MarginLayoutParams params = (ViewGroup.MarginLayoutParams) settings.getLayoutParams();
+            params.setMarginEnd(dp(12) + cutout.right);
+            params.topMargin = dp(10) + cutout.top;
+            settings.setLayoutParams(params);
+        }
+        View account = findViewById(R.id.account_spinner);
+        if (account != null) {
+            ViewGroup.MarginLayoutParams params = (ViewGroup.MarginLayoutParams) account.getLayoutParams();
+            params.setMarginEnd(dp(6) + cutout.right);
+            params.topMargin = dp(10) + cutout.top;
+            account.setLayoutParams(params);
         }
     }
 
