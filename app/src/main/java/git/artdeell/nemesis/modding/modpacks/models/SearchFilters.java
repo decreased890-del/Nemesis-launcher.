@@ -26,6 +26,8 @@ public class SearchFilters {
     public final List<String> categories = new ArrayList<>();
     /** Keep results that do not support the selected game version */
     public boolean showIncompatible;
+    /** True when browsing in Rust mode (Horizon registry mods, no modpacks) */
+    public boolean rustMode;
     /** One of the SORT_* constants: order of the results */
     public int sort = SORT_RELEVANCE;
 
@@ -45,6 +47,7 @@ public class SearchFilters {
         copy.mcVersion = mcVersion;
         copy.loader = loader;
         copy.showIncompatible = showIncompatible;
+        copy.rustMode = rustMode;
         copy.sort = sort;
         copy.categories.addAll(categories);
         return copy;

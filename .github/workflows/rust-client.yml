@@ -1,0 +1,131 @@
+name: Build Rust Client APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - '**'
+    paths:
+      - 'rust-client/**'
+      - '.github/workflows/rust-client.yml'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: rust-client-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-rust:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { abi: arm64-v8a, target: aarch64-linux-android }
+          - { abi: armeabi-v7a, target: armv7-linux-androideabi }
+          - { abi: x86_64, target: x86_64-linux-android }
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      STARLING_COMMIT: "65af189eb16a2de92fb3e416c3fd3a0adf6b2fa7"
+      RUST_VERSION: "0.9.0.${{ github.run_number }}"
+      RUST_VERSION_CODE: "${{ 100 + github.run_number }}"
+    steps:
+      - name: Checkout Nemesis Launcher
+        uses: actions/checkout@v4
+
+      - name: Checkout Starling upstream
+        uses: actions/checkout@v4
+        with:
+          repository: starling-client/starling
+          ref: starling
+          fetch-depth: 50
+          path: starling
+
+      - name: Pin Starling revision and apply Rust patches
+        run: |
+          git -C starling checkout "$STARLING_COMMIT"
+          python3 rust-client/apply_rust_patches.py starling \
+            --version "$RUST_VERSION" \
+            --version-code "$RUST_VERSION_CODE"
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      - name: Install Android SDK components
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install \
+            "build-tools;35.0.0" "platforms;android-36" "ndk;28.2.13676358" > /dev/null
+
+      - name: Install Rust for Android and cargo-ndk
+        working-directory: starling
+        run: |
+          bash tools/ci/rustup_install.sh --profile minimal --component rust-src --target ${{ matrix.target }}
+          cargo install cargo-ndk --version 3.5.4 --locked
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: starling
+          shared-key: nemesis-rust-${{ matrix.abi }}
+
+      - name: Prepare native mod dylib SDK (arm64-v8a)
+        if: matrix.abi == 'arm64-v8a'
+        working-directory: starling
+        run: python3 tools/android_native_sdk.py prepare
+
+      - name: Build and sign Rust APK
+        working-directory: starling
+        env:
+          RUSTFLAGS: ${{ matrix.abi == 'arm64-v8a' && '-C prefer-dynamic' || '' }}
+          HORIZON_ANDROID_KEYSTORE: ${{ github.workspace }}/app/debug.keystore
+          HORIZON_ANDROID_KEY_ALIAS: androiddebugkey
+          HORIZON_ANDROID_STORE_PASSWORD: android
+          HORIZON_ANDROID_KEY_PASSWORD: android
+        run: |
+          python3 packaging/android/build_apk.py --abi "${{ matrix.abi }}" --profile quick
+
+      - name: Upload Rust APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: rust-apk-${{ matrix.abi }}
+          path: starling/target/android/rust-*.apk
+          if-no-files-found: error
+
+  publish-rust-release:
+    needs: build-rust
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download built Rust APKs
+        uses: actions/download-artifact@v4
+        with:
+          pattern: rust-apk-*
+          path: out-rust
+          merge-multiple: true
+
+      - name: Generate SHA-256 checksums
+        run: |
+          cd out-rust
+          sha256sum rust-*.apk > rust-checksums.sha256
+          ls -lh
+
+      - name: Publish signed rust-latest release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUST_VERSION: "0.9.0.${{ github.run_number }}"
+        run: |
+          gh release delete rust-latest --yes --cleanup-tag || true
+          gh release create rust-latest \
+            --prerelease \
+            --target "${{ github.sha }}" \
+            --title "Rust ${RUST_VERSION}" \
+            --notes "Rust client (${RUST_VERSION}) built from Starling (${{ github.sha }}), signed persistently with Nemesis repository keystore for independent updates alongside Nemesis Launcher." \
+            out-rust/rust-*.apk \
+            out-rust/rust-checksums.sha256

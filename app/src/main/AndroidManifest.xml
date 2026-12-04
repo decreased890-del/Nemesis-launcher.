@@ -158,6 +158,16 @@
             </intent-filter>
         </provider>
 
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/provider_paths" />
+        </provider>
+
         <receiver
             android:name=".rust.RustInstallResultReceiver"
             android:exported="false" />
@@ -171,6 +181,7 @@
         </service>
     </application>
     <queries>
+        <package android:name="com.nemesis.rust"/>
         <package android:name="io.github.juanluci.starling"/>
         <package android:name="git.mojo.ffmpeg"/>
         <package android:name="git.mojo.angle"/>

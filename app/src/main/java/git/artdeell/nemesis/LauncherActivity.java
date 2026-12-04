@@ -21,6 +21,7 @@ import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AlertDialog;
+import androidx.appcompat.widget.SwitchCompat;
 import androidx.constraintlayout.widget.ConstraintLayout;
 import androidx.constraintlayout.widget.ConstraintSet;
 import androidx.core.app.ActivityCompat;
@@ -66,6 +67,7 @@ import git.artdeell.nemesis.prefs.LauncherPreferences;
 import git.artdeell.nemesis.prefs.screens.LauncherPreferenceFragment;
 import git.artdeell.nemesis.progresskeeper.ProgressKeeper;
 import git.artdeell.nemesis.progresskeeper.TaskCountListener;
+import git.artdeell.nemesis.rust.RustClientManager;
 import git.artdeell.nemesis.services.ProgressServiceKeeper;
 import git.artdeell.nemesis.tasks.mojson.MoJsonExtras;
 import git.artdeell.nemesis.tasks.AsyncVersionList;
@@ -107,6 +109,7 @@ public class LauncherActivity extends BaseActivity {
     private Bitmap mCustomBackground;
     private String mCustomBackgroundFile;
     private View mSidebar, mWordmark, mSettingsButton, mBackgroundDim, mAccountChipTap;
+    private SwitchCompat mRustModeSwitch;
     private LiveBackgroundView mBackgroundArt;
     private ImageView mBackgroundBlur;
     private View mBackgroundScrim;
@@ -323,6 +326,18 @@ public class LauncherActivity extends BaseActivity {
             registerReceiver(mBackgroundReceiver, new android.content.IntentFilter(BackgroundStore.ACTION_CHANGED));
         }
         mBackgroundReceiverRegistered = true;
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (mBackgroundArt != null) mBackgroundArt.onResume();
+    }
+
+    @Override
+    protected void onPause() {
+        if (mBackgroundArt != null) mBackgroundArt.onPause();
+        super.onPause();
     }
 
     @Override
@@ -546,6 +561,7 @@ public class LauncherActivity extends BaseActivity {
                 || fragment instanceof InstanceListFragment;
         int homeVisibility = isHome || modal ? View.VISIBLE : View.GONE;
         mWordmark.setVisibility(homeVisibility);
+        if(mRustModeSwitch != null) mRustModeSwitch.setVisibility(homeVisibility);
         mAccountSpinner.setVisibility(homeVisibility);
         if(mAccountChipTap != null) mAccountChipTap.setVisibility(homeVisibility);
         mSettingsButton.setVisibility(homeVisibility);
@@ -595,6 +611,7 @@ public class LauncherActivity extends BaseActivity {
         }
         final String path = file.getAbsolutePath();
         if(isVideo(path)) {
+            mCustomBackground = null;
             // Keep one decoder alive while navigating. updateChrome runs for every screen, so
             // rebuilding the player here previously flashed black and shook the whole backdrop.
             Uri uri = Uri.fromFile(file);
@@ -701,6 +718,12 @@ public class LauncherActivity extends BaseActivity {
             params.topMargin = dp(17) + cutout.top;
             wordmark.setLayoutParams(params);
         }
+        View rustSwitch = findViewById(R.id.shell_rust_mode);
+        if (rustSwitch != null) {
+            ViewGroup.MarginLayoutParams params = (ViewGroup.MarginLayoutParams) rustSwitch.getLayoutParams();
+            params.topMargin = dp(10) + cutout.top;
+            rustSwitch.setLayoutParams(params);
+        }
         View settings = findViewById(R.id.shell_settings_button);
         if (settings != null) {
             ViewGroup.MarginLayoutParams params = (ViewGroup.MarginLayoutParams) settings.getLayoutParams();
@@ -736,6 +759,17 @@ public class LauncherActivity extends BaseActivity {
         }
         mSidebar = findViewById(R.id.sidebar);
         mWordmark = findViewById(R.id.nav_wordmark);
+        mRustModeSwitch = findViewById(R.id.shell_rust_mode);
+        if(mRustModeSwitch != null) {
+            mRustModeSwitch.setChecked(RustClientManager.isRustMode(this));
+            mRustModeSwitch.setOnCheckedChangeListener((buttonView, isChecked) -> {
+                RustClientManager.setRustMode(this, isChecked);
+                Fragment current = getCurrentFragment();
+                if(current instanceof MainMenuFragment) {
+                    ((MainMenuFragment) current).refreshMode();
+                }
+            });
+        }
         mSettingsButton = findViewById(R.id.shell_settings_button);
         mBackgroundArt = findViewById(R.id.background_art);
         mBackgroundBlur = findViewById(R.id.background_blur);

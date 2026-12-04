@@ -5,6 +5,7 @@ import org.json.JSONObject;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.net.URL;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -108,11 +109,13 @@ public class WallsflowProvider {
                 String cloud = "https://cloud.wallsflow.com/posts/" + month + "/";
                 String still = cloud + hash + "_" + file + ".webp";
                 String thumb = cloud + "thumbs/" + hash + "_" + file + ".webp";
+                String videoUrl = entry.optString("videoUrl", "").trim();
+                if (videoUrl.isEmpty()) continue;
                 Wallpaper wallpaper = new Wallpaper(entry.optString("id"), entry.optString("title"),
                         thumb, still, null,
                         BASE + "/live-wallpapers/" + entry.optString("category") + "/"
                                 + entry.optString("id") + "-" + entry.optString("slug") + ".html");
-                wallpaper.videoUrl = entry.optString("videoUrl", null);
+                wallpaper.videoUrl = videoUrl;
                 items.add(wallpaper);
             }
         } catch (Exception e) {

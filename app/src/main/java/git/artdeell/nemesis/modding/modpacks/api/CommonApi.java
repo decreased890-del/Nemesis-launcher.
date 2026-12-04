@@ -28,6 +28,7 @@ public class CommonApi implements ModpackApi {
 
     private final ModpackApi mCurseforgeApi;
     private final ModpackApi mModrinthApi;
+    private final ModpackApi mHorizonApi;
     private final ModpackApi[] mModpackApis;
 
     public static final byte PACK_MODRINTH = 1;
@@ -36,6 +37,7 @@ public class CommonApi implements ModpackApi {
 
     public CommonApi(String curseforgeApiKey) {
         mModrinthApi = new ModrinthApi();
+        mHorizonApi = new RustModCatalogApi();
         if ("DUMMY".equals(curseforgeApiKey)) {
             mCurseforgeApi = null;
             mModpackApis = new ModpackApi[]{mModrinthApi};
@@ -47,6 +49,9 @@ public class CommonApi implements ModpackApi {
 
     @Override
     public SearchResult searchMod(SearchFilters searchFilters, SearchResult previousPageResult) {
+        if (searchFilters.rustMode && searchFilters.contentType == SearchFilters.CONTENT_MOD) {
+            return mHorizonApi.searchMod(searchFilters, previousPageResult);
+        }
         CommonApiSearchResult commonApiSearchResult = (CommonApiSearchResult) previousPageResult;
         // If there are no previous page results, create a new array. Otherwise, use the one from the previous page
         SearchResult[] results = commonApiSearchResult == null ?
@@ -148,6 +153,8 @@ public class CommonApi implements ModpackApi {
             case Constants.SOURCE_CURSEFORGE:
                 if (mCurseforgeApi == null) return null;
                 else return mCurseforgeApi;
+            case Constants.SOURCE_HORIZON:
+                return mHorizonApi;
             default:
                 throw new UnsupportedOperationException("Unknown API source: " + apiSource);
         }

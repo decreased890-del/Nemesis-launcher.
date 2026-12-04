@@ -14,9 +14,11 @@
         android:id="@+id/live_background_video"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:visibility="gone"
+        android:alpha="0"
+        app:keep_content_on_player_reset="true"
         app:resize_mode="zoom"
         app:show_buffering="never"
+        app:shutter_background_color="@android:color/transparent"
         app:surface_type="texture_view"
         app:use_controller="false" />
 

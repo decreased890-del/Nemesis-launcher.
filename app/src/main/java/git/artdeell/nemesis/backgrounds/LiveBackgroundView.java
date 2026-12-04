@@ -2,6 +2,7 @@ package git.artdeell.nemesis.backgrounds;
 
 import android.content.Context;
 import android.graphics.Bitmap;
+import android.media.MediaMetadataRetriever;
 import android.net.Uri;
 import android.util.AttributeSet;
 import android.view.LayoutInflater;
@@ -13,11 +14,14 @@ import androidx.annotation.Nullable;
 import androidx.media3.common.MediaItem;
 import androidx.media3.common.PlaybackException;
 import androidx.media3.common.Player;
+import androidx.media3.exoplayer.DefaultRenderersFactory;
 import androidx.media3.exoplayer.ExoPlayer;
 import androidx.media3.ui.AspectRatioFrameLayout;
 import androidx.media3.ui.PlayerView;
 
+import git.artdeell.nemesis.NemesisApplication;
 import git.artdeell.nemesis.R;
+import git.artdeell.nemesis.Tools;
 
 /**
  * The artwork behind the launcher.
@@ -53,7 +57,8 @@ public class LiveBackgroundView extends FrameLayout {
     public void setStill(Bitmap bitmap) {
         stopVideo();
         mStillView.setVisibility(VISIBLE);
-        mPlayerView.setVisibility(GONE);
+        mPlayerView.animate().cancel();
+        mPlayerView.setAlpha(0f);
         mStillView.setImageBitmap(bitmap);
     }
 
@@ -61,7 +66,8 @@ public class LiveBackgroundView extends FrameLayout {
     public void setStillResource(int resId) {
         stopVideo();
         mStillView.setVisibility(VISIBLE);
-        mPlayerView.setVisibility(GONE);
+        mPlayerView.animate().cancel();
+        mPlayerView.setAlpha(0f);
         mStillView.setImageResource(resId);
     }
 
@@ -73,15 +79,21 @@ public class LiveBackgroundView extends FrameLayout {
     public void playVideo(Uri uri) {
         if (uri == null || isVideoUriHandled(uri)) return;
         stopVideo();
-        mVideoUri = uri.toString();
+        final String uriString = uri.toString();
+        mVideoUri = uriString;
         mVideoFailed = false;
-        // Keep the existing artwork visible until the decoder has actually rendered a frame.
-        // This prevents the black flash that SurfaceView-based playback caused on screen changes.
+        // Keep a poster frame in mStillView and fade mPlayerView in only after the first video
+        // frame renders so 2K/4K decoder initialization never flashes black.
         if (mStillView.getDrawable() == null) mStillView.setImageResource(R.drawable.bg_home_hero);
         mStillView.setVisibility(VISIBLE);
-        mPlayerView.setVisibility(INVISIBLE);
+        mPlayerView.animate().cancel();
+        mPlayerView.setAlpha(0f);
         mPlayerView.setResizeMode(AspectRatioFrameLayout.RESIZE_MODE_ZOOM);
-        ExoPlayer player = new ExoPlayer.Builder(getContext()).build();
+        loadPosterFrameAsync(uri, uriString);
+
+        DefaultRenderersFactory renderersFactory = new DefaultRenderersFactory(getContext())
+                .setEnableDecoderFallback(true);
+        ExoPlayer player = new ExoPlayer.Builder(getContext(), renderersFactory).build();
         player.setMediaItem(MediaItem.fromUri(uri));
         player.setVolume(0f);
         player.setRepeatMode(Player.REPEAT_MODE_ONE);
@@ -89,8 +101,7 @@ public class LiveBackgroundView extends FrameLayout {
             @Override
             public void onRenderedFirstFrame() {
                 if (mPlayer != player) return;
-                mStillView.setVisibility(GONE);
-                mPlayerView.setVisibility(VISIBLE);
+                mPlayerView.animate().alpha(1f).setDuration(220).start();
             }
 
             @Override
@@ -100,7 +111,8 @@ public class LiveBackgroundView extends FrameLayout {
                 player.release();
                 mPlayer = null;
                 mVideoFailed = true;
-                mPlayerView.setVisibility(GONE);
+                mPlayerView.animate().cancel();
+                mPlayerView.setAlpha(0f);
                 mStillView.setVisibility(VISIBLE);
             }
         });
@@ -108,6 +120,31 @@ public class LiveBackgroundView extends FrameLayout {
         mPlayer = player;
         player.setPlayWhenReady(true);
         player.prepare();
+    }
+
+    private void loadPosterFrameAsync(Uri uri, String expectedUri) {
+        if (!"file".equalsIgnoreCase(uri.getScheme()) || uri.getPath() == null) return;
+        final String path = uri.getPath();
+        NemesisApplication.sExecutorService.execute(() -> {
+            MediaMetadataRetriever retriever = new MediaMetadataRetriever();
+            Bitmap frame = null;
+            try {
+                retriever.setDataSource(path);
+                frame = retriever.getFrameAtTime(0, MediaMetadataRetriever.OPTION_CLOSEST_SYNC);
+            } catch (RuntimeException ignored) {
+            } finally {
+                try { retriever.release(); } catch (RuntimeException ignored) {}
+            }
+            if (frame == null) return;
+            final Bitmap poster = frame;
+            Tools.runOnUiThread(() -> {
+                if (!expectedUri.equals(mVideoUri)) {
+                    poster.recycle();
+                    return;
+                }
+                mStillView.setImageBitmap(poster);
+            });
+        });
     }
 
     public boolean isPlayingVideo() {
@@ -122,6 +159,8 @@ public class LiveBackgroundView extends FrameLayout {
 
     /** Releases the player and clears its source; a paused player retains a decoder and surface. */
     public void stopVideo() {
+        mPlayerView.animate().cancel();
+        mPlayerView.setAlpha(0f);
         if (mPlayer != null) {
             mPlayerView.setPlayer(null);
             mPlayer.release();
@@ -129,6 +168,16 @@ public class LiveBackgroundView extends FrameLayout {
         }
         mVideoUri = null;
         mVideoFailed = false;
+    }
+
+    public void onResume() {
+        mPlayerView.onResume();
+        if (mPlayer != null) mPlayer.play();
+    }
+
+    public void onPause() {
+        if (mPlayer != null) mPlayer.pause();
+        mPlayerView.onPause();
     }
 
     @Override

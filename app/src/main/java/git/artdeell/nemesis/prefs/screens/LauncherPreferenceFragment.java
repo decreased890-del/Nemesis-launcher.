@@ -7,8 +7,6 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.TextView;
 
-import androidx.core.widget.TextViewCompat;
-
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
@@ -16,14 +14,18 @@ import androidx.fragment.app.FragmentManager;
 
 import git.artdeell.nemesis.R;
 import git.artdeell.nemesis.Tools;
+import git.artdeell.nemesis.rust.RustClientManager;
+import git.artdeell.nemesis.rust.RustSettingsFragment;
 
 /**
  * The settings screen: the section list on the left, the selected section on the right.
+ * In Rust mode, the Java section is replaced with Rust settings while the other sections stay.
  */
 public class LauncherPreferenceFragment extends Fragment {
     public static final String TAG = "SETTINGS_FRAGMENT";
 
     private static final String STATE_TAB = "tab";
+    private static final int TAB_INDEX_RUNTIME = 2;
     private static final int[] TAB_IDS = {
             R.id.settings_tab_video, R.id.settings_tab_controls,
             R.id.settings_tab_java, R.id.settings_tab_misc, R.id.settings_tab_experimental
@@ -51,6 +53,10 @@ public class LauncherPreferenceFragment extends Fragment {
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
         if (savedInstanceState != null) mTab = savedInstanceState.getInt(STATE_TAB, 0);
+        boolean rustMode = RustClientManager.isRustMode(requireContext());
+        TextView runtimeTab = view.findViewById(R.id.settings_tab_java);
+        runtimeTab.setText(rustMode ? R.string.rust_settings_tab : R.string.ui_settings_tab_java);
+
         view.findViewById(R.id.settings_back).setOnClickListener(
                 v -> Tools.backToMainMenu(requireActivity()));
         for (int i = 0; i < TAB_IDS.length; i++) {
@@ -62,11 +68,18 @@ public class LauncherPreferenceFragment extends Fragment {
             showTab(mTab);
         } else {
             mTab = tabOf(restored);
-            updateTabs(view);
+            if (mTab == TAB_INDEX_RUNTIME && rustMode && !(restored instanceof RustSettingsFragment)) {
+                showTab(TAB_INDEX_RUNTIME);
+            } else if (mTab == TAB_INDEX_RUNTIME && !rustMode && restored instanceof RustSettingsFragment) {
+                showTab(TAB_INDEX_RUNTIME);
+            } else {
+                updateTabs(view);
+            }
         }
     }
 
     private static int tabOf(Fragment fragment) {
+        if (fragment instanceof RustSettingsFragment) return TAB_INDEX_RUNTIME;
         for (int i = 0; i < TAB_CLASSES.length; i++) {
             if (TAB_CLASSES[i].isInstance(fragment)) return i;
         }
@@ -77,15 +90,19 @@ public class LauncherPreferenceFragment extends Fragment {
         mTab = tab;
         FragmentManager manager = getChildFragmentManager();
         if (manager.isStateSaved()) return;
-        Fragment fragment = manager.findFragmentByTag(TAB_TAGS[tab]);
+        boolean rustMode = RustClientManager.isRustMode(requireContext());
+        String tag = (tab == TAB_INDEX_RUNTIME && rustMode) ? "settings_rust" : TAB_TAGS[tab];
+        Class<?> cls = (tab == TAB_INDEX_RUNTIME && rustMode)
+                ? RustSettingsFragment.class : TAB_CLASSES[tab];
+        Fragment fragment = manager.findFragmentByTag(tag);
         if (fragment == null) {
             try {
-                fragment = (Fragment) TAB_CLASSES[tab].newInstance();
+                fragment = (Fragment) cls.newInstance();
             } catch (Exception e) {
                 throw new IllegalStateException("Unable to create the settings tab", e);
             }
         }
-        manager.beginTransaction().replace(R.id.settings_content, fragment, TAB_TAGS[tab]).commit();
+        manager.beginTransaction().replace(R.id.settings_content, fragment, tag).commit();
         updateTabs(requireView());
     }
 

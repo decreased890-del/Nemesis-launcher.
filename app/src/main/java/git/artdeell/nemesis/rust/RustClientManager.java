@@ -13,10 +13,14 @@ import android.os.Looper;
 import android.util.Log;
 import android.widget.Toast;
 
+import androidx.annotation.Nullable;
+import androidx.core.content.FileProvider;
+
 import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -26,14 +30,24 @@ import java.security.MessageDigest;
 import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
-/** Downloads and installs the official Rust client as a separate, launchable app. */
+import git.artdeell.nemesis.R;
+
+/**
+ * Downloads, installs, updates, and launches the Rust-branded Horizon client
+ * ({@code com.nemesis.rust}) from the dedicated {@code rust-latest} release.
+ */
 public final class RustClientManager {
-    public static final String PACKAGE_NAME = "io.github.juanluci.starling";
+    public static final String PACKAGE_NAME = "com.nemesis.rust";
+    public static final String ACTION_RUST_STATE_CHANGED =
+            "git.artdeell.nemesis.RUST_STATE_CHANGED";
     private static final String TAG = "RustClientManager";
     private static final String RELEASE_API =
-            "https://api.github.com/repos/starling-client/starling/releases/latest";
+            "https://api.github.com/repos/decreased890-del/Nemesis-launcher./releases/tags/rust-latest";
     private static final String ACTION_INSTALL_RESULT = "git.artdeell.nemesis.RUST_INSTALL_RESULT";
+    private static final Pattern ASSET_VERSION = Pattern.compile("^rust-([0-9]+(?:\\.[0-9]+)+)-");
     private static final ExecutorService EXECUTOR = Executors.newSingleThreadExecutor();
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
 
@@ -78,6 +92,16 @@ public final class RustClientManager {
         }
     }
 
+    @Nullable
+    public static String getInstalledVersion(Context context) {
+        try {
+            PackageInfo info = getInstalledPackageInfo(context);
+            return info == null ? null : info.versionName;
+        } catch (Exception ignored) {
+            return null;
+        }
+    }
+
     public static void launch(Context context) {
         try {
             Intent launch = context.getPackageManager().getLaunchIntentForPackage(PACKAGE_NAME);
@@ -85,9 +109,27 @@ public final class RustClientManager {
             launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             context.startActivity(launch);
         } catch (Exception e) {
-            Toast.makeText(context, "Rust is not installed yet. Use Update Rust to install it.",
-                    Toast.LENGTH_LONG).show();
+            Toast.makeText(context, R.string.rust_mode_unavailable, Toast.LENGTH_LONG).show();
         }
+    }
+
+    /** Hands a downloaded .hmod/.zip content file directly to the Rust client's import inbox. */
+    public static boolean sendContentToRust(Context context, File file) {
+        if (!isInstalled(context) || file == null || !file.isFile()) return false;
+        String authority = context.getPackageName() + ".fileprovider";
+        Uri contentUri = FileProvider.getUriForFile(context, authority, file);
+        Intent intent = new Intent(Intent.ACTION_VIEW)
+                .setDataAndType(contentUri, mimeTypeFor(file.getName()))
+                .setPackage(PACKAGE_NAME)
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+        context.startActivity(intent);
+        return true;
+    }
+
+    private static String mimeTypeFor(String name) {
+        String lower = name == null ? "" : name.toLowerCase(Locale.ROOT);
+        if (lower.endsWith(".zip")) return "application/zip";
+        return "application/octet-stream";
     }
 
     public static void checkForUpdate(Context context, CheckCallback callback) {
@@ -96,7 +138,9 @@ public final class RustClientManager {
             UpdateInfo result;
             try {
                 JSONObject release = latestRelease();
-                String latest = release.optString("tag_name", "");
+                JSONArray assets = release.optJSONArray("assets");
+                JSONObject asset = assets == null ? null : selectApk(assets);
+                String latest = extractVersion(release, asset);
                 PackageInfo installed = null;
                 try { installed = getInstalledPackageInfo(app); } catch (Exception ignored) {}
                 String installedVersion = installed == null ? null : installed.versionName;
@@ -104,14 +148,17 @@ public final class RustClientManager {
                 boolean available = !hasInstall || compareVersions(latest, installedVersion) > 0;
                 result = new UpdateInfo(latest, installedVersion, hasInstall, available, null);
             } catch (Exception e) {
-                result = new UpdateInfo(null, null, false, false, e.getMessage());
+                PackageInfo installed = null;
+                try { installed = getInstalledPackageInfo(app); } catch (Exception ignored) {}
+                String installedVersion = installed == null ? null : installed.versionName;
+                result = new UpdateInfo(null, installedVersion, installed != null, false, e.getMessage());
             }
             UpdateInfo done = result;
             MAIN.post(() -> callback.onComplete(done));
         });
     }
 
-    /** Starts the official release download and asks Android to install/update it with a Rust label. */
+    /** Downloads the signed Rust APK from {@code rust-latest} and prompts Android to install it. */
     public static void installLatest(Activity activity, InstallCallback callback) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
                 && !activity.getPackageManager().canRequestPackageInstalls()) {
@@ -125,9 +172,11 @@ public final class RustClientManager {
         EXECUTOR.execute(() -> {
             try {
                 JSONObject release = latestRelease();
-                String version = release.optString("tag_name", "latest");
                 JSONObject asset = selectApk(release.getJSONArray("assets"));
-                File apk = new File(activity.getCacheDir(), "rust-client-" + version + ".apk");
+                String version = extractVersion(release, asset);
+                String safeVersion = version.isEmpty() ? "latest" : version.replaceAll("[^A-Za-z0-9._-]", "_");
+                File apk = new File(activity.getCacheDir(), "rust-client-" + safeVersion + ".apk");
+                MAIN.post(() -> callback.onState("Downloading Rust " + safeVersion + "…"));
                 download(asset.getString("browser_download_url"), apk);
                 String digest = asset.optString("digest", "");
                 if (digest.startsWith("sha256:")
@@ -149,6 +198,10 @@ public final class RustClientManager {
         connection.setReadTimeout(20000);
         connection.setRequestProperty("Accept", "application/vnd.github+json");
         connection.setRequestProperty("User-Agent", "Nemesis-Launcher-Rust-Update");
+        int code = connection.getResponseCode();
+        if (code < 200 || code >= 300) {
+            throw new IllegalStateException("GitHub returned HTTP " + code + " for rust-latest");
+        }
         try (InputStream input = connection.getInputStream()) {
             java.io.ByteArrayOutputStream bytes = new java.io.ByteArrayOutputStream();
             byte[] buffer = new byte[8192];
@@ -160,15 +213,27 @@ public final class RustClientManager {
         }
     }
 
+    private static String extractVersion(JSONObject release, @Nullable JSONObject asset) {
+        if (asset != null) {
+            String name = asset.optString("name", "");
+            Matcher m = ASSET_VERSION.matcher(name);
+            if (m.find()) return m.group(1);
+        }
+        String title = release.optString("name", "").trim();
+        Matcher m = Pattern.compile("([0-9]+(?:\\.[0-9]+)+)").matcher(title);
+        if (m.find()) return m.group(1);
+        return release.optString("tag_name", "");
+    }
+
     private static JSONObject selectApk(JSONArray assets) throws Exception {
         String[] supported = Build.SUPPORTED_ABIS;
         String[] names = new String[supported.length];
         for (int i = 0; i < supported.length; i++) {
             String abi = supported[i];
-            if ("arm64-v8a".equals(abi)) names[i] = "starling-*-arm64-v8a.apk";
-            else if ("armeabi-v7a".equals(abi)) names[i] = "starling-*-armeabi-v7a.apk";
-            else if ("x86_64".equals(abi)) names[i] = "starling-*-x86_64.apk";
-            else if ("x86".equals(abi)) names[i] = "starling-*-x86.apk";
+            if ("arm64-v8a".equals(abi)) names[i] = "rust-*-arm64-v8a.apk";
+            else if ("armeabi-v7a".equals(abi)) names[i] = "rust-*-armeabi-v7a.apk";
+            else if ("x86_64".equals(abi)) names[i] = "rust-*-x86_64.apk";
+            else if ("x86".equals(abi)) names[i] = "rust-*-x86.apk";
         }
         for (String pattern : names) {
             if (pattern == null) continue;
@@ -210,9 +275,9 @@ public final class RustClientManager {
         if (!part.renameTo(target)) throw new IllegalStateException("Could not save Rust APK");
     }
 
-    private static String sha256(File file) throws Exception {
+    public static String sha256(File file) throws Exception {
         MessageDigest digest = MessageDigest.getInstance("SHA-256");
-        try (InputStream input = new java.io.FileInputStream(file)) {
+        try (InputStream input = new FileInputStream(file)) {
             byte[] buffer = new byte[64 * 1024];
             int count;
             while ((count = input.read(buffer)) != -1) digest.update(buffer, 0, count);
@@ -227,13 +292,11 @@ public final class RustClientManager {
         PackageInstaller.SessionParams params = new PackageInstaller.SessionParams(
                 PackageInstaller.SessionParams.MODE_FULL_INSTALL);
         params.setAppPackageName(PACKAGE_NAME);
-        // Android's install confirmation dialog uses this label, while retaining the official
-        // package's signature so upstream APK releases remain installable as normal updates.
         params.setAppLabel("Rust");
         params.setSize(apk.length());
         int sessionId = installer.createSession(params);
         try (PackageInstaller.Session session = installer.openSession(sessionId);
-             InputStream input = new java.io.FileInputStream(apk);
+             InputStream input = new FileInputStream(apk);
              OutputStream output = session.openWrite("base.apk", 0, apk.length())) {
             byte[] buffer = new byte[64 * 1024];
             int count;

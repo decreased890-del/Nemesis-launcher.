@@ -304,6 +304,8 @@ public class ModItemAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
 
     /** Kept for callers that only need the source constants */
     public static boolean isKnownSource(int source) {
-        return source == Constants.SOURCE_MODRINTH || source == Constants.SOURCE_CURSEFORGE;
+        return source == Constants.SOURCE_MODRINTH
+                || source == Constants.SOURCE_CURSEFORGE
+                || source == Constants.SOURCE_HORIZON;
     }
 }

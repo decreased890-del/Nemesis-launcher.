@@ -25,9 +25,11 @@ import git.artdeell.nemesis.Tools;
 import git.artdeell.nemesis.downloader.DownloadCancelledException;
 import git.artdeell.nemesis.instances.Instance;
 import git.artdeell.nemesis.instances.Instances;
+import git.artdeell.nemesis.modding.modpacks.models.Constants;
 import git.artdeell.nemesis.modding.modpacks.models.ModDetail;
 import git.artdeell.nemesis.modding.modpacks.models.SearchFilters;
 import git.artdeell.nemesis.progresskeeper.DownloaderProgressWrapper;
+import git.artdeell.nemesis.rust.RustClientManager;
 import git.artdeell.nemesis.utils.DownloadUtils;
 import git.artdeell.nemesis.utils.FileUtils;
 import git.artdeell.nemesis.utils.lifecycle.ContextExecutor;
@@ -71,6 +73,13 @@ public class ContentInstaller {
         ProgressLayout.setTitle(ProgressLayout.INSTALL_MODPACK, detail.title);
         NemesisApplication.sExecutorService.execute(() -> {
             try {
+                if (detail.apiSource == Constants.SOURCE_HORIZON || RustClientManager.isRustMode(context)) {
+                    String importedName = installIntoRust(context, detail, versionIndex);
+                    ContextExecutor.executeActivity(activity -> Toast.makeText(activity,
+                            activity.getString(R.string.rust_handing_to_client, importedName),
+                            Toast.LENGTH_SHORT).show());
+                    return;
+                }
                 String destination = install(detail, versionIndex);
                 final boolean needsLoader = detail.contentType == SearchFilters.CONTENT_MOD
                         && !hasModLoader(Instances.loadSelectedInstance());
@@ -94,6 +103,52 @@ public class ContentInstaller {
                 ProgressLayout.clearProgress(ProgressLayout.INSTALL_MODPACK);
             }
         });
+    }
+
+    private static String installIntoRust(android.content.Context context, ModDetail detail, int versionIndex)
+            throws IOException {
+        if (!RustClientManager.isInstalled(context)) {
+            ContextExecutor.executeActivity(activity -> Toast.makeText(activity,
+                    R.string.rust_install_needed, Toast.LENGTH_LONG).show());
+            throw new DownloadCancelledException();
+        }
+        if (detail.versionUrls == null || detail.versionUrls.length == 0) {
+            throw new IOException("The project has no downloadable versions");
+        }
+        if (versionIndex < 0) versionIndex = 0;
+        if (versionIndex >= detail.versionUrls.length) throw new IOException("Unknown version index");
+        String url = detail.versionUrls[versionIndex];
+        if (url == null || url.isEmpty()) throw new IOException("The version has no download url");
+        String hash = detail.versionHashes != null && versionIndex < detail.versionHashes.length
+                ? detail.versionHashes[versionIndex] : null;
+        String fileName = fileNameOf(detail, versionIndex, url);
+        File importDir = new File(context.getCacheDir(), "rust_imports");
+        FileUtils.ensureDirectory(importDir);
+        File target = new File(importDir, fileName);
+        byte[] buffer = new byte[8192];
+        if (detail.apiSource == Constants.SOURCE_HORIZON) {
+            DownloadUtils.downloadFileMonitored(url, target, buffer,
+                    new DownloaderProgressWrapper(R.string.content_download_downloading,
+                            ProgressLayout.INSTALL_MODPACK));
+            if (hash != null && !hash.isEmpty()) {
+                try {
+                    if (!hash.equalsIgnoreCase(RustClientManager.sha256(target))) {
+                        target.delete();
+                        throw new IOException("SHA-256 verification failed for " + fileName);
+                    }
+                } catch (IOException e) {
+                    throw e;
+                } catch (Exception e) {
+                    throw new IOException("Could not verify SHA-256", e);
+                }
+            }
+        } else {
+            download(url, hash, target, buffer);
+        }
+        if (!RustClientManager.sendContentToRust(context, target)) {
+            throw new IOException("Rust client could not receive " + fileName);
+        }
+        return fileName;
     }
 
     /**

@@ -154,25 +154,52 @@ public class BackgroundStore {
 
         MediaMetadataRetriever retriever = new MediaMetadataRetriever();
         Bitmap first = null;
-        Bitmap later = null;
+        Bitmap mid = null;
+        Bitmap late = null;
         try {
             retriever.setDataSource(file.getAbsolutePath());
             first = retriever.getFrameAtTime(0, MediaMetadataRetriever.OPTION_CLOSEST);
-            long sampleUs = Math.min(2_000_000L, Math.max(500_000L, durationUs / 2));
-            later = retriever.getFrameAtTime(sampleUs, MediaMetadataRetriever.OPTION_CLOSEST);
-            if (first == null || later == null || !framesMove(first, later)) {
+            long midUs = Math.max(400_000L, durationUs / 3);
+            long lateUs = Math.max(800_000L, (durationUs * 2) / 3);
+            mid = retriever.getFrameAtTime(midUs, MediaMetadataRetriever.OPTION_CLOSEST);
+            late = retriever.getFrameAtTime(lateUs, MediaMetadataRetriever.OPTION_CLOSEST);
+            if (first == null || mid == null || late == null) {
+                throw new IOException("video frames could not be decoded");
+            }
+            if (!isNotBlackFrame(first) && !isNotBlackFrame(mid) && !isNotBlackFrame(late)) {
+                throw new IOException("video frames are pure black");
+            }
+            if (!framesMove(first, mid) && !framesMove(mid, late) && !framesMove(first, late)) {
                 throw new IOException("video has no visible animation");
             }
         } catch (RuntimeException e) {
             throw new IOException("video frames could not be decoded", e);
         } finally {
             if (first != null && !first.isRecycled()) first.recycle();
-            if (later != null && !later.isRecycled()) later.recycle();
+            if (mid != null && !mid.isRecycled()) mid.recycle();
+            if (late != null && !late.isRecycled()) late.recycle();
             try { retriever.release(); } catch (RuntimeException ignored) {}
         }
     }
 
-    /** Compare small samples so a still image wrapped in a video container is not accepted. */
+    /** Reject solid-black placeholder or corrupt-decode videos. */
+    private static boolean isNotBlackFrame(Bitmap frame) {
+        Bitmap sample = Bitmap.createScaledBitmap(frame, 16, 9, true);
+        long lumaSum = 0;
+        try {
+            for (int y = 0; y < 9; y++) {
+                for (int x = 0; x < 16; x++) {
+                    int c = sample.getPixel(x, y);
+                    lumaSum += (Color.red(c) + Color.green(c) + Color.blue(c)) / 3;
+                }
+            }
+        } finally {
+            if (sample != frame) sample.recycle();
+        }
+        return lumaSum / (16 * 9) >= 4;
+    }
+
+    /** Compare small samples so a still image or low-noise drawing wrapped in MP4 is rejected. */
     private static boolean framesMove(Bitmap first, Bitmap second) {
         Bitmap a = Bitmap.createScaledBitmap(first, 24, 14, true);
         Bitmap b = Bitmap.createScaledBitmap(second, 24, 14, true);
@@ -183,18 +210,18 @@ public class BackgroundStore {
                 for (int x = 0; x < 24; x++) {
                     int ca = a.getPixel(x, y);
                     int cb = b.getPixel(x, y);
-                    int delta = Math.abs(android.graphics.Color.red(ca) - android.graphics.Color.red(cb))
-                            + Math.abs(android.graphics.Color.green(ca) - android.graphics.Color.green(cb))
-                            + Math.abs(android.graphics.Color.blue(ca) - android.graphics.Color.blue(cb));
+                    int delta = Math.abs(Color.red(ca) - Color.red(cb))
+                            + Math.abs(Color.green(ca) - Color.green(cb))
+                            + Math.abs(Color.blue(ca) - Color.blue(cb));
                     difference += delta;
-                    if (delta >= 24) changed++;
+                    if (delta >= 36) changed++;
                 }
             }
         } finally {
             if (a != first && a != second) a.recycle();
             if (b != first && b != second && b != a) b.recycle();
         }
-        return changed >= 3 && difference / (24 * 14) >= 1;
+        return changed >= 14 && difference / (24 * 14) >= 3;
     }
 
     private interface ProgressListener {

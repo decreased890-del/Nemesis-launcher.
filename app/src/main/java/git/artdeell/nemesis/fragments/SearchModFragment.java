@@ -44,6 +44,7 @@ import git.artdeell.nemesis.modding.modpacks.models.SearchFilters;
 import git.artdeell.nemesis.utils.profiles.VersionSelectorDialog;
 import git.artdeell.nemesis.progresskeeper.ProgressKeeper;
 import git.artdeell.nemesis.progresskeeper.TaskCountListener;
+import git.artdeell.nemesis.rust.RustClientManager;
 
 import org.apache.commons.io.IOUtils;
 
@@ -175,6 +176,7 @@ public class SearchModFragment extends Fragment implements ModItemAdapter.Search
     public void onAttach(@NonNull Context context) {
         super.onAttach(context);
         modpackApi = new CommonApi(context.getString(R.string.curseforge_api_key));
+        mSearchFilters.rustMode = RustClientManager.isRustMode(context);
         Bundle arguments = getArguments();
         if (arguments != null) {
             if (arguments.containsKey(ARG_CONTENT_TYPE)) {
@@ -183,6 +185,9 @@ public class SearchModFragment extends Fragment implements ModItemAdapter.Search
                 mSearchFilters.setContentType(arguments.getBoolean(ARG_IS_MODPACK, true)
                         ? SearchFilters.CONTENT_MODPACK : SearchFilters.CONTENT_MOD);
             }
+        }
+        if (mSearchFilters.rustMode && mSearchFilters.contentType == SearchFilters.CONTENT_MODPACK) {
+            mSearchFilters.setContentType(SearchFilters.CONTENT_MOD);
         }
     }
 
@@ -228,7 +233,11 @@ public class SearchModFragment extends Fragment implements ModItemAdapter.Search
 
         for (int i = 0; i < TAB_IDS.length; i++) {
             final int type = TAB_TYPES[i];
-            view.findViewById(TAB_IDS[i]).setOnClickListener(v -> selectContentType(type, true));
+            View tab = view.findViewById(TAB_IDS[i]);
+            tab.setOnClickListener(v -> selectContentType(type, true));
+            if (mSearchFilters.rustMode && type == SearchFilters.CONTENT_MODPACK) {
+                tab.setVisibility(View.GONE);
+            }
         }
         selectContentType(mSearchFilters.contentType, false);
 
@@ -298,10 +307,19 @@ public class SearchModFragment extends Fragment implements ModItemAdapter.Search
             if (TAB_TYPES[i] == contentType) hint = TAB_HINTS[i];
         }
         mSearchEditText.setHint(hint);
-        mLoaderDropdown.setVisibility(mSearchFilters.usesLoader() ? View.VISIBLE : View.GONE);
+        boolean rustModsTab = mSearchFilters.rustMode && contentType == SearchFilters.CONTENT_MOD;
+        int sourceVisibility = rustModsTab ? View.GONE : View.VISIBLE;
+        mChipAll.setVisibility(sourceVisibility);
+        mChipModrinth.setVisibility(sourceVisibility);
+        mChipCurseforge.setVisibility(sourceVisibility);
+        mVersionDropdown.setVisibility(rustModsTab ? View.GONE : View.VISIBLE);
+        mLoaderDropdown.setVisibility(!rustModsTab && mSearchFilters.usesLoader() ? View.VISIBLE : View.GONE);
+        if (rustModsTab && mSource != ModItemAdapter.SOURCE_ALL) {
+            selectSource(ModItemAdapter.SOURCE_ALL);
+        }
         updateDropdownLabels();
 
-        boolean modrinthAvailable = contentType != SearchFilters.CONTENT_WORLD;
+        boolean modrinthAvailable = !rustModsTab && contentType != SearchFilters.CONTENT_WORLD;
         mChipModrinth.setEnabled(modrinthAvailable);
         mChipModrinth.setAlpha(modrinthAvailable ? 1f : 0.4f);
         if (!modrinthAvailable && mSource == Constants.SOURCE_MODRINTH) {

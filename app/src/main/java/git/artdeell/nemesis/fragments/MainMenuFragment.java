@@ -1,11 +1,17 @@
 package git.artdeell.nemesis.fragments;
 
+import android.content.BroadcastReceiver;
+import android.content.Context;
+import android.content.Intent;
+import android.content.IntentFilter;
 import android.graphics.Bitmap;
+import android.os.Build;
 import android.os.Bundle;
 import android.text.format.DateUtils;
 import android.view.View;
 import android.widget.ImageView;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -24,19 +30,33 @@ import git.artdeell.nemesis.instances.DisplayInstance;
 import git.artdeell.nemesis.instances.Instance;
 import git.artdeell.nemesis.instances.InstanceAdapterExtra;
 import git.artdeell.nemesis.instances.Instances;
+import git.artdeell.nemesis.prefs.screens.LauncherPreferenceFragment;
+import git.artdeell.nemesis.rust.RustClientManager;
 
 import java.io.File;
 
-/** Home dashboard: the selected instance, what is in it, and the play button. */
+/** Home dashboard: the selected instance (or Rust client in Rust mode), and the play button. */
 public class MainMenuFragment extends Fragment {
     public static final String TAG = "MainMenuFragment";
 
     private mcVersionSpinner mVersionSpinner;
+    private View mInstanceButton;
+    private View mEditButton;
+    private View mPlayButton;
     private TextView mName, mMeta, mLastPlayed, mAccountName;
     private TextView mChipLoader, mChipMods, mChipWorlds, mChipPacks;
     private ImageView mAvatar;
     private String mVersion;
+    private Object mLastSelection;
     private int mBindToken;
+    private boolean mReceiverRegistered;
+
+    private final BroadcastReceiver mRustStateReceiver = new BroadcastReceiver() {
+        @Override
+        public void onReceive(Context context, Intent intent) {
+            if (isAdded()) refreshMode();
+        }
+    };
 
     public MainMenuFragment() {
         super(R.layout.fragment_launcher);
@@ -57,18 +77,94 @@ public class MainMenuFragment extends Fragment {
         mChipPacks = view.findViewById(R.id.home_chip_packs);
 
         mVersionSpinner = view.findViewById(R.id.mc_version_spinner);
-        mVersionSpinner.setSelectionChangeListener(this::bind);
+        mInstanceButton = view.findViewById(R.id.home_instance_button);
+        mEditButton = view.findViewById(R.id.home_edit_button);
+        mPlayButton = view.findViewById(R.id.play_button);
 
-        view.findViewById(R.id.play_button).setOnClickListener(
-                v -> ExtraCore.setValue(ExtraConstants.LAUNCH_GAME, true));
-        view.findViewById(R.id.home_instance_button).setOnClickListener(v -> openInstanceList());
-        mName.setOnClickListener(v -> openInstanceList());
-        view.findViewById(R.id.home_edit_button).setOnClickListener(
-                v -> mVersionSpinner.openProfileEditor(requireActivity()));
+        mVersionSpinner.setSelectionChangeListener(selection -> {
+            mLastSelection = selection;
+            if (!isRustMode()) bind(selection);
+        });
+
+        mPlayButton.setOnClickListener(v -> onPlayClicked());
+        mInstanceButton.setOnClickListener(v -> {
+            if (!isRustMode()) openInstanceList();
+        });
+        mName.setOnClickListener(v -> {
+            if (isRustMode()) openRustSettings();
+            else openInstanceList();
+        });
+        mEditButton.setOnClickListener(v -> {
+            if (isRustMode()) openRustSettings();
+            else mVersionSpinner.openProfileEditor(requireActivity());
+        });
+
+        refreshMode();
+    }
+
+    private boolean isRustMode() {
+        return isAdded() && RustClientManager.isRustMode(requireContext());
+    }
+
+    private void onPlayClicked() {
+        if (!isAdded()) return;
+        if (!isRustMode()) {
+            ExtraCore.setValue(ExtraConstants.LAUNCH_GAME, true);
+            return;
+        }
+        Context context = requireContext();
+        if (RustClientManager.isInstalled(context)) {
+            RustClientManager.launch(context);
+            return;
+        }
+        Toast.makeText(context, R.string.rust_status_checking, Toast.LENGTH_SHORT).show();
+        mPlayButton.setEnabled(false);
+        RustClientManager.installLatest(requireActivity(), message -> {
+            if (!isAdded()) return;
+            mPlayButton.setEnabled(true);
+            mMeta.setText(message);
+        });
+    }
+
+    /** Refreshes the home dashboard for the current Java vs Rust launch mode. */
+    public void refreshMode() {
+        if (!isAdded() || mName == null) return;
+        if (isRustMode()) {
+            mBindToken++;
+            mVersionSpinner.setVisibility(View.GONE);
+            mInstanceButton.setVisibility(View.GONE);
+            mEditButton.setVisibility(View.VISIBLE);
+            mName.setText(R.string.rust_home_title);
+            String installedVersion = RustClientManager.getInstalledVersion(requireContext());
+            if (installedVersion != null && !installedVersion.isEmpty()) {
+                mMeta.setText(getString(R.string.rust_home_subtitle_installed, installedVersion));
+            } else if (RustClientManager.isInstalled(requireContext())) {
+                mMeta.setText(R.string.rust_home_engine);
+            } else {
+                mMeta.setText(R.string.rust_home_subtitle_missing);
+            }
+            mLastPlayed.setText(R.string.rust_home_engine);
+            setChip(mChipLoader, getString(R.string.rust_home_chip_engine));
+            setChip(mChipMods, null);
+            setChip(mChipWorlds, null);
+            setChip(mChipPacks, null);
+        } else {
+            mVersionSpinner.setVisibility(View.VISIBLE);
+            mInstanceButton.setVisibility(View.VISIBLE);
+            mEditButton.setVisibility(View.VISIBLE);
+            if (mLastSelection != null) {
+                bind(mLastSelection);
+            }
+        }
     }
 
     private void openInstanceList() {
         Tools.swapFragment(requireActivity(), InstanceListFragment.class, InstanceListFragment.TAG, null);
+    }
+
+    private void openRustSettings() {
+        Tools.swapFragment(requireActivity(), LauncherPreferenceFragment.class,
+                LauncherPreferenceFragment.TAG, null);
     }
 
     private void bind(Object selection) {
@@ -120,7 +216,7 @@ public class MainMenuFragment extends Fragment {
             final String foundLoader = loader;
             final int foundMods = mods, foundWorlds = worlds, foundPacks = packs;
             Tools.runOnUiThread(() -> {
-                if (!isAdded() || token != mBindToken) return;
+                if (!isAdded() || token != mBindToken || isRustMode()) return;
                 if (foundLoader == null) {
                     setChip(mChipLoader, null);
                     setChip(mChipMods, null);
@@ -132,6 +228,7 @@ public class MainMenuFragment extends Fragment {
                 switch (foundLoader) {
                     case "fabric": loaderName = getString(R.string.home_loader_fabric); break;
                     case "forge": loaderName = getString(R.string.home_loader_forge); break;
+                    case "neoforged":
                     case "neoforge": loaderName = getString(R.string.home_loader_neoforge); break;
                     case "quilt": loaderName = getString(R.string.home_loader_quilt); break;
                     default: loaderName = getString(R.string.home_loader_vanilla); break;
@@ -191,10 +288,6 @@ public class MainMenuFragment extends Fragment {
         return version;
     }
 
-    /**
-     * The launcher does not track play sessions, so the best available signal is the newest
-     * file the game wrote into the instance (its log, its saves or the instance itself).
-     */
     private static long findLastPlayed(DisplayInstance instance) {
         File root = instance.getInstanceRoot();
         if (root == null) return 0;
@@ -211,6 +304,27 @@ public class MainMenuFragment extends Fragment {
     }
 
     @Override
+    public void onStart() {
+        super.onStart();
+        IntentFilter filter = new IntentFilter(RustClientManager.ACTION_RUST_STATE_CHANGED);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            requireContext().registerReceiver(mRustStateReceiver, filter, Context.RECEIVER_NOT_EXPORTED);
+        } else {
+            requireContext().registerReceiver(mRustStateReceiver, filter);
+        }
+        mReceiverRegistered = true;
+    }
+
+    @Override
+    public void onStop() {
+        super.onStop();
+        if (mReceiverRegistered) {
+            requireContext().unregisterReceiver(mRustStateReceiver);
+            mReceiverRegistered = false;
+        }
+    }
+
+    @Override
     public void onDestroyView() {
         super.onDestroyView();
         if (mVersionSpinner != null) mVersionSpinner.setSelectionChangeListener(null);
@@ -223,5 +337,6 @@ public class MainMenuFragment extends Fragment {
         super.onResume();
         ExtraCore.setValue(ExtraConstants.REFRESH_ACCOUNT_SPINNER, true);
         bindAccount();
+        refreshMode();
     }
 }
