@@ -380,7 +380,7 @@ public class BackgroundsFragment extends Fragment {
         final boolean live = wallpaper.videoUrl != null;
         String url = live ? wallpaper.videoUrl
                 : wallpaper.stillUrl != null ? wallpaper.stillUrl : wallpaper.thumbUrl;
-        final String extension = live ? videoExtension(wallpaper.videoUrl) : ".jpg";
+        final String extension = live ? videoExtension(wallpaper.videoUrl) : pictureExtension(url);
         if (url == null) {
             toast(getString(R.string.backgrounds_download_failed));
             return;
@@ -428,6 +428,18 @@ public class BackgroundsFragment extends Fragment {
         });
     }
 
+    /** @return the extension of an image url: the site serves webp, some pages serve jpg or png */
+    private static String pictureExtension(String url) {
+        String lower = url == null ? "" : url.toLowerCase(java.util.Locale.ROOT);
+        // Query strings and fragments are not part of the name.
+        int cut = lower.indexOf('?');
+        if (cut >= 0) lower = lower.substring(0, cut);
+        if (lower.endsWith(".webp")) return ".webp";
+        if (lower.endsWith(".png")) return ".png";
+        if (lower.endsWith(".jpg") || lower.endsWith(".jpeg")) return ".jpg";
+        return ".jpg";
+    }
+
     /** @return the extension of a video url, defaulting to mp4 */
     private static String videoExtension(String url) {
         String lower = url == null ? "" : url.toLowerCase(java.util.Locale.ROOT);
@@ -438,8 +450,8 @@ public class BackgroundsFragment extends Fragment {
 
     /** Shows the downloaded file exactly as it is, so the preview is the applied background. */
     private void showPreview(File file) {
-        if (file.getName().endsWith(".mp4") || file.getName().endsWith(".webm")
-                || file.getName().endsWith(".m4v")) {
+        String name = file.getName().toLowerCase(java.util.Locale.ROOT);
+        if (name.endsWith(".mp4") || name.endsWith(".webm") || name.endsWith(".m4v")) {
             // The card badge already says it is live; a still cannot show a playing video.
             return;
         }
