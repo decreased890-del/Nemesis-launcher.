@@ -77,7 +77,7 @@ public class GamepadDiagramView extends View {
         mLeader.setStrokeWidth(0.8f);
         mLeader.setColor(0xFF9A938B);
         try {
-            mLabel.setTypeface(ResourcesCompat.getFont(context, R.font.inter_regular));
+            mLabel.setTypeface(ResourcesCompat.getFont(context, R.font.inter_semibold));
         } catch (Throwable ignored) {
             // Falls back to the default typeface
         }

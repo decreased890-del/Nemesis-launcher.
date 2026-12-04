@@ -38,7 +38,7 @@
         android:layout_height="30dp"
         android:layout_marginEnd="24dp"
         android:background="@drawable/bg_dropdown"
-        android:fontFamily="@font/inter_regular"
+        android:fontFamily="@font/inter_semibold"
         android:gravity="center_vertical"
         android:paddingStart="12dp"
         android:paddingEnd="28dp"
