@@ -10,19 +10,22 @@ jobs:
       - name: Probe skinmc card markup
         run: |
           UA="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36"
-          R=""
-          add() { R="$R$1%0A"; }
           curl -sSL -A "$UA" -o /tmp/s.html "https://skinmc.net/skins?page=1"
-          add "CARDS: $(python3 - <<'PY'
+          python3 - <<'PY' > /tmp/rep.txt
           import re
           h=open('/tmp/s.html',encoding='utf-8',errors='replace').read()
-          # the card grid markup repeats the same block for every skin
           m=[mm.start() for mm in re.finditer(r'<a [^>]*href="https://skinmc\.net/skins/[0-9a-f]{8}-', h)]
-          print("anchors:", len(m))
-          if len(m) > 3:
-              i=m[3]
-              print(re.sub(r'\s+',' ',h[i:i+1600])[:1600])
+          out=[]
+          out.append("anchors=%d" % len(m))
+          for k in [0, 10, 30]:
+              if len(m) > k:
+                  i=m[k]
+                  out.append("---- anchor %d ----" % k)
+                  out.append(re.sub(r'\s+',' ',h[i:i+900]))
+          open('/tmp/rep.txt','w').write("\n".join(out))
           PY
-          )"
+          R=""
+          add() { R="$R$1%0A"; }
+          add "$(head -c 4000 /tmp/rep.txt | sed 's/%/%25/g; s/#/%23/g')"
           echo "REPORT:$R"
           echo "::error title=PROBE::$R"
