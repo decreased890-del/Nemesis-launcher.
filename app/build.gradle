@@ -170,6 +170,7 @@ android {
             useLegacyPackaging = true
         }
         pickFirst '**/libbytehook.so'
+        pickFirst '**/libc++_shared.so'
     }
 
     buildFeatures {

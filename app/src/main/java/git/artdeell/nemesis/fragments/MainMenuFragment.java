@@ -24,6 +24,7 @@ import git.artdeell.nemesis.R;
 import git.artdeell.nemesis.Tools;
 import git.artdeell.nemesis.authenticator.accounts.Account;
 import git.artdeell.nemesis.authenticator.accounts.Accounts;
+import git.artdeell.nemesis.backgrounds.WallpaperTheme;
 import git.artdeell.nemesis.extra.ExtraConstants;
 import git.artdeell.nemesis.extra.ExtraCore;
 import git.artdeell.nemesis.instances.DisplayInstance;
@@ -113,18 +114,7 @@ public class MainMenuFragment extends Fragment {
             ExtraCore.setValue(ExtraConstants.LAUNCH_GAME, true);
             return;
         }
-        Context context = requireContext();
-        if (RustClientManager.isInstalled(context)) {
-            RustClientManager.launch(context);
-            return;
-        }
-        Toast.makeText(context, R.string.rust_status_checking, Toast.LENGTH_SHORT).show();
-        mPlayButton.setEnabled(false);
-        RustClientManager.installLatest(requireActivity(), message -> {
-            if (!isAdded()) return;
-            mPlayButton.setEnabled(true);
-            mMeta.setText(message);
-        });
+        RustClientManager.launch(requireContext());
     }
 
     /** Refreshes the home dashboard for the current Java vs Rust launch mode. */
@@ -133,19 +123,12 @@ public class MainMenuFragment extends Fragment {
         if (isRustMode()) {
             mBindToken++;
             mVersionSpinner.setVisibility(View.GONE);
-            mInstanceButton.setVisibility(View.VISIBLE);
-            mInstanceButton.setText(R.string.rust_settings_button);
-            mInstanceButton.setCompoundDrawablesRelativeWithIntrinsicBounds(0, 0, 0, 0);
+            mInstanceButton.setVisibility(View.GONE);
             mEditButton.setVisibility(View.VISIBLE);
             mName.setText(R.string.rust_home_title);
-            String installedVersion = RustClientManager.getInstalledVersion(requireContext());
-            if (installedVersion != null && !installedVersion.isEmpty()) {
-                mMeta.setText(getString(R.string.rust_home_subtitle_installed, installedVersion));
-            } else if (RustClientManager.isInstalled(requireContext())) {
-                mMeta.setText(R.string.rust_home_engine);
-            } else {
-                mMeta.setText(R.string.rust_home_subtitle_missing);
-            }
+            mMeta.setText(RustClientManager.isResourcesPrepared(requireContext())
+                    ? R.string.rust_home_ready
+                    : R.string.rust_home_download_play);
             mLastPlayed.setText(R.string.rust_home_engine);
             setChip(mChipLoader, getString(R.string.rust_home_chip_engine));
             setChip(mChipMods, null);
@@ -162,6 +145,7 @@ public class MainMenuFragment extends Fragment {
                 bind(mLastSelection);
             }
         }
+        WallpaperTheme.applyToViewTree(getView(), WallpaperTheme.current(requireContext()));
     }
 
     private void openInstanceList() {

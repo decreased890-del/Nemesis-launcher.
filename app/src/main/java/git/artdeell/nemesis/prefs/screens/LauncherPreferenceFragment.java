@@ -16,6 +16,7 @@ import androidx.fragment.app.FragmentManager;
 
 import git.artdeell.nemesis.R;
 import git.artdeell.nemesis.Tools;
+import git.artdeell.nemesis.backgrounds.WallpaperTheme;
 import git.artdeell.nemesis.rust.RustClientManager;
 import git.artdeell.nemesis.rust.RustSettingsFragment;
 
@@ -77,6 +78,7 @@ public class LauncherPreferenceFragment extends Fragment {
             mTab = tabOf(restored);
             updateTabs(view);
         }
+        WallpaperTheme.applyToViewTree(view, WallpaperTheme.current(requireContext()));
     }
 
     private static int tabOf(Fragment fragment) {
@@ -100,6 +102,11 @@ public class LauncherPreferenceFragment extends Fragment {
         }
         manager.beginTransaction().replace(R.id.settings_content, fragment, TAB_TAGS[tab]).commit();
         updateTabs(requireView());
+        requireView().post(() -> {
+            if (isAdded()) {
+                WallpaperTheme.applyToViewTree(getView(), WallpaperTheme.current(requireContext()));
+            }
+        });
     }
 
     private void updateTabs(View view) {

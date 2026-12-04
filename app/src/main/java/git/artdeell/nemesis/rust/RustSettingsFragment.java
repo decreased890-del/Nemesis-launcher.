@@ -1,145 +1,114 @@
 package git.artdeell.nemesis.rust;
 
-import android.content.BroadcastReceiver;
 import android.content.Context;
-import android.content.Intent;
-import android.content.IntentFilter;
-import android.os.Build;
 import android.os.Bundle;
-import android.view.LayoutInflater;
 import android.view.View;
-import android.view.ViewGroup;
 import android.widget.Button;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.appcompat.widget.SwitchCompat;
 import androidx.fragment.app.Fragment;
 
+import git.artdeell.nemesis.NemesisApplication;
 import git.artdeell.nemesis.R;
+import git.artdeell.nemesis.Tools;
+import git.artdeell.nemesis.backgrounds.WallpaperTheme;
 
-/** Settings section shown in place of Java settings when Rust mode is active. */
+/** Built-in Rust Edition settings: direct game launch, Java controls sync, diagnostics, and launcher updates. */
 public class RustSettingsFragment extends Fragment {
+
+    private SwitchCompat mSyncControlsSwitch;
     private Button mOpenButton;
+    private Button mDiagnosticsButton;
     private Button mUpdateLauncherButton;
-    private Button mUpdateRustButton;
-    private TextView mStatusView;
-    private boolean mReceiverRegistered;
+    private Button mSyncNowButton;
+    private TextView mStatusText;
 
-    private final BroadcastReceiver mRustStateReceiver = new BroadcastReceiver() {
-        @Override
-        public void onReceive(Context context, Intent intent) {
-            if (isAdded()) refreshState();
-        }
-    };
-
-    @Nullable
-    @Override
-    public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container,
-                             @Nullable Bundle savedInstanceState) {
-        return inflater.inflate(R.layout.fragment_rust_settings, container, false);
+    public RustSettingsFragment() {
+        super(R.layout.fragment_rust_settings);
     }
 
     @Override
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
+
+        mSyncControlsSwitch = view.findViewById(R.id.rust_sync_java_controls);
         mOpenButton = view.findViewById(R.id.rust_settings_open);
+        mDiagnosticsButton = view.findViewById(R.id.rust_open_diagnostics);
         mUpdateLauncherButton = view.findViewById(R.id.rust_update_launcher);
-        mUpdateRustButton = view.findViewById(R.id.rust_update_client);
-        mStatusView = view.findViewById(R.id.rust_update_status);
+        mSyncNowButton = view.findViewById(R.id.rust_update_client);
+        mStatusText = view.findViewById(R.id.rust_update_status);
+
+        Context context = requireContext();
+        mSyncControlsSwitch.setChecked(RustClientManager.isSyncJavaControlsEnabled(context));
+        mSyncControlsSwitch.setOnCheckedChangeListener((btn, checked) -> {
+            RustClientManager.setSyncJavaControlsEnabled(requireContext(), checked);
+            if (checked) {
+                syncControlsAsync();
+            }
+        });
 
         mOpenButton.setOnClickListener(v -> RustClientManager.launch(requireContext()));
-        mUpdateLauncherButton.setOnClickListener(v -> {
-            setStatus(getString(R.string.rust_status_checking));
-            NemesisUpdateChecker.installLatest(requireActivity(), message -> {
-                if (isAdded()) setStatus(message);
-            });
-        });
-        mUpdateRustButton.setOnClickListener(v -> {
-            setStatus(getString(R.string.rust_status_checking));
-            RustClientManager.installLatest(requireActivity(), message -> {
+        mDiagnosticsButton.setOnClickListener(v -> RustClientManager.openDiagnostics(requireContext()));
+        mUpdateLauncherButton.setOnClickListener(v -> checkLauncherUpdate());
+        mSyncNowButton.setOnClickListener(v -> syncControlsAsync());
+
+        WallpaperTheme.applyToViewTree(view, WallpaperTheme.current(context));
+    }
+
+    private void syncControlsAsync() {
+        Context appContext = requireContext().getApplicationContext();
+        mSyncNowButton.setEnabled(false);
+        NemesisApplication.sExecutorService.execute(() -> {
+            int count = -1;
+            String error = null;
+            try {
+                count = JavaControlsConverter.syncActiveControls(appContext);
+            } catch (Exception e) {
+                error = e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName();
+            }
+            final int finalCount = count;
+            final String finalError = error;
+            Tools.runOnUiThread(() -> {
                 if (!isAdded()) return;
-                setStatus(message);
-                updateOpenButtonState();
+                mSyncNowButton.setEnabled(true);
+                mStatusText.setVisibility(View.VISIBLE);
+                if (finalError == null) {
+                    String msg = getString(R.string.rust_sync_controls_done, Math.max(0, finalCount));
+                    mStatusText.setText(msg);
+                    Toast.makeText(requireContext(), msg, Toast.LENGTH_SHORT).show();
+                } else {
+                    mStatusText.setText(getString(R.string.rust_sync_controls_failed, finalError));
+                }
             });
         });
-
-        refreshState();
     }
 
-    @Override
-    public void onStart() {
-        super.onStart();
-        IntentFilter filter = new IntentFilter(RustClientManager.ACTION_RUST_STATE_CHANGED);
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            requireContext().registerReceiver(mRustStateReceiver, filter, Context.RECEIVER_NOT_EXPORTED);
-        } else {
-            requireContext().registerReceiver(mRustStateReceiver, filter);
-        }
-        mReceiverRegistered = true;
-    }
-
-    @Override
-    public void onStop() {
-        super.onStop();
-        if (mReceiverRegistered) {
-            requireContext().unregisterReceiver(mRustStateReceiver);
-            mReceiverRegistered = false;
-        }
-    }
-
-    @Override
-    public void onResume() {
-        super.onResume();
-        updateOpenButtonState();
-    }
-
-    private void updateOpenButtonState() {
-        if (mOpenButton == null || !isAdded()) return;
-        boolean installed = RustClientManager.isInstalled(requireContext());
-        mOpenButton.setEnabled(installed);
-        mOpenButton.setAlpha(installed ? 1f : 0.5f);
-        mUpdateRustButton.setText(installed ? R.string.rust_update_client : R.string.rust_install_button);
-    }
-
-    private void refreshState() {
-        updateOpenButtonState();
-        setStatus(getString(R.string.rust_status_checking));
-        final String[] rustSummary = {null};
-        final String[] launcherSummary = {null};
-
-        Runnable render = () -> {
-            if (!isAdded() || rustSummary[0] == null || launcherSummary[0] == null) return;
-            setStatus(rustSummary[0] + "\n" + launcherSummary[0]);
-        };
-
-        RustClientManager.checkForUpdate(requireContext(), info -> {
-            if (!isAdded()) return;
-            String installedText = info.installed && info.installedVersion != null
-                    ? "v" + info.installedVersion
-                    : getString(R.string.rust_not_installed_short);
-            String latestText = info.latestVersion != null && !info.latestVersion.isEmpty()
-                    ? "v" + info.latestVersion
-                    : (info.error == null ? "unavailable" : info.error);
-            rustSummary[0] = "Rust: " + installedText + "  •  Latest: " + latestText;
-            updateOpenButtonState();
-            render.run();
+    private void checkLauncherUpdate() {
+        Context appContext = requireContext().getApplicationContext();
+        mStatusText.setVisibility(View.VISIBLE);
+        mStatusText.setText(R.string.rust_status_checking);
+        mUpdateLauncherButton.setEnabled(false);
+        NemesisApplication.sExecutorService.execute(() -> {
+            RustClientManager.ReleaseInfo launcherRelease = RustClientManager.fetchLatestLauncherRelease();
+            String launcherVer = RustClientManager.getLauncherVersion(appContext);
+            Tools.runOnUiThread(() -> {
+                if (!isAdded()) return;
+                mUpdateLauncherButton.setEnabled(true);
+                if (launcherRelease == null || launcherRelease.apkUrl == null) {
+                    mStatusText.setText("Nemesis Launcher v" + launcherVer + " (latest release check unavailable)");
+                    return;
+                }
+                mStatusText.setText("Nemesis Launcher: v" + launcherVer + "  •  Latest: " + launcherRelease.tag);
+                RustClientManager.downloadAndInstallApk(
+                        requireContext(),
+                        launcherRelease.apkUrl,
+                        "nemesis-launcher-update.apk",
+                        "Updating Nemesis Launcher (" + launcherRelease.tag + ")");
+            });
         });
-
-        NemesisUpdateChecker.check(requireContext(), (available, message) -> {
-            if (!isAdded()) return;
-            launcherSummary[0] = message;
-            render.run();
-        });
-    }
-
-    private void setStatus(String text) {
-        if (mStatusView == null) return;
-        if (text == null || text.isEmpty()) {
-            mStatusView.setVisibility(View.GONE);
-        } else {
-            mStatusView.setText(text);
-            mStatusView.setVisibility(View.VISIBLE);
-        }
     }
 }

@@ -49,6 +49,58 @@ def patch_build_apk(root: Path, version_name: str, version_code: int) -> None:
         'apk = out / f"starling{\'-\' + variant if variant else \'\'}-{VERSION_NAME}-{args.abi}.apk"',
         'apk = out / f"rust{\'-\' + variant if variant else \'\'}-{VERSION_NAME}-{args.abi}.apk"',
     )
+    replace_exact(
+        p,
+        '    parser.add_argument("--abi", choices=TARGETS, default=ABI, help="Android ABI (default: arm64-v8a)")\n'
+        '    args = parser.parse_args()',
+        '    parser.add_argument("--abi", choices=TARGETS, default=ABI, help="Android ABI (default: arm64-v8a)")\n'
+        '    parser.add_argument(\n'
+        '        "--export-embed-dir",\n'
+        '        type=Path,\n'
+        '        default=None,\n'
+        '        help="Export native .so libraries and Starling assets into an Android project resource tree and stop",\n'
+        '    )\n'
+        '    args = parser.parse_args()',
+    )
+    replace_exact(
+        p,
+        '    link_resources(\n'
+        '        tool(build_tools, "aapt2"), android_jar, out, assets(out, args.abi), variant, args.abi\n'
+        '    )\n'
+        '    dex = compile_java(build_tools, android_jar, out)\n'
+        '    libraries = build_launchers(ndk, out, args.abi)\n'
+        '    # Custom GPU drivers (libadrenotools): arm64-v8a only, beside the launchers.\n'
+        '    libraries.update(build_adrenotools(ndk, out, args.abi))\n'
+        '    libraries[library.name] = library\n'
+        '    libraries.update(rust_dylibs(ndk, built, out))\n'
+        '    if rust_dylib_build():\n'
+        '        if "libemutls.so" not in libraries:\n'
+        '            sys.exit("build_apk: no library of the game needs libemutls.so: its thread locals would have no runtime")\n'
+        '        compiler_runtime_resolves(ndk, [library, *(libraries[name] for name in libraries if name.endswith(".so"))])',
+        '    asset_dir = assets(out, args.abi)\n'
+        '    libraries = build_launchers(ndk, out, args.abi)\n'
+        '    # Custom GPU drivers (libadrenotools): arm64-v8a only, beside the launchers.\n'
+        '    libraries.update(build_adrenotools(ndk, out, args.abi))\n'
+        '    libraries[library.name] = library\n'
+        '    libraries.update(rust_dylibs(ndk, built, out))\n'
+        '    if rust_dylib_build():\n'
+        '        if "libemutls.so" not in libraries:\n'
+        '            sys.exit("build_apk: no library of the game needs libemutls.so: its thread locals would have no runtime")\n'
+        '        compiler_runtime_resolves(ndk, [library, *(libraries[name] for name in libraries if name.endswith(".so"))])\n'
+        '    if args.export_embed_dir is not None:\n'
+        '        jni_out = args.export_embed_dir / "jniLibs" / args.abi\n'
+        '        jni_out.mkdir(parents=True, exist_ok=True)\n'
+        '        for name, path in sorted(libraries.items()):\n'
+        '            shutil.copy2(path, jni_out / name)\n'
+        '        assets_out = args.export_embed_dir / "assets"\n'
+        '        shutil.copytree(asset_dir, assets_out, dirs_exist_ok=True)\n'
+        '        print(f"build_apk: exported {len(libraries)} libs for {args.abi} and assets to {args.export_embed_dir}")\n'
+        '        return\n'
+        '    link_resources(\n'
+        '        tool(build_tools, "aapt2"), android_jar, out, asset_dir, variant, args.abi\n'
+        '    )\n'
+        '    dex = compile_java(build_tools, android_jar, out)',
+    )
 
 
 def patch_branding(root: Path) -> None:
@@ -357,6 +409,84 @@ def patch_touch_controls(root: Path) -> None:
     )
 
 
+def patch_direct_game_mode(root: Path) -> None:
+    # 1. When embedded inside Nemesis Launcher (NEMESIS_DIRECT_GAME=1), ha_launcher::start()
+    #    always enters Start::Game(instance) directly instead of opening Starling's launcher UI.
+    ha_mod = root / "crates/horizon-client/src/ha_launcher/mod.rs"
+    replace_exact(
+        ha_mod,
+        'pub fn start(private: &Path, home: &Path) -> Start {\n'
+        '    let open = std::fs::remove_file(private.join(OPEN)).is_ok();\n'
+        '    let play = private.join(PLAY).is_file();\n'
+        '    if open {\n'
+        '        acknowledge_play(private);\n'
+        '    }\n'
+        '    let config = catalog::Config::load(home);\n'
+        '    display::migrate_preferences(&config, home);\n'
+        '    if !open\n'
+        '        && (play || config.open_directly || config.onboarding == catalog::OnboardingState::Chosen)\n'
+        '    {\n'
+        '        let instance = config.profile_home(home);\n'
+        '        let _ = std::fs::create_dir_all(&instance);\n'
+        '        return Start::Game(instance);\n'
+        '    }\n'
+        '    Start::Launcher\n'
+        '}',
+        'pub fn start(private: &Path, home: &Path) -> Start {\n'
+        '    let open = std::fs::remove_file(private.join(OPEN)).is_ok();\n'
+        '    let play = private.join(PLAY).is_file();\n'
+        '    if open {\n'
+        '        acknowledge_play(private);\n'
+        '    }\n'
+        '    let config = catalog::Config::load(home);\n'
+        '    display::migrate_preferences(&config, home);\n'
+        '    if std::env::var_os("NEMESIS_DIRECT_GAME").is_some()\n'
+        '        || (!open\n'
+        '            && (play || config.open_directly || config.onboarding == catalog::OnboardingState::Chosen))\n'
+        '    {\n'
+        '        let instance = config.profile_home(home);\n'
+        '        let _ = std::fs::create_dir_all(&instance);\n'
+        '        return Start::Game(instance);\n'
+        '    }\n'
+        '    Start::Launcher\n'
+        '}',
+    )
+
+    # 2. Skip Starling's first-run "Launcher vs Game" onboarding card when launched from Nemesis.
+    onboarding_rs = root / "crates/horizon-client/src/game/starling/setup/onboarding.rs"
+    replace_exact(
+        onboarding_rs,
+        '    pub(in crate::game) fn for_launch(resources: &Path) -> Self {\n'
+        '        let home = backend::data_dir();\n'
+        '        let mut config = Config::load(&home);',
+        '    pub(in crate::game) fn for_launch(resources: &Path) -> Self {\n'
+        '        let home = backend::data_dir();\n'
+        '        let mut config = Config::load(&home);\n'
+        '        if std::env::var_os("NEMESIS_DIRECT_GAME").is_some() {\n'
+        '            if config.onboarding != OnboardingState::Complete || !config.open_directly {\n'
+        '                config.open_directly = true;\n'
+        '                config.onboarding = OnboardingState::Complete;\n'
+        '                let _ = config.save(&home);\n'
+        '            }\n'
+        '            return Self {\n'
+        '                onboarding: None,\n'
+        '                ..Self::default()\n'
+        '            };\n'
+        '        }',
+    )
+
+    # 3. When exiting/returning to launcher from the embedded Rust game, finish GameActivity
+    #    cleanly back to Nemesis Launcher instead of restarting into Starling Launcher.
+    android_rs = root / "crates/horizon-client/src/android.rs"
+    replace_exact(
+        android_rs,
+        '    if crate::ha_launcher::launcher_next() {\n'
+        '        let _ = call_restart(&horizon_client::lang::get_or(',
+        '    if std::env::var_os("NEMESIS_DIRECT_GAME").is_none() && crate::ha_launcher::launcher_next() {\n'
+        '        let _ = call_restart(&horizon_client::lang::get_or(',
+    )
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("starling_dir", type=Path)
@@ -369,6 +499,7 @@ def main() -> None:
     patch_branding(root)
     patch_updates(root)
     patch_touch_controls(root)
+    patch_direct_game_mode(root)
     print(f"Successfully patched Starling at {root} -> Rust {args.version} (code {args.version_code})")
 
 

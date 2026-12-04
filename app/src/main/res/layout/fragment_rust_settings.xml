@@ -1,82 +1,150 @@
 <?xml version="1.0" encoding="utf-8"?>
-<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+<com.kdt.DefocusableScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:fillViewport="true"
-    android:paddingStart="20dp"
-    android:paddingTop="18dp"
-    android:paddingEnd="20dp"
-    android:paddingBottom="18dp">
+    android:scrollbars="none">
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical">
 
-        <TextView
-            style="@style/Nemesis.Ui.ScreenTitle"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="Rust settings" />
-
-        <TextView
-            android:id="@+id/rust_settings_explanation"
-            style="@style/Nemesis.Ui.Body"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="10dp"
-            android:text="Rust's game, graphics, and touch settings are managed inside the Rust client."
-            android:textColor="@color/ui_text_secondary" />
-
-        <androidx.appcompat.widget.AppCompatButton
-            android:id="@+id/rust_settings_open"
-            style="@style/Nemesis.Ui.Button"
-            android:layout_width="match_parent"
-            android:layout_height="34dp"
-            android:layout_marginTop="18dp"
-            android:text="@string/rust_open_client" />
-
-        <TextView
-            style="@style/Nemesis.Ui.Label"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="22dp"
-            android:text="Updates" />
-
+        <!-- Box 1: Built-in Rust engine + Java launcher controls compatibility -->
         <LinearLayout
+            android:id="@+id/rust_box_engine"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:orientation="horizontal">
+            android:background="@drawable/bg_card_white"
+            android:orientation="vertical"
+            android:padding="14dp"
+            android:tag="dark_box">
 
-            <androidx.appcompat.widget.AppCompatButton
-                android:id="@+id/rust_update_launcher"
-                style="@style/Nemesis.Ui.Button.Outline"
-                android:layout_width="0dp"
-                android:layout_height="32dp"
-                android:layout_marginEnd="6dp"
-                android:layout_weight="1"
-                android:text="@string/rust_update_launcher"
-                android:textSize="9sp" />
+            <TextView
+                style="@style/Nemesis.Ui.ScreenTitle"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/rust_settings_heading" />
 
-            <androidx.appcompat.widget.AppCompatButton
-                android:id="@+id/rust_update_client"
-                style="@style/Nemesis.Ui.Button"
-                android:layout_width="0dp"
-                android:layout_height="32dp"
-                android:layout_marginStart="6dp"
-                android:layout_weight="1"
-                android:text="@string/rust_update_client"
-                android:textSize="9sp" />
+            <TextView
+                android:id="@+id/rust_settings_explanation"
+                style="@style/Nemesis.Ui.Body"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:text="@string/rust_settings_description"
+                android:textColor="@color/ui_text_secondary" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        style="@style/Nemesis.Ui.Body"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/rust_sync_controls_title"
+                        android:textSize="11sp" />
+
+                    <TextView
+                        style="@style/Nemesis.Ui.Meta"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:text="@string/rust_sync_controls_summary" />
+                </LinearLayout>
+
+                <androidx.appcompat.widget.SwitchCompat
+                    android:id="@+id/rust_sync_java_controls"
+                    style="@style/Nemesis.Ui.Toggle" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="14dp"
+                android:orientation="horizontal">
+
+                <androidx.appcompat.widget.AppCompatButton
+                    android:id="@+id/rust_settings_open"
+                    style="@style/Nemesis.Ui.Button"
+                    android:layout_width="0dp"
+                    android:layout_height="34dp"
+                    android:layout_marginEnd="6dp"
+                    android:layout_weight="1"
+                    android:text="@string/rust_open_client" />
+
+                <androidx.appcompat.widget.AppCompatButton
+                    android:id="@+id/rust_open_diagnostics"
+                    style="@style/Nemesis.Ui.Button.Outline"
+                    android:layout_width="0dp"
+                    android:layout_height="34dp"
+                    android:layout_marginStart="6dp"
+                    android:layout_weight="1"
+                    android:text="@string/diagnostics_title" />
+            </LinearLayout>
         </LinearLayout>
 
-        <TextView
-            android:id="@+id/rust_update_status"
-            style="@style/Nemesis.Ui.Meta"
+        <!-- Box 2: Separate container for launcher updates & status -->
+        <LinearLayout
+            android:id="@+id/rust_box_updates"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="9dp"
-            android:text=""
-            android:visibility="gone" />
+            android:layout_marginTop="12dp"
+            android:background="@drawable/bg_card_white"
+            android:orientation="vertical"
+            android:padding="14dp"
+            android:tag="dark_box">
+
+            <TextView
+                style="@style/Nemesis.Ui.SectionLabel"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/rust_updates_heading" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:orientation="horizontal">
+
+                <androidx.appcompat.widget.AppCompatButton
+                    android:id="@+id/rust_update_launcher"
+                    style="@style/Nemesis.Ui.Button.Outline"
+                    android:layout_width="0dp"
+                    android:layout_height="32dp"
+                    android:layout_marginEnd="6dp"
+                    android:layout_weight="1"
+                    android:text="@string/rust_update_launcher"
+                    android:textSize="9.5sp" />
+
+                <androidx.appcompat.widget.AppCompatButton
+                    android:id="@+id/rust_update_client"
+                    style="@style/Nemesis.Ui.Button"
+                    android:layout_width="0dp"
+                    android:layout_height="32dp"
+                    android:layout_marginStart="6dp"
+                    android:layout_weight="1"
+                    android:text="@string/rust_sync_controls_now"
+                    android:textSize="9.5sp" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/rust_update_status"
+                style="@style/Nemesis.Ui.Meta"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="9dp"
+                android:text=""
+                android:visibility="gone" />
+        </LinearLayout>
     </LinearLayout>
-</ScrollView>
+</com.kdt.DefocusableScrollView>

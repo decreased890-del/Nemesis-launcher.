@@ -19,6 +19,8 @@ public class Wallpaper {
     public String resolution;
     /** e.g. 44.45 Mb */
     public String fileSize;
+    /** Provider tag: wallsflow, motionbgs, or moewalls */
+    public String provider = "wallsflow";
 
     public Wallpaper(String id, String title, String thumbUrl, String stillUrl, String videoUrl, String pageUrl) {
         this.id = id;

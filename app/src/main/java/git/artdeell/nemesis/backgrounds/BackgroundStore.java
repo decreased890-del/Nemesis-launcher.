@@ -3,7 +3,6 @@ package git.artdeell.nemesis.backgrounds;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.graphics.Bitmap;
-import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
@@ -14,6 +13,8 @@ import android.media.MediaFormat;
 import android.media.MediaMetadataRetriever;
 import android.net.Uri;
 import android.util.Log;
+
+import androidx.annotation.Nullable;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -34,17 +35,14 @@ import git.artdeell.nemesis.utils.FileUtils;
 import git.artdeell.nemesis.utils.lifecycle.ContextExecutor;
 
 /**
- * Downloads and keeps the live backgrounds of the launcher.
- *
- * <p>A background is stored as its full size still image. The launcher shows it behind the home
- * dashboard and as its own wallpaper, at the resolution the device has room for, so the download is
- * saved without any downscaling and applied at its native quality.</p>
+ * Downloads and keeps the live backgrounds of the launcher persistently inside internal storage.
  */
 public class BackgroundStore {
     private static final String TAG = "BackgroundStore";
     private static final String PREFS = "backgrounds";
     private static final String KEY_CURRENT = "current";
     private static final String KEY_LIBRARY = "library";
+    private static final String[] KNOWN_EXTS = {".mp4", ".webm", ".m4v", ".jpg", ".jpeg", ".png", ".webp"};
 
     /** Progress of a background download, called on the main thread. */
     public interface Callback {
@@ -54,31 +52,62 @@ public class BackgroundStore {
     }
 
     public static File getDirectory() {
-        File directory = new File(Tools.DIR_DATA, "backgrounds");
+        return getDirectory(ContextExecutor.getContext());
+    }
+
+    public static File getDirectory(@Nullable Context context) {
+        File base = context != null ? context.getFilesDir()
+                : (Tools.DIR_DATA != null ? new File(Tools.DIR_DATA) : null);
+        File directory = new File(base, "backgrounds");
         FileUtils.ensureDirectorySilently(directory);
         return directory;
     }
 
-    /**
-     * Downloads the still image of a wallpaper at full size.
-     * @param stillUrl the full size image of the wallpaper
-     */
+    /** Looks up an already-downloaded file for the given wallpaper id so it does not re-download. */
+    @Nullable
+    public static File findDownloadedFile(@Nullable Context context, @Nullable String id) {
+        if (id == null || id.isEmpty()) return null;
+        String safe = sanitize(id);
+        List<File> dirs = new ArrayList<>();
+        if (context != null) dirs.add(new File(context.getFilesDir(), "backgrounds"));
+        if (Tools.DIR_DATA != null) dirs.add(new File(Tools.DIR_DATA, "backgrounds"));
+        for (File dir : dirs) {
+            if (!dir.isDirectory()) continue;
+            for (String ext : KNOWN_EXTS) {
+                File candidate = new File(dir, safe + ext);
+                if (candidate.isFile() && candidate.canRead() && candidate.length() > 16 * 1024) {
+                    return candidate;
+                }
+            }
+        }
+        return null;
+    }
+
+    public static boolean isDownloaded(@Nullable Context context, @Nullable String id) {
+        return findDownloadedFile(context, id) != null;
+    }
+
+    /** Downloads the still image of a wallpaper at full size. */
     public static void download(String stillUrl, String id, Callback callback) {
-        download(stillUrl, id, ".jpg", callback);
+        download(stillUrl, null, id, ".jpg", callback);
+    }
+
+    public static void download(String url, String id, String extension, Callback callback) {
+        download(url, null, id, extension, callback);
     }
 
     /**
-     * Downloads the media of a wallpaper, a picture or the video of a live wallpaper.
-     * @param url full size image or video of the wallpaper
-     * @param extension extension of the file, so the player knows what it is reading
+     * Downloads the media of a wallpaper at full resolution and quality.
      */
-    public static void download(String url, String id, String extension, Callback callback) {
-        final String suffix = extension == null || extension.isEmpty() ? ".jpg" : extension;
+    public static void download(String url, @Nullable String refererUrl, String id,
+                                String extension, Callback callback) {
+        final String suffix = extension == null || extension.isEmpty() ? ".mp4" : extension;
+        final Context context = ContextExecutor.getContext();
         NemesisApplication.sExecutorService.execute(() -> {
-            File target = new File(getDirectory(), sanitize(id) + suffix);
+            File target = new File(getDirectory(context), sanitize(id) + suffix);
             boolean success = false;
             try {
-                downloadWithProgress(url, target, suffix, percent ->
+                downloadWithProgress(url, refererUrl, target, suffix, percent ->
                         Tools.runOnUiThread(() -> callback.onProgress(percent)));
                 success = target.isFile() && target.length() > 0;
             } catch (Exception e) {
@@ -89,15 +118,11 @@ public class BackgroundStore {
         });
     }
 
-    private static void downloadWithProgress(String url, File target, String suffix,
+    private static void downloadWithProgress(String url, @Nullable String refererUrl,
+                                             File target, String suffix,
                                              ProgressListener listener) throws IOException {
         File temporary = new File(target.getPath() + ".part");
-        HttpURLConnection connection = (HttpURLConnection) new URL(url).openConnection();
-        connection.setConnectTimeout(20000);
-        connection.setReadTimeout(120000);
-        connection.setRequestProperty("User-Agent",
-                "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36");
-        connection.setRequestProperty("Accept", "image/avif,image/webp,image/png,image/*,*/*;q=0.8");
+        HttpURLConnection connection = openFollowingRedirects(url, refererUrl);
         int length = connection.getContentLength();
         long total = 0;
         try (InputStream inputStream = connection.getInputStream();
@@ -125,7 +150,42 @@ public class BackgroundStore {
         if (!temporary.renameTo(target)) throw new IOException("could not save background");
     }
 
-    /** Reject HTML error pages, corrupt downloads, and files with no changing video frames. */
+    private static HttpURLConnection openFollowingRedirects(String initialUrl, @Nullable String refererUrl) throws IOException {
+        String current = initialUrl;
+        for (int hop = 0; hop < 5; hop++) {
+            HttpURLConnection connection = (HttpURLConnection) new URL(current).openConnection();
+            connection.setInstanceFollowRedirects(false);
+            connection.setConnectTimeout(20000);
+            connection.setReadTimeout(120000);
+            connection.setRequestProperty("User-Agent",
+                    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36");
+            connection.setRequestProperty("Accept", "*/*");
+            if (refererUrl != null && !refererUrl.isEmpty()) {
+                connection.setRequestProperty("Referer", refererUrl);
+            }
+            int code = connection.getResponseCode();
+            if (code == HttpURLConnection.HTTP_MOVED_PERM
+                    || code == HttpURLConnection.HTTP_MOVED_TEMP
+                    || code == HttpURLConnection.HTTP_SEE_OTHER
+                    || code == 307 || code == 308) {
+                String loc = connection.getHeaderField("Location");
+                connection.disconnect();
+                if (loc == null || loc.isEmpty()) {
+                    throw new IOException("Redirect without Location header");
+                }
+                current = new URL(new URL(current), loc).toString();
+                continue;
+            }
+            if (code >= 400) {
+                connection.disconnect();
+                throw new IOException("HTTP " + code + " downloading " + current);
+            }
+            return connection;
+        }
+        throw new IOException("Too many redirects downloading " + initialUrl);
+    }
+
+    /** Reject HTML error pages and unreadable video downloads while preserving calm ambient loops. */
     private static void validateVideoIfNeeded(File file, String suffix) throws IOException {
         String ext = suffix.toLowerCase(java.util.Locale.ROOT);
         if (!(ext.equals(".mp4") || ext.equals(".m4v") || ext.equals(".webm"))) return;
@@ -150,34 +210,27 @@ public class BackgroundStore {
         } finally {
             extractor.release();
         }
-        if (!hasVideo || durationUs < 1_000_000L) throw new IOException("video track is missing or too short");
+        if (!hasVideo || durationUs < 500_000L) throw new IOException("video track is missing or too short");
 
         MediaMetadataRetriever retriever = new MediaMetadataRetriever();
         Bitmap first = null;
         Bitmap mid = null;
-        Bitmap late = null;
         try {
             retriever.setDataSource(file.getAbsolutePath());
-            first = retriever.getFrameAtTime(0, MediaMetadataRetriever.OPTION_CLOSEST);
-            long midUs = Math.max(400_000L, durationUs / 3);
-            long lateUs = Math.max(800_000L, (durationUs * 2) / 3);
-            mid = retriever.getFrameAtTime(midUs, MediaMetadataRetriever.OPTION_CLOSEST);
-            late = retriever.getFrameAtTime(lateUs, MediaMetadataRetriever.OPTION_CLOSEST);
-            if (first == null || mid == null || late == null) {
+            first = retriever.getFrameAtTime(0, MediaMetadataRetriever.OPTION_CLOSEST_SYNC);
+            long midUs = Math.max(300_000L, durationUs / 3);
+            mid = retriever.getFrameAtTime(midUs, MediaMetadataRetriever.OPTION_CLOSEST_SYNC);
+            if (first == null && mid == null) {
                 throw new IOException("video frames could not be decoded");
             }
-            if (!isNotBlackFrame(first) && !isNotBlackFrame(mid) && !isNotBlackFrame(late)) {
+            if ((first == null || !isNotBlackFrame(first)) && (mid == null || !isNotBlackFrame(mid))) {
                 throw new IOException("video frames are pure black");
-            }
-            if (!framesMove(first, mid) && !framesMove(mid, late) && !framesMove(first, late)) {
-                throw new IOException("video has no visible animation");
             }
         } catch (RuntimeException e) {
             throw new IOException("video frames could not be decoded", e);
         } finally {
             if (first != null && !first.isRecycled()) first.recycle();
             if (mid != null && !mid.isRecycled()) mid.recycle();
-            if (late != null && !late.isRecycled()) late.recycle();
             try { retriever.release(); } catch (Exception ignored) {}
         }
     }
@@ -196,76 +249,96 @@ public class BackgroundStore {
         } finally {
             if (sample != frame) sample.recycle();
         }
-        return lumaSum / (16 * 9) >= 4;
-    }
-
-    /** Compare small samples so a still image or low-noise drawing wrapped in MP4 is rejected. */
-    private static boolean framesMove(Bitmap first, Bitmap second) {
-        Bitmap a = Bitmap.createScaledBitmap(first, 24, 14, true);
-        Bitmap b = Bitmap.createScaledBitmap(second, 24, 14, true);
-        int changed = 0;
-        long difference = 0;
-        try {
-            for (int y = 0; y < 14; y++) {
-                for (int x = 0; x < 24; x++) {
-                    int ca = a.getPixel(x, y);
-                    int cb = b.getPixel(x, y);
-                    int delta = Math.abs(Color.red(ca) - Color.red(cb))
-                            + Math.abs(Color.green(ca) - Color.green(cb))
-                            + Math.abs(Color.blue(ca) - Color.blue(cb));
-                    difference += delta;
-                    if (delta >= 36) changed++;
-                }
-            }
-        } finally {
-            if (a != first && a != second) a.recycle();
-            if (b != first && b != second && b != a) b.recycle();
-        }
-        return changed >= 14 && difference / (24 * 14) >= 3;
+        return lumaSum / (16 * 9) >= 3;
     }
 
     private interface ProgressListener {
         void onProgress(int percent);
     }
 
-    /**
-     * Applies the downloaded background: the launcher draws it behind every screen.
-     *
-     * <p>This changes the launcher only. It deliberately does not touch the system wallpaper: a
-     * background picked inside the app is not a request to repaint the whole device.</p>
-     */
     public static void apply(Context context, File file, String title) {
         apply(context, file, title, file == null ? null : file.getName().replaceAll("\\.[^.]+$", ""));
     }
 
     /** @param sourceId id of the wallpaper the file came from, so its card can be marked as applied */
     public static void apply(Context context, File file, String title, String sourceId) {
+        Context app = context.getApplicationContext();
         NemesisApplication.sExecutorService.execute(() -> {
-            setCurrent(context, file, title, sourceId);
-            Tools.runOnUiThread(() -> notifyChanged(context));
+            File persisted = persistInsideBackgroundDir(app, file);
+            setCurrent(app, persisted, title, sourceId);
+            WallpaperTheme.extractAndSave(app, persisted);
+            Tools.runOnUiThread(() -> notifyChanged(app));
         });
     }
 
-    /** @return the path of the prefs file, so a static lookup works without a context */
+    private static File persistInsideBackgroundDir(Context context, @Nullable File file) {
+        if (file == null || !file.canRead()) return file;
+        File dir = getDirectory(context);
+        File target = new File(dir, file.getName());
+        if (target.getAbsolutePath().equals(file.getAbsolutePath())) return file;
+        try (InputStream in = new java.io.FileInputStream(file);
+             OutputStream out = new FileOutputStream(target)) {
+            byte[] buf = new byte[64 * 1024];
+            int n;
+            while ((n = in.read(buf)) != -1) out.write(buf, 0, n);
+            return target;
+        } catch (IOException ignored) {
+            return file;
+        }
+    }
+
     private static SharedPreferences prefs(Context context) {
         return context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
     }
 
     /** @return the background that is currently applied, or null */
     public static File getCurrent() {
-        Context context = ContextExecutor.getContext();
+        return getCurrent(ContextExecutor.getContext());
+    }
+
+    /** @return the background that is currently applied using an explicit context, or null */
+    @Nullable
+    public static File getCurrent(@Nullable Context context) {
         if (context == null) return null;
         SharedPreferences preferences = prefs(context);
         String path = preferences.getString(KEY_CURRENT, null);
-        if (path == null) return null;
-        File file = new File(path);
-        return file.canRead() ? file : null;
+        if (path != null) {
+            File file = new File(path);
+            if (file.isFile() && file.canRead() && file.length() > 0) {
+                return file;
+            }
+            // Fallback lookup by filename or source id inside filesDir/backgrounds
+            File byName = new File(getDirectory(context), file.getName());
+            if (byName.isFile() && byName.canRead() && byName.length() > 0) {
+                preferences.edit().putString(KEY_CURRENT, byName.getAbsolutePath()).commit();
+                return byName;
+            }
+        }
+        String sourceId = preferences.getString(KEY_CURRENT + "_source", null);
+        if (sourceId != null) {
+            File found = findDownloadedFile(context, sourceId);
+            if (found != null) {
+                preferences.edit().putString(KEY_CURRENT, found.getAbsolutePath()).commit();
+                return found;
+            }
+        }
+        return null;
     }
 
     public static String getCurrentTitle() {
-        Context context = ContextExecutor.getContext();
+        return getCurrentTitle(ContextExecutor.getContext());
+    }
+
+    @Nullable
+    public static String getCurrentTitle(@Nullable Context context) {
         if (context == null) return null;
         return prefs(context).getString(KEY_CURRENT + "_title", null);
+    }
+
+    @Nullable
+    public static String getCurrentSourceId(@Nullable Context context) {
+        if (context == null) return null;
+        return prefs(context).getString(KEY_CURRENT + "_source", null);
     }
 
     public static void setCurrent(Context context, File file, String title) {
@@ -276,13 +349,17 @@ public class BackgroundStore {
         SharedPreferences.Editor editor = prefs(context).edit();
         if (file == null) {
             editor.remove(KEY_CURRENT).remove(KEY_CURRENT + "_title").remove(KEY_CURRENT + "_source");
+            WallpaperTheme.clear(context);
         } else {
             editor.putString(KEY_CURRENT, file.getAbsolutePath());
             editor.putString(KEY_CURRENT + "_title", title);
             editor.putString(KEY_CURRENT + "_source", sourceId);
             remember(context, file, title);
         }
-        editor.apply();
+        editor.commit();
+        if (file == null) {
+            notifyChanged(context);
+        }
     }
 
     /** @return true when the wallpaper with this id is the background in use */
@@ -290,10 +367,10 @@ public class BackgroundStore {
         if (id == null) return false;
         Context context = ContextExecutor.getContext();
         if (context == null) return false;
-        File current = getCurrent();
+        File current = getCurrent(context);
         if (current == null) return false;
         String source = prefs(context).getString(KEY_CURRENT + "_source", null);
-        return id.equals(source) || id.equals(current.getName().replaceAll("\\.[^.]+$", ""));
+        return id.equals(source) || sanitize(id).equals(current.getName().replaceAll("\\.[^.]+$", ""));
     }
 
     /** Keeps a small library of the backgrounds the user downloaded, newest first. */
@@ -306,13 +383,13 @@ public class BackgroundStore {
             entry.put("path", file.getAbsolutePath());
             entry.put("title", title == null ? "" : title);
             updated.put(entry);
-            for (int i = 0; i < library.length() && updated.length() < 12; i++) {
+            for (int i = 0; i < library.length() && updated.length() < 24; i++) {
                 JSONObject other = library.optJSONObject(i);
                 if (other == null) continue;
                 if (file.getAbsolutePath().equals(other.optString("path"))) continue;
                 updated.put(other);
             }
-            preferences.edit().putString(KEY_LIBRARY, updated.toString()).apply();
+            preferences.edit().putString(KEY_LIBRARY, updated.toString()).commit();
         } catch (Exception e) {
             Log.w(TAG, "could not update the background library", e);
         }
@@ -343,7 +420,7 @@ public class BackgroundStore {
 
     public static final String ACTION_CHANGED = "git.artdeell.nemesis.BACKGROUND_CHANGED";
 
-    private static String sanitize(String id) {
+    public static String sanitize(String id) {
         if (id == null || id.isEmpty()) return "background_" + System.currentTimeMillis();
         return id.replaceAll("[^A-Za-z0-9_-]", "_");
     }

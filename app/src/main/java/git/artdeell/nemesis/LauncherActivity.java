@@ -39,6 +39,7 @@ import com.kdt.mcgui.ProgressLayout;
 import git.artdeell.nemesis.authenticator.accounts.Accounts;
 import git.artdeell.nemesis.backgrounds.BackgroundStore;
 import git.artdeell.nemesis.backgrounds.LiveBackgroundView;
+import git.artdeell.nemesis.backgrounds.WallpaperTheme;
 import git.artdeell.nemesis.fragments.BackgroundsFragment;
 import git.artdeell.nemesis.extra.ExtraConstants;
 import git.artdeell.nemesis.extra.ExtraCore;
@@ -124,11 +125,12 @@ public class LauncherActivity extends BaseActivity {
             if(f instanceof DialogFragment) {
                 // Dialogs float over the current screen: only soften the artwork behind them.
                 // A background the user downloaded stays sharp, it is the point of the download.
-                if(BackgroundStore.getCurrent() == null) mBackgroundBlur.setVisibility(View.VISIBLE);
+                if(BackgroundStore.getCurrent(LauncherActivity.this) == null) mBackgroundBlur.setVisibility(View.VISIBLE);
                 return;
             }
             updateNavSelection(f);
             updateChrome(f);
+            applyWallpaperTheme(f);
         }
 
         @Override
@@ -584,6 +586,23 @@ public class LauncherActivity extends BaseActivity {
                     ConstraintSet.PARENT_ID, ConstraintSet.END, 0);
         }
         constraints.applyTo(root);
+        applyWallpaperTheme(fragment);
+    }
+
+    /** Applies the active wallpaper's dynamic color theme across shell chrome and the active fragment. */
+    private void applyWallpaperTheme(Fragment fragment) {
+        WallpaperTheme.Palette palette = WallpaperTheme.current(this);
+        WallpaperTheme.applyToLauncherChrome(
+                this,
+                findViewById(R.id.nemesis_root),
+                mBackgroundScrim,
+                mSidebar,
+                mEditionToggle,
+                mSettingsButton,
+                palette);
+        if (fragment != null && fragment.getView() != null) {
+            WallpaperTheme.applyToViewTree(fragment.getView(), palette);
+        }
     }
 
     /**
@@ -591,8 +610,9 @@ public class LauncherActivity extends BaseActivity {
      * @return true when a custom background took over from the artwork of the launcher
      */
     private boolean showCustomBackground() {
-        File file = BackgroundStore.getCurrent();
+        File file = BackgroundStore.getCurrent(this);
         if(file == null || !file.canRead()) return false;
+        WallpaperTheme.extractAndSaveIfNeededAsync(this, file);
         // Decoding a 4K image is not free: do it once and keep the result.
         if(mCustomBackgroundFile != null && mCustomBackgroundFile.equals(file.getAbsolutePath())
                 && mCustomBackground != null && !mCustomBackground.isRecycled()) {
@@ -640,7 +660,12 @@ public class LauncherActivity extends BaseActivity {
             mCustomBackgroundFile = null;
             mBackgroundArt.stopVideo();
             Fragment current = getCurrentFragment();
-            if(current != null) updateChrome(current);
+            if(current != null) {
+                updateChrome(current);
+                applyWallpaperTheme(current);
+            } else {
+                applyWallpaperTheme(null);
+            }
         }
     };
     private boolean mBackgroundReceiverRegistered;
@@ -691,6 +716,10 @@ public class LauncherActivity extends BaseActivity {
         }
         for(int id : NAV_BUTTON_IDS) {
             findViewById(id).setSelected(id == activeId);
+        }
+        View worldsBtn = findViewById(R.id.nav_worlds_button);
+        if (worldsBtn != null) {
+            worldsBtn.setVisibility(RustClientManager.isRustMode(this) ? View.GONE : View.VISIBLE);
         }
     }
 
@@ -791,15 +820,27 @@ public class LauncherActivity extends BaseActivity {
         if (RustClientManager.isRustMode(this) == rustMode) return;
         RustClientManager.setRustMode(this, rustMode);
         updateEditionToggle();
+        View worldsBtn = findViewById(R.id.nav_worlds_button);
+        if (worldsBtn != null) {
+            worldsBtn.setVisibility(rustMode ? View.GONE : View.VISIBLE);
+        }
         Fragment current = getCurrentFragment();
+        if (rustMode && (current instanceof InstanceListFragment
+                || current instanceof ProfileTypeSelectFragment
+                || current instanceof InstanceEditorFragment)) {
+            Tools.backToMainMenu(this);
+            return;
+        }
         if (current instanceof MainMenuFragment) {
             ((MainMenuFragment) current).refreshMode();
         }
+        applyWallpaperTheme(current);
     }
 
     private void updateEditionToggle() {
         boolean rustMode = RustClientManager.isRustMode(this);
         if (mEditionJava != null) mEditionJava.setSelected(!rustMode);
         if (mEditionRust != null) mEditionRust.setSelected(rustMode);
+        applyWallpaperTheme(getCurrentFragment());
     }
 }

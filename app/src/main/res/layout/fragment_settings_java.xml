@@ -17,7 +17,8 @@
             android:layout_height="wrap_content"
             android:background="@drawable/bg_card_white"
             android:orientation="vertical"
-            android:padding="12dp">
+            android:padding="12dp"
+            android:tag="dark_box">
 
             <TextView
                 style="@style/Nemesis.Ui.SectionLabel"
@@ -151,7 +152,8 @@
             android:paddingStart="12dp"
             android:paddingTop="10dp"
             android:paddingEnd="12dp"
-            android:paddingBottom="6dp">
+            android:paddingBottom="6dp"
+            android:tag="dark_box">
 
             <TextView
                 style="@style/Nemesis.Ui.SectionLabel"
