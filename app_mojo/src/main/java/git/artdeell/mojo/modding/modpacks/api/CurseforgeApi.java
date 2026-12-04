@@ -159,8 +159,9 @@ public class CurseforgeApi implements ModpackApi{
             JsonObject dataElement = dataArray.get(i).getAsJsonObject();
             JsonElement allowModDistribution = dataElement.get("allowModDistribution");
             // Gson automatically casts null to false, which leans to issues
-            // So, only check the distribution flag if it is non-null
-            if(!allowModDistribution.isJsonNull() && !allowModDistribution.getAsBoolean()) {
+            // So, only check the distribution flag if it is present and non-null
+            if(allowModDistribution != null && !allowModDistribution.isJsonNull()
+                    && !allowModDistribution.getAsBoolean()) {
                 Log.i("CurseforgeApi", "Skipping modpack "+dataElement.get("name").getAsString() + " because curseforge sucks");
                 continue;
             }
@@ -210,7 +211,8 @@ public class CurseforgeApi implements ModpackApi{
                 (item.isModpack || pages++ < CURSEFORGE_MAX_PAGES)) {
             index = getPaginatedDetails(allModDetails, index, item.id);
         }
-        if(index == CURSEFORGE_PAGINATION_ERROR) return null;
+        // A page that failed to load after the first one only costs a few old versions
+        if(index == CURSEFORGE_PAGINATION_ERROR && allModDetails.isEmpty()) return null;
         int length = allModDetails.size();
         String[] versionNames = new String[length];
         String[] mcVersionNames = new String[length];
