@@ -30,7 +30,6 @@ jobs:
     env:
       STARLING_COMMIT: "65af189eb16a2de92fb3e416c3fd3a0adf6b2fa7"
       RUST_VERSION: "0.9.0.${{ github.run_number }}"
-      RUST_VERSION_CODE: "${{ 100 + github.run_number }}"
     steps:
       - name: Checkout Nemesis Launcher
         uses: actions/checkout@v4
@@ -45,6 +44,7 @@ jobs:
 
       - name: Pin Starling revision and apply Rust patches
         run: |
+          RUST_VERSION_CODE=$((100 + GITHUB_RUN_NUMBER))
           git -C starling checkout "$STARLING_COMMIT"
           python3 rust-client/apply_rust_patches.py starling \
             --version "$RUST_VERSION" \
