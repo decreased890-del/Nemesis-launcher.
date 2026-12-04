@@ -17,6 +17,9 @@ import git.artdeell.mojo.R;
 
 public class ColorSelector extends SideDialogView implements HueSelectionListener, RectangleSelectionListener, AlphaSelectionListener, TextWatcher{
     private static final int ALPHA_MASK = ~(0xFF << 24);
+    private static final int[] PRESET_COLORS = {0xFF24A338, 0xFFD64545, 0xFF3B82F6, 0xFF8B5CF6, 0xFFD98A1F, 0xFFFFFFFF};
+    private static final int[] PRESET_IDS = {R.id.color_preset_1, R.id.color_preset_2, R.id.color_preset_3,
+            R.id.color_preset_4, R.id.color_preset_5, R.id.color_preset_6};
     private HueView mHueView;
     private SVRectangleView mLuminosityIntensityView;
     private AlphaView mAlphaView;
@@ -31,6 +34,7 @@ public class ColorSelector extends SideDialogView implements HueSelectionListene
     private boolean mWatch = true;
 
     private boolean mAlphaEnabled = true;
+    private int mPreviousColor = Color.RED;
 
 
     public ColorSelector(Context context, ViewGroup parent, @Nullable ColorSelectionListener colorSelectionListener) {
@@ -41,6 +45,10 @@ public class ColorSelector extends SideDialogView implements HueSelectionListene
     @Override
     protected void onInflate() {
         super.onInflate();
+        setTitle(R.string.ui_color_title);
+        setButtonStyles(false, true);
+        setStartButtonListener(R.string.ui_color_cancel, v -> cancel());
+        setEndButtonListener(R.string.ui_color_select, v -> disappear(false));
         // Initialize the view contents
         mHueView = mDialogContent.findViewById(R.id.color_selector_hue_view);
         mLuminosityIntensityView = mDialogContent.findViewById(R.id.color_selector_rectangle_view);
@@ -54,6 +62,14 @@ public class ColorSelector extends SideDialogView implements HueSelectionListene
         mTextView.addTextChangedListener(this);
         mTextColors = mTextView.getTextColors();
         mAlphaView.setVisibility(mAlphaEnabled ? View.VISIBLE : View.GONE);
+
+        for (int i = 0; i < PRESET_IDS.length; i++) {
+            final int presetColor = PRESET_COLORS[i];
+            mDialogContent.findViewById(PRESET_IDS[i]).setOnClickListener(v -> {
+                runColor(presetColor);
+                dispatchColorChange();
+            });
+        }
 
         // Set elevation to show above other side dialogs.
         // Jank, should be done better
@@ -77,6 +93,7 @@ public class ColorSelector extends SideDialogView implements HueSelectionListene
      * @param previousColor the desired ARGB color
      */
     public void show(boolean fromRight, int previousColor) {
+        mPreviousColor = previousColor;
         appear(fromRight);
         runColor(previousColor); // initialize
         dispatchColorChange(); // set the hex text
@@ -108,6 +125,13 @@ public class ColorSelector extends SideDialogView implements HueSelectionListene
      * @param alpha the alpha to use
      * @return the new color
      */
+    /** Puts back the colour that was selected when the panel opened, and closes it. */
+    public void cancel() {
+        runColor(mPreviousColor);
+        dispatchColorChange();
+        disappear(false);
+    }
+
     public static int setAlpha(int color, int alpha) {
         return color & ALPHA_MASK | ((alpha & 0xFF) << 24);
     }

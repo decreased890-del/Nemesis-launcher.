@@ -1,54 +1,58 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:app="http://schemas.android.com/apk/res-auto"
+<!-- Version picker of a single mod (forge-style list). -->
+<LinearLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@drawable/bg_screen_panel"
     android:orientation="vertical"
-    android:padding="@dimen/padding_large">
+    android:paddingStart="12dp"
+    android:paddingTop="8dp"
+    android:paddingEnd="12dp"
+    android:paddingBottom="10dp">
 
     <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1"
-        android:background="@drawable/bg_glass_card"
+        android:layout_height="match_parent"
+        android:background="@drawable/bg_card_white"
         android:orientation="vertical"
-        android:padding="@dimen/padding_large">
+        android:padding="12dp">
 
         <TextView
             android:id="@+id/title_textview"
-            style="@style/Nemesis.SectionTitle"
+            style="@style/Nemesis.Ui.CardTitle"
             android:layout_width="match_parent"
-            android:layout_gravity="center_horizontal"
+            android:layout_height="wrap_content"
             android:gravity="center"
             android:text="@string/forge_dl_select_version"
-            android:textSize="@dimen/_13ssp" />
+            android:textSize="13sp" />
 
         <View
             android:id="@+id/view"
             android:layout_width="match_parent"
             android:layout_height="1dp"
-            android:layout_marginVertical="@dimen/padding_moderate"
-            android:background="@color/divider" />
+            android:layout_marginTop="10dp"
+            android:background="@color/ui_divider" />
 
         <ExpandableListView
             android:id="@+id/mod_dl_expandable_version_list"
             android:layout_width="match_parent"
             android:layout_height="0dp"
+            android:layout_marginTop="4dp"
             android:layout_weight="1"
-            android:childDivider="@color/divider"
-            android:divider="@color/divider"
+            android:childDivider="@color/ui_divider"
+            android:divider="@color/ui_divider"
             android:dividerHeight="1dp"
             android:groupIndicator="@null"
-            android:scrollbars="vertical" />
+            android:scrollbars="none" />
 
         <LinearLayout
             android:id="@+id/mod_dl_retry_layout"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
             android:gravity="center_vertical"
             android:orientation="horizontal"
-            android:paddingTop="@dimen/padding_moderate"
             android:visibility="gone">
 
             <TextView
@@ -56,25 +60,23 @@
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:text="@string/modloader_dl_failed_to_load_list"
-                android:textColor="#B3261E"
-                android:textStyle="bold" />
+                android:textColor="@color/ui_danger"
+                android:textSize="10sp" />
 
-            <Button
+            <androidx.appcompat.widget.AppCompatButton
                 android:id="@+id/forge_installer_retry_button"
+                style="@style/Nemesis.Ui.Button.Outline"
                 android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:background="@drawable/bg_outline_button"
-                android:paddingHorizontal="@dimen/padding_large"
+                android:layout_height="26dp"
                 android:text="@string/global_retry"
-                android:textColor="@color/nemesis_green" />
+                android:textSize="10sp" />
         </LinearLayout>
 
         <ProgressBar
             android:id="@+id/mod_dl_list_progress"
-            style="@style/Widget.AppCompat.ProgressBar.Horizontal"
+            style="@style/Nemesis.Ui.Progress"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="@dimen/padding_moderate"
-            android:indeterminate="true" />
+            android:layout_height="3dp"
+            android:layout_marginTop="8dp" />
     </LinearLayout>
 </LinearLayout>

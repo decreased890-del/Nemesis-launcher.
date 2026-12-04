@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Delete instance confirmation. -->
+<LinearLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="236dp"
+    android:layout_height="wrap_content"
+    android:background="@drawable/bg_dialog_panel"
+    android:gravity="center_horizontal"
+    android:orientation="vertical"
+    android:padding="18dp">
+
+    <ImageView
+        android:layout_width="30dp"
+        android:layout_height="30dp"
+        android:contentDescription="@null"
+        android:src="@drawable/ic_ui_warning" />
+
+    <TextView
+        style="@style/Nemesis.Ui.DialogTitle"
+        android:layout_marginTop="10dp"
+        android:text="@string/ui_delete_instance_title" />
+
+    <TextView
+        android:id="@+id/delete_confirm_message"
+        style="@style/Nemesis.Ui.Body"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
+        android:gravity="center"
+        android:textColor="@color/ui_text_secondary"
+        android:textSize="10sp"
+        tools:text="Are you sure you want to delete Survival 1.21.5? This cannot be undone." />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="14dp"
+        android:orientation="horizontal">
+
+        <androidx.appcompat.widget.AppCompatButton
+            android:id="@+id/delete_confirm_cancel"
+            style="@style/Nemesis.Ui.Button.Outline"
+            android:layout_width="0dp"
+            android:layout_height="28dp"
+            android:layout_marginEnd="6dp"
+            android:layout_weight="1"
+            android:text="@string/ui_cancel" />
+
+        <androidx.appcompat.widget.AppCompatButton
+            android:id="@+id/delete_confirm_delete"
+            style="@style/Nemesis.Ui.Button.Danger"
+            android:layout_width="0dp"
+            android:layout_height="28dp"
+            android:layout_marginStart="6dp"
+            android:layout_weight="1"
+            android:text="@string/global_delete" />
+    </LinearLayout>
+</LinearLayout>

@@ -53,13 +53,31 @@ public interface ModpackApi {
         // Doing this here since when starting installation, the progress does not start immediately
         // which may lead to two concurrent installations (very bad)
         ProgressLayout.setProgress(ProgressLayout.INSTALL_MODPACK, 0, R.string.global_waiting);
+        ProgressLayout.setTitle(ProgressLayout.INSTALL_MODPACK, modDetail.title);
         MojoApplication.sExecutorService.execute(() -> {
             try {
                 installModpack(modDetail, selectedVersion);
+            }catch (git.artdeell.mojo.downloader.DownloadCancelledException e) {
+                // cancelled by the user: nothing to report
             }catch (IOException e) {
                 Tools.showErrorRemote(context, R.string.modpack_install_download_failed, e);
             }
         });
+    }
+
+    /**
+     * Download and install the selected version of a project: modpacks create a new instance,
+     * everything else is installed into the selected instance.
+     * @param modDetail The mod detail data
+     * @param selectedVersion The selected version, or {@link ContentInstaller#VERSION_AUTO} to pick
+     *                        the best version for the selected instance
+     */
+    default void handleInstallation(Context context, ModDetail modDetail, int selectedVersion) {
+        if (modDetail.isModpack) {
+            handleModpackInstallation(context, modDetail, selectedVersion);
+        } else {
+            ContentInstaller.handleInstallation(context, modDetail, selectedVersion);
+        }
     }
 
     LoaderInstaller installLocalModpack(String modpackName, File modpackFile, String icon) throws IOException;

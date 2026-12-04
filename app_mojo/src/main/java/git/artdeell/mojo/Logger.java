@@ -14,6 +14,17 @@ public class Logger {
     /** Reset the log file, effectively erasing any previous logs */
     public static native void begin(String logFilePath);
 
+    private static volatile String sLogFilePath;
+
+    /** Remembers the file {@link #begin(String)} writes to. */
+    public static void setLogFile(String logFilePath) {
+        sLogFilePath = logFilePath;
+    }
+
+    public static String getLogFile() {
+        return sLogFilePath;
+    }
+
     /** Small listener for anything listening to the log */
     @Keep
     public interface eventLogListener {

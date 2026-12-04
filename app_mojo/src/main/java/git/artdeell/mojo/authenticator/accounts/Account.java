@@ -64,6 +64,32 @@ public class Account {
         return accessToken.equals("0");
     }
 
+    /** @return a name that is unique for this account, even when several accounts share a profile id */
+    public String getStorageKey() {
+        return mSaveLocation == null ? profileId : mSaveLocation.getName();
+    }
+
+    /**
+     * Stores the face of a skin texture as the avatar of this account. Used for offline accounts
+     * and right after a skin was uploaded, when the skin services did not catch up yet.
+     */
+    public void setSkinFaceFromTexture(Bitmap skin) {
+        if (skin == null) return;
+        Bitmap skinFace = new SkinHeadRenderer().render(100, skin);
+        if (skinFace == null) return;
+        File skinFile = getSkinFaceFile();
+        try {
+            FileUtils.ensureParentDirectory(skinFile);
+            try (FileOutputStream fileOutputStream = new FileOutputStream(skinFile)) {
+                skinFace.compress(Bitmap.CompressFormat.WEBP, 90, fileOutputStream);
+            }
+            mFaceCache = skinFace;
+        } catch (IOException e) {
+            Log.w("SkinLoader", "Could not store the skin face", e);
+            skinFace.recycle();
+        }
+    }
+
     public Account toLocal() {
         Account localAccount = new Account();
         localAccount.username = this.username;
@@ -89,7 +115,6 @@ public class Account {
      }
 
     public Bitmap getSkinFace(){
-        if(isLocal()) return null;
         File skinFaceFile = getSkinFaceFile();
         if(!skinFaceFile.exists()) return null;
         if(mFaceCache == null) {
@@ -99,6 +124,8 @@ public class Account {
     }
 
     private File getSkinFaceFile() {
+        // Offline accounts share a placeholder profile id, so they are told apart by their file name
+        if (isLocal()) return new File(Tools.DIR_CACHE, "skin-face-local-" + getStorageKey() + ".webp");
         return new File(Tools.DIR_CACHE,  "skin-face-" + profileId +"-"+authType.name() + ".webp");
     }
 }

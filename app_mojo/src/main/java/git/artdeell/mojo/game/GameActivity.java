@@ -234,6 +234,7 @@ public class GameActivity extends BaseActivity implements ControlButtonMenuListe
             File latestLogFile = new File(Tools.DIR_GAME_HOME, "latestlog.txt");
             if(!latestLogFile.exists() && !latestLogFile.createNewFile())
                 throw new IOException("Failed to create a new log file");
+            Logger.setLogFile(latestLogFile.getAbsolutePath());
             Logger.begin(latestLogFile.getAbsolutePath());
 
             Intent activityIntent = getIntent();
@@ -463,9 +464,49 @@ public class GameActivity extends BaseActivity implements ControlButtonMenuListe
                 public void onButtonTransparencyChanged() {
                     mControlLayout.updateButtonOpacity();
                 }
+
+                @Override
+                public void onSustainedPerformanceChanged() {
+                    getWindow().setSustainedPerformanceMode(PREF_SUSTAINED_PERFORMANCE);
+                }
+
+                @Override
+                public boolean isVirtualMouseEnabled() {
+                    return isVirtualMouseVisible();
+                }
+
+                @Override
+                public void onVirtualMouseChanged(boolean enabled) {
+                    if (isVirtualMouseVisible() != enabled) toggleMouse(GameActivity.this);
+                }
+
+                @Override
+                public void onKeyboardClicked() {
+                    switchKeyboardState(false);
+                }
+
+                @Override
+                public void onShareLogsClicked() {
+                    String path = Logger.getLogFile();
+                    if (path == null) {
+                        Toast.makeText(GameActivity.this, R.string.ui_quick_no_log, Toast.LENGTH_SHORT).show();
+                        return;
+                    }
+                    Tools.openPath(GameActivity.this, new File(path), true);
+                }
+
+                @Override
+                public void onEditControlsClicked() {
+                    openCustomControls();
+                }
             };
         }
         mQuickSettingSideDialog.appear(true);
+    }
+
+    public static boolean isVirtualMouseVisible() {
+        GameCursorView cursorView = Tools.getWeakReference(weakCursor);
+        return cursorView != null && cursorView.getVisibility() == View.VISIBLE;
     }
 
     public static void toggleMouse(Context ctx) {

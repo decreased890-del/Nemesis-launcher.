@@ -1,0 +1,99 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- "Select Instance" modal: a glass panel over the home artwork. -->
+<FrameLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <LinearLayout
+        android:id="@+id/instance_list_panel"
+        style="@style/Nemesis.Ui.Panel"
+        android:layout_width="300dp"
+        android:layout_height="236dp"
+        android:layout_gravity="center"
+        android:orientation="vertical"
+        android:padding="12dp">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <TextView
+                style="@style/Nemesis.Ui.DialogTitle"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="@string/ui_select_instance" />
+
+            <ImageView
+                android:id="@+id/instance_list_close"
+                android:layout_width="22dp"
+                android:layout_height="22dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:clickable="true"
+                android:contentDescription="@string/global_close"
+                android:focusable="true"
+                android:padding="5dp"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_ui_close"
+                android:tint="@color/ui_text_secondary" />
+        </LinearLayout>
+
+        <com.kdt.DefocusableScrollView
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_marginTop="8dp"
+            android:layout_weight="1"
+            android:scrollbars="none">
+
+            <LinearLayout
+                android:id="@+id/instance_list_grid"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical" />
+        </com.kdt.DefocusableScrollView>
+
+        <TextView
+            android:id="@+id/instance_list_empty"
+            style="@style/Nemesis.Ui.Meta"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center"
+            android:text="@string/ui_no_instances"
+            android:visibility="gone" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom|end"
+        android:layout_marginEnd="16dp"
+        android:layout_marginBottom="14dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <TextView
+            style="@style/Nemesis.Ui.SectionLabel"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginEnd="9dp"
+            android:gravity="end"
+            android:maxWidth="56dp"
+            android:text="@string/ui_create_instance"
+            android:textSize="7.5sp" />
+
+        <ImageButton
+            android:id="@+id/instance_list_create"
+            android:layout_width="34dp"
+            android:layout_height="34dp"
+            android:background="@drawable/bg_circle_green"
+            android:contentDescription="@string/ui_create_instance"
+            android:padding="9dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_ui_plus"
+            android:tint="@color/text_on_amber" />
+    </LinearLayout>
+</FrameLayout>

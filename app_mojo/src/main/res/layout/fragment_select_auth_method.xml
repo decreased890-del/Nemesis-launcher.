@@ -1,61 +1,79 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- "Add Account" dialog shown over the launcher home. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@drawable/bg_screen_panel"
-    android:padding="@dimen/padding_extra_large">
+    android:background="@drawable/bg_scrim_dialog"
+    android:clickable="true"
+    android:focusable="true">
 
     <LinearLayout
-        android:layout_width="@dimen/_300sdp"
+        android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_gravity="center"
-        android:background="@drawable/bg_glass_card"
         android:gravity="center_horizontal"
-        android:orientation="vertical"
-        android:padding="@dimen/padding_extra_large">
+        android:orientation="vertical">
 
-        <ImageView
-            android:layout_width="@dimen/_48sdp"
-            android:layout_height="@dimen/_48sdp"
-            android:contentDescription="@null"
-            android:src="@drawable/ic_nemesis_mark" />
-
-        <TextView
-            style="@style/Nemesis.SectionTitle"
-            android:layout_marginTop="@dimen/padding_heavy"
-            android:text="@string/auth_select_title" />
-
-        <TextView
-            android:layout_width="wrap_content"
+        <LinearLayout
+            android:layout_width="176dp"
             android:layout_height="wrap_content"
-            android:layout_marginTop="@dimen/padding_small"
-            android:text="@string/auth_select_subtitle"
-            android:textColor="@color/secondary_text"
-            android:textSize="@dimen/_10ssp" />
+            android:background="@drawable/bg_dialog_panel"
+            android:gravity="center_horizontal"
+            android:orientation="vertical"
+            android:paddingStart="18dp"
+            android:paddingTop="16dp"
+            android:paddingEnd="18dp"
+            android:paddingBottom="16dp">
 
-        <com.kdt.mcgui.MineButton
-            android:id="@+id/button_microsoft_authentication"
-            android:layout_width="match_parent"
-            android:layout_height="@dimen/_42sdp"
-            android:layout_marginTop="@dimen/padding_extra_large"
-            android:text="@string/auth_select_microsoft"
-            android:textSize="@dimen/_11ssp" />
+            <TextView
+                style="@style/Nemesis.Ui.DialogTitle"
+                android:text="@string/ui_add_account_title" />
 
-        <com.kdt.mcgui.MineButton
-            android:id="@+id/button_elyby_authentication"
-            android:layout_width="match_parent"
-            android:layout_height="@dimen/_42sdp"
-            android:layout_marginTop="@dimen/padding_moderate"
-            android:text="@string/auth_select_elyby"
-            android:textSize="@dimen/_11ssp" />
+            <TextView
+                style="@style/Nemesis.Ui.Meta"
+                android:layout_marginTop="3dp"
+                android:text="@string/ui_add_account_subtitle" />
 
-        <com.kdt.mcgui.MineButton
-            android:id="@+id/button_local_authentication"
-            android:layout_width="match_parent"
-            android:layout_height="@dimen/_42sdp"
-            android:layout_marginTop="@dimen/padding_moderate"
-            android:text="@string/auth_select_local"
-            android:textSize="@dimen/_11ssp" />
+            <androidx.appcompat.widget.AppCompatButton
+                android:id="@+id/button_microsoft_authentication"
+                style="@style/Nemesis.Ui.Button.Outline"
+                android:layout_width="match_parent"
+                android:layout_height="28dp"
+                android:layout_marginTop="12dp"
+                android:drawableStart="@drawable/ic_ui_microsoft"
+                android:drawablePadding="7dp"
+                android:text="@string/ui_add_account_microsoft"
+                android:textSize="10sp" />
+
+            <androidx.appcompat.widget.AppCompatButton
+                android:id="@+id/button_elyby_authentication"
+                style="@style/Nemesis.Ui.Button.Soft"
+                android:layout_width="match_parent"
+                android:layout_height="28dp"
+                android:layout_marginTop="6dp"
+                android:drawableStart="@drawable/ic_auth_elyby"
+                android:drawablePadding="7dp"
+                android:text="@string/ui_add_account_elyby"
+                android:textSize="10sp" />
+
+            <androidx.appcompat.widget.AppCompatButton
+                android:id="@+id/button_local_authentication"
+                style="@style/Nemesis.Ui.Button.Outline"
+                android:layout_width="match_parent"
+                android:layout_height="28dp"
+                android:layout_marginTop="6dp"
+                android:drawableStart="@drawable/ic_ui_steve"
+                android:drawablePadding="7dp"
+                android:text="@string/ui_add_account_local"
+                android:textSize="10sp" />
+        </LinearLayout>
+
+        <TextView
+            style="@style/Nemesis.Ui.Meta"
+            android:layout_width="230dp"
+            android:layout_marginTop="10dp"
+            android:gravity="center"
+            android:text="@string/ui_add_account_note"
+            android:textSize="7.5sp" />
     </LinearLayout>
 </FrameLayout>

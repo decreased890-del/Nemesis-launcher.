@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Collapsed row of the account spinner: the rounded account chip shown in the top-right corner. -->
+<LinearLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="wrap_content"
+    android:layout_height="32dp"
+    android:background="@drawable/bg_account_chip"
+    android:elevation="3dp"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:paddingStart="3dp"
+    android:paddingEnd="9dp">
+
+    <ImageView
+        android:id="@+id/account_avatar"
+        android:layout_width="26dp"
+        android:layout_height="26dp"
+        android:background="@drawable/bg_circle_grey"
+        android:contentDescription="@null"
+        android:scaleType="centerCrop"
+        tools:src="@drawable/ic_ui_steve" />
+
+    <TextView
+        android:id="@+id/account_item"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="7dp"
+        android:ellipsize="end"
+        android:fontFamily="@font/inter_semibold"
+        android:includeFontPadding="false"
+        android:maxLines="1"
+        android:maxWidth="110dp"
+        android:textColor="@color/ui_text"
+        android:textSize="10.5sp"
+        tools:text="Player" />
+
+    <ImageView
+        android:id="@+id/account_chevron"
+        android:layout_width="8dp"
+        android:layout_height="5dp"
+        android:layout_marginStart="7dp"
+        android:contentDescription="@null"
+        android:src="@drawable/ic_ui_chevron_down" />
+</LinearLayout>

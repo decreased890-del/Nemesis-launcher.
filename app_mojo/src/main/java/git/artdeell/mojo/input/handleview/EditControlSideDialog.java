@@ -8,6 +8,7 @@ import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.util.Log;
 import android.view.View;
+import android.view.ViewParent;
 import android.view.ViewGroup;
 import android.widget.ArrayAdapter;
 import android.widget.CheckBox;
@@ -73,6 +74,8 @@ public class EditControlSideDialog extends SideDialogView {
     private List<String> mSpecialArray;
     private CheckBox mDisplayInGameCheckbox, mDisplayInMenuCheckbox;
     private ControlInterface mCurrentlyEditedButton;
+    // Rows that are hidden as a whole
+    private View mSizeRow, mMappingRow1, mMappingRow2, mOrientationRow;
     // Decorative textviews
     private TextView mOrientationTextView, mMappingTextView, mNameTextView,
             mCornerRadiusTextView, mVisibilityTextView, mSizeTextview,
@@ -89,10 +92,59 @@ public class EditControlSideDialog extends SideDialogView {
 
     @Override
     protected void onInflate() {
+        setTitle(R.string.ui_controls_properties);
+        setButtonStyles(true, false);
+        setStartButtonListener(R.string.ui_controls_done, v -> closePanel());
+        setMiddleButtonListener(R.string.global_delete, v -> deleteCurrentButton());
+        setEndButtonListener(R.string.ui_controls_reset, v -> resetCurrentButton());
         bindLayout();
         buildColorSelector();
         loadAdapter();
         setupRealTimeListeners();
+        updateTitle();
+    }
+
+    /** The panel header names the button that is being edited. */
+    private void updateTitle() {
+        if (mCurrentlyEditedButton == null || mDialogContent == null) return;
+        String name = mCurrentlyEditedButton.getProperties().name;
+        setTitle(mDialogContent.getContext().getString(R.string.ui_controls_edit_title, name == null ? "" : name));
+    }
+
+    /** "Done": the panel and the handles around the button go away. */
+    private void closePanel() {
+        if (mCurrentlyEditedButton == null) return;
+        ControlLayout parent = mCurrentlyEditedButton.getControlLayoutParent();
+        if (parent != null) parent.removeEditWindow();
+    }
+
+    private void deleteCurrentButton() {
+        if (mCurrentlyEditedButton == null) return;
+        mCurrentlyEditedButton.removeButton();
+    }
+
+    /** Puts the look of the button back to the defaults, keeping its name, keys, size and position. */
+    private void resetCurrentButton() {
+        if (mCurrentlyEditedButton == null) return;
+        if (Tools.isValidString(mCurrentlyEditedButton.getProperties().bitmapTag)) {
+            removeBitmap(mCurrentlyEditedButton);
+        }
+        ControlData properties = mCurrentlyEditedButton.getProperties();
+        properties.opacity = 1;
+        properties.strokeWidth = 0;
+        properties.cornerRadius = 0;
+        properties.bgColor = 0x4D000000;
+        properties.strokeColor = 0xFFFFFFFF;
+        properties.isToggle = false;
+        properties.passThruEnabled = false;
+        properties.isSwipeable = false;
+        mCurrentlyEditedButton.setBackground();
+        mCurrentlyEditedButton.updateProperties();
+        mCurrentlyEditedButton.getControlView().setAlpha(1f);
+
+        internalChanges = true;
+        mCurrentlyEditedButton.loadEditValues(this);
+        internalChanges = false;
     }
 
     @Override
@@ -160,10 +212,6 @@ public class EditControlSideDialog extends SideDialogView {
      */
     public void loadValues(ControlData data) {
         setDefaultVisibilitySetting();
-        mOrientationTextView.setVisibility(GONE);
-        mOrientationSpinner.setVisibility(GONE);
-        mForwardLockSwitch.setVisibility(GONE);
-        mAbsoluteTrackingSwitch.setVisibility(GONE);
 
         mNameEditText.setText(data.name);
         mWidthEditText.setText(String.valueOf(data.getWidth()));
@@ -212,17 +260,18 @@ public class EditControlSideDialog extends SideDialogView {
                 ControlDrawerData.orientationToInt(data.orientation));
 
         mMappingTextView.setVisibility(GONE);
+        mMappingRow1.setVisibility(GONE);
+        mMappingRow2.setVisibility(GONE);
         for (int i = 0; i < mKeycodeSpinners.length; i++) {
             mKeycodeSpinners[i].setVisibility(GONE);
             mKeycodeTextviews[i].setVisibility(GONE);
         }
 
-        mOrientationTextView.setVisibility(VISIBLE);
-        mOrientationSpinner.setVisibility(VISIBLE);
+        mOrientationRow.setVisibility(VISIBLE);
 
-        mSwipeableSwitch.setVisibility(View.GONE);
-        mPassthroughSwitch.setVisibility(View.GONE);
-        mToggleSwitch.setVisibility(View.GONE);
+        setRowVisible(mSwipeableSwitch, false);
+        setRowVisible(mPassthroughSwitch, false);
+        setRowVisible(mToggleSwitch, false);
     }
 
     /**
@@ -232,6 +281,8 @@ public class EditControlSideDialog extends SideDialogView {
         loadValues(data);
 
         mMappingTextView.setVisibility(GONE);
+        mMappingRow1.setVisibility(GONE);
+        mMappingRow2.setVisibility(GONE);
         for (int i = 0; i < mKeycodeSpinners.length; i++) {
             mKeycodeSpinners[i].setVisibility(GONE);
             mKeycodeTextviews[i].setVisibility(GONE);
@@ -244,14 +295,14 @@ public class EditControlSideDialog extends SideDialogView {
         mCornerRadiusSeekbar.setVisibility(GONE);
         mCornerRadiusPercentTextView.setVisibility(GONE);
 
-        mSwipeableSwitch.setVisibility(View.GONE);
-        mPassthroughSwitch.setVisibility(View.GONE);
-        mToggleSwitch.setVisibility(View.GONE);
+        setRowVisible(mSwipeableSwitch, false);
+        setRowVisible(mPassthroughSwitch, false);
+        setRowVisible(mToggleSwitch, false);
 
-        mForwardLockSwitch.setVisibility(VISIBLE);
+        setRowVisible(mForwardLockSwitch, true);
         mForwardLockSwitch.setChecked(data.forwardLock);
 
-        mAbsoluteTrackingSwitch.setVisibility(VISIBLE);
+        setRowVisible(mAbsoluteTrackingSwitch, true);
         mAbsoluteTrackingSwitch.setChecked(data.absolute);
 
         mSelectBackgroundBitmap.setVisibility(GONE);
@@ -266,9 +317,7 @@ public class EditControlSideDialog extends SideDialogView {
         // Size linked to the parent drawer depending on the drawer settings
         if(drawerOrientation != ControlDrawerData.Orientation.FREE){
             mSizeTextview.setVisibility(GONE);
-            mSizeXTextView.setVisibility(GONE);
-            mWidthEditText.setVisibility(GONE);
-            mHeightEditText.setVisibility(GONE);
+            mSizeRow.setVisibility(GONE);
         }
 
         // No conditional, already depends on the parent drawer visibility
@@ -291,21 +340,42 @@ public class EditControlSideDialog extends SideDialogView {
         }
 
         // Orientation spinner
-        ArrayAdapter<ControlDrawerData.Orientation> adapter = new ArrayAdapter<>(mDialogContent.getContext(), android.R.layout.simple_spinner_item);
+        ArrayAdapter<ControlDrawerData.Orientation> adapter = new ArrayAdapter<>(mDialogContent.getContext(), R.layout.item_dropdown_value);
         adapter.addAll(ControlDrawerData.getOrientations());
-        adapter.setDropDownViewResource(android.R.layout.simple_list_item_single_choice);
+        adapter.setDropDownViewResource(R.layout.item_simple_list_1);
 
         mOrientationSpinner.setAdapter(adapter);
     }
 
     private void setDefaultVisibilitySetting() {
-        for (int i = 0; i < ((ViewGroup)mDialogContent).getChildCount(); ++i) {
-            ((ViewGroup)mDialogContent).getChildAt(i).setVisibility(VISIBLE);
-        }
+        setVisibleRecursively(mDialogContent);
         for(Spinner s : mKeycodeSpinners) {
             s.setVisibility(View.INVISIBLE);
         }
+        // Shown for drawers and joysticks only
+        mOrientationRow.setVisibility(GONE);
+        setRowVisible(mForwardLockSwitch, false);
+        setRowVisible(mAbsoluteTrackingSwitch, false);
         mColorSelectWarningTextView.setVisibility(GONE);
+    }
+
+    private static void setVisibleRecursively(View view) {
+        view.setVisibility(VISIBLE);
+        if (view instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) view;
+            for (int i = 0; i < group.getChildCount(); i++) {
+                setVisibleRecursively(group.getChildAt(i));
+            }
+        }
+    }
+
+    /** Shows or hides a view together with the row that holds it. */
+    private void setRowVisible(View view, boolean visible) {
+        view.setVisibility(visible ? VISIBLE : GONE);
+        ViewParent parent = view.getParent();
+        if (parent instanceof View && parent != mDialogContent) {
+            ((View) parent).setVisibility(visible ? VISIBLE : GONE);
+        }
     }
 
     private void setHasBitmap(boolean hasBitmap) {
@@ -343,6 +413,10 @@ public class EditControlSideDialog extends SideDialogView {
         mKeycodeTextviews[2] = mDialogContent.findViewById(R.id.mapping_3_textview);
         mKeycodeTextviews[3] = mDialogContent.findViewById(R.id.mapping_4_textview);
         mOrientationSpinner = mDialogContent.findViewById(R.id.editOrientation_spinner);
+        mSizeRow = mDialogContent.findViewById(R.id.editSize_row);
+        mMappingRow1 = mDialogContent.findViewById(R.id.editMapping_row_1);
+        mMappingRow2 = mDialogContent.findViewById(R.id.editMapping_row_2);
+        mOrientationRow = mDialogContent.findViewById(R.id.editOrientation_row);
         mStrokeWidthSeekbar = mDialogContent.findViewById(R.id.editStrokeWidth_seekbar);
         mCornerRadiusSeekbar = mDialogContent.findViewById(R.id.editCornerRadius_seekbar);
         mAlphaSeekbar = mDialogContent.findViewById(R.id.editButtonOpacity_seekbar);
@@ -385,6 +459,7 @@ public class EditControlSideDialog extends SideDialogView {
             if (internalChanges) return;
 
             mCurrentlyEditedButton.getProperties().name = s.toString();
+            updateTitle();
 
             // Cheap and unoptimized, doesn't break the abstraction layer
             mCurrentlyEditedButton.setProperties(mCurrentlyEditedButton.getProperties(), false);
@@ -577,6 +652,7 @@ public class EditControlSideDialog extends SideDialogView {
             mCurrentlyEditedButton.getControlView().removeOnLayoutChangeListener(mLayoutChangedListener);
         mCurrentlyEditedButton = button;
         mCurrentlyEditedButton.getControlView().addOnLayoutChangeListener(mLayoutChangedListener);
+        updateTitle();
     }
 
 }

@@ -1,6 +1,5 @@
 package git.artdeell.mojo;
 
-import static android.content.res.Configuration.ORIENTATION_PORTRAIT;
 import android.Manifest;
 import android.app.NotificationManager;
 import android.content.Context;
@@ -10,30 +9,45 @@ import android.os.Build;
 import android.os.Bundle;
 import android.system.Os;
 import android.view.View;
-import android.widget.ImageButton;
 import android.widget.ImageView;
+import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AlertDialog;
+import androidx.constraintlayout.widget.ConstraintLayout;
+import androidx.constraintlayout.widget.ConstraintSet;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
+import androidx.fragment.app.DialogFragment;
 import androidx.fragment.app.Fragment;
 import androidx.fragment.app.FragmentContainerView;
 import androidx.fragment.app.FragmentManager;
 
+import com.kdt.mcgui.AccountSpinner;
 import com.kdt.mcgui.ProgressLayout;
 
 import git.artdeell.mojo.authenticator.accounts.Accounts;
 import git.artdeell.mojo.extra.ExtraConstants;
 import git.artdeell.mojo.extra.ExtraCore;
 import git.artdeell.mojo.extra.ExtraListener;
+import git.artdeell.mojo.contracts.OpenDocumentWithExtension;
+import git.artdeell.mojo.fragments.GamepadMapperFragment;
+import git.artdeell.mojo.fragments.InstanceEditorFragment;
+import git.artdeell.mojo.fragments.InstanceListFragment;
 import git.artdeell.mojo.fragments.MainMenuFragment;
+import git.artdeell.mojo.fragments.ModDetailFragment;
+import git.artdeell.mojo.fragments.ModpackVersionsFragment;
+import git.artdeell.mojo.fragments.ModVersionListFragment;
 import git.artdeell.mojo.fragments.MicrosoftLoginFragment;
 import git.artdeell.mojo.fragments.ProfileTypeSelectFragment;
 import git.artdeell.mojo.fragments.SearchModFragment;
+import git.artdeell.mojo.fragments.SkinLibraryFragment;
 import git.artdeell.mojo.fragments.SelectAuthFragment;
 import git.artdeell.mojo.instances.Instance;
 import git.artdeell.mojo.instances.InstanceInstaller;
@@ -49,14 +63,37 @@ import git.artdeell.mojo.services.ProgressServiceKeeper;
 import git.artdeell.mojo.tasks.mojson.MoJsonExtras;
 import git.artdeell.mojo.tasks.AsyncVersionList;
 import git.artdeell.mojo.tasks.mojson.MoJsonDownloader;
+import git.artdeell.mojo.utils.FileUtils;
 import git.artdeell.mojo.utils.NotificationUtils;
+
+import java.io.File;
 
 public class LauncherActivity extends BaseActivity {
     public static final String SETTING_FRAGMENT_TAG = "SETTINGS_FRAGMENT";
 
+    /* Sidebar destinations, in display order */
+    private static final int[] NAV_BUTTON_IDS = {
+            R.id.nav_home_button, R.id.nav_discover_button, R.id.nav_worlds_button,
+            R.id.nav_skins_button, R.id.nav_settings_button
+    };
+
+    /* Entries of the "more than a launcher" quick actions dialog */
+    private static final int ACTION_NEWS = 0;
+    private static final int ACTION_SOCIAL = 1;
+    private static final int ACTION_CUSTOM_CONTROLS = 2;
+    private static final int ACTION_INSTALL_JAR = 3;
+    private static final int ACTION_SHARE_LOGS = 4;
+    private static final int ACTION_OPEN_DIRECTORY = 5;
+
+    private final ActivityResultLauncher<Object> mModInstallerLauncher =
+            registerForActivityResult(new OpenDocumentWithExtension("jar"), data -> {
+                if (data != null) Tools.launchModInstaller(this, data);
+            });
+
     private FragmentContainerView mFragmentView;
-    private ImageButton mSettingsButton;
-    private ImageView mBackgroundArt;
+    private AccountSpinner mAccountSpinner;
+    private View mSidebar, mWordmark, mSettingsButton, mBackgroundDim;
+    private ImageView mBackgroundArt, mBackgroundBlur;
     private View mBackgroundScrim;
     private ProgressLayout mProgressLayout;
     private ProgressServiceKeeper mProgressServiceKeeper;
@@ -67,14 +104,21 @@ public class LauncherActivity extends BaseActivity {
     private final FragmentManager.FragmentLifecycleCallbacks mFragmentCallbackListener = new FragmentManager.FragmentLifecycleCallbacks() {
         @Override
         public void onFragmentResumed(@NonNull FragmentManager fm, @NonNull Fragment f) {
-            boolean isHome = f instanceof MainMenuFragment;
-            mSettingsButton.setImageResource(isHome
-                    ? R.drawable.ic_sharp_settings_24
-                    : R.drawable.ic_px_home);
-            mBackgroundArt.setImageResource(isHome
-                    ? R.drawable.bg_home_hero
-                    : R.drawable.bg_launcher);
-            mBackgroundScrim.setVisibility(isHome ? View.GONE : View.VISIBLE);
+            if(f instanceof DialogFragment) {
+                // Dialogs float over the current screen: only soften the artwork behind them.
+                mBackgroundBlur.setVisibility(View.VISIBLE);
+                return;
+            }
+            updateNavSelection(f);
+            updateChrome(f);
+        }
+
+        @Override
+        public void onFragmentStopped(@NonNull FragmentManager fm, @NonNull Fragment f) {
+            if(f instanceof DialogFragment) {
+                Fragment current = getCurrentFragment();
+                if(current != null) updateChrome(current);
+            }
         }
     };
 
@@ -89,24 +133,23 @@ public class LauncherActivity extends BaseActivity {
         // The "false" value is used to stop auth method selection
         FragmentManager manager = getSupportFragmentManager();
         if(!value || manager.isStateSaved()) return false;
-        Fragment fragment = manager.findFragmentById(mFragmentView.getId());
-        // Allow starting the add account only from the main menu, should it be moved to fragment itself ?
-        if(!(fragment instanceof MainMenuFragment)) return false;
+        // Never stack two dialogs
+        if(manager.findFragmentByTag(SelectAuthFragment.TAG) != null) return false;
 
         Tools.swapFragment(this, SelectAuthFragment.class, SelectAuthFragment.TAG, null);
         return false;
     };
 
-    /* Listener for the settings fragment */
-    private final View.OnClickListener mSettingButtonListener = v -> {
+    /* Listener for the settings entry of the sidebar */
+    private final View.OnClickListener mSettingsNavListener = v -> {
         FragmentManager manager = getSupportFragmentManager();
         if(manager.isStateSaved()) return;
         Fragment fragment = manager.findFragmentById(mFragmentView.getId());
-        if(fragment instanceof MainMenuFragment){
-            Tools.swapFragment(this, LauncherPreferenceFragment.class, SETTING_FRAGMENT_TAG, null);
-        } else{
-            // The setting button doubles as a home button now
+        if(fragment instanceof LauncherPreferenceFragment){
+            // Tapping the active destination again returns home
             Tools.backToMainMenu(this);
+        } else {
+            Tools.swapFragment(this, LauncherPreferenceFragment.class, SETTING_FRAGMENT_TAG, null);
         }
     };
 
@@ -158,12 +201,15 @@ public class LauncherActivity extends BaseActivity {
     };
     @Override
     protected boolean shouldIgnoreNotch() {
-        return getResources().getConfiguration().orientation == ORIENTATION_PORTRAIT;
+        // The launcher always runs in landscape: draw into the cutout area and pad the content
+        // for it (see onCreate), so there is never a black bar next to the sidebar.
+        return true;
     }
 
     @Override
     public boolean setFullscreen() {
-        return false;
+        // Hide both the status bar and the navigation bar.
+        return true;
     }
 
     @Override
@@ -181,8 +227,22 @@ public class LauncherActivity extends BaseActivity {
 
         IconCacheJanitor.runJanitor();
 
-        getWindow().setBackgroundDrawable(null);
+        // Whatever shows under a display cutout must look like the launcher, not a black bar.
+        getWindow().setBackgroundDrawableResource(R.color.background_app);
         bindViews();
+        // The home screen is the root of the content area: make sure it is there on a fresh start.
+        if(getSupportFragmentManager().findFragmentById(R.id.container_fragment) == null) {
+            getSupportFragmentManager().beginTransaction()
+                    .setReorderingAllowed(true)
+                    .replace(R.id.container_fragment, new MainMenuFragment(), MainMenuFragment.TAG)
+                    .commit();
+        }
+        // The system bars are hidden, but the camera cutout still covers part of the window.
+        ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.mojo_root), (v, insets) -> {
+            Insets cutout = insets.getInsets(WindowInsetsCompat.Type.displayCutout());
+            v.setPadding(cutout.left, cutout.top, cutout.right, cutout.bottom);
+            return insets;
+        });
         mRequestPermissionLauncher = this.registerForActivityResult(
                 new ActivityResultContracts.RequestPermission(),
                 isAllowed -> {
@@ -197,7 +257,6 @@ public class LauncherActivity extends BaseActivity {
         ProgressKeeper.addTaskCountListener(mDoubleLaunchPreventionListener);
         ProgressKeeper.addTaskCountListener((mProgressServiceKeeper = new ProgressServiceKeeper(this)));
 
-        mSettingsButton.setOnClickListener(mSettingButtonListener);
         bindNavRail();
         ProgressKeeper.addTaskCountListener(mProgressLayout);
         ExtraCore.addExtraListener(ExtraConstants.BACK_PREFERENCE, mBackPreferenceListener);
@@ -221,6 +280,12 @@ public class LauncherActivity extends BaseActivity {
         super.onResume();
         ContextExecutor.setActivity(this);
         InstanceInstaller.postInstallCheck(this);
+        // Fragments restored before the lifecycle callback was registered do not report themselves.
+        Fragment current = getCurrentFragment();
+        if(current != null) {
+            updateNavSelection(current);
+            updateChrome(current);
+        }
     }
 
     @Override
@@ -339,30 +404,199 @@ public class LauncherActivity extends BaseActivity {
                 .apply();
     }
 
-    /** Navigation rail shortcuts. The rail is persistent while the content swaps. */
-    private void bindNavRail(){
-        View home = findViewById(R.id.nav_home_button);
-        View instances = findViewById(R.id.nav_instances_button);
-        View mods = findViewById(R.id.nav_mods_button);
-        View settings = findViewById(R.id.nav_settings_button);
-        home.setOnClickListener(v -> Tools.backToMainMenu(this));
-        instances.setOnClickListener(v -> swapNavFragment(ProfileTypeSelectFragment.class, ProfileTypeSelectFragment.TAG));
-        mods.setOnClickListener(v -> swapNavFragment(SearchModFragment.class, SearchModFragment.TAG));
-        settings.setOnClickListener(mSettingButtonListener);
+    private void showQuickActions() {
+        final int[] labels = {
+                R.string.main_menu_news,
+                R.string.mcl_button_social_media,
+                R.string.mcl_option_customcontrol,
+                R.string.main_install_jar_file,
+                R.string.main_share_logs,
+                R.string.mcl_button_open_directory
+        };
+        final CharSequence[] items = new CharSequence[labels.length];
+        for (int i = 0; i < labels.length; i++) items[i] = getText(labels[i]);
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.main_menu_quick_actions)
+                .setItems(items, (dialog, which) -> {
+                    switch (which) {
+                        case ACTION_NEWS:
+                            Tools.openURL(this, Tools.URL_HOME);
+                            break;
+                        case ACTION_SOCIAL:
+                            Tools.openURL(this, getString(R.string.social_media_invite));
+                            break;
+                        case ACTION_CUSTOM_CONTROLS:
+                            startActivity(new Intent(this, CustomControlsActivity.class));
+                            break;
+                        case ACTION_INSTALL_JAR:
+                            if (ProgressLayout.ensureNoOngoingTasks(this)) mModInstallerLauncher.launch(null);
+                            break;
+                        case ACTION_SHARE_LOGS:
+                            Tools.shareLog(this);
+                            break;
+                        case ACTION_OPEN_DIRECTORY:
+                            openGameDirectory();
+                            break;
+                    }
+                })
+                .show();
     }
 
-    private void swapNavFragment(Class<? extends Fragment> fragmentClass, String tag) {
+    private void openGameDirectory() {
+        Instance instance = Instances.loadSelectedInstance();
+        if (instance == null) {
+            Toast.makeText(this, R.string.no_instance, Toast.LENGTH_LONG).show();
+            return;
+        }
+        File gameDirectory = instance.getGameDirectory();
+        if (FileUtils.ensureDirectorySilently(gameDirectory)) {
+            Tools.openPath(this, gameDirectory, false);
+        } else {
+            Toast.makeText(this, R.string.gamedir_open_failed, Toast.LENGTH_LONG).show();
+        }
+    }
+
+    /** Sidebar shortcuts. The sidebar is persistent while the content swaps. */
+    private void bindNavRail(){
+        findViewById(R.id.nav_home_button).setOnClickListener(v -> Tools.backToMainMenu(this));
+        findViewById(R.id.nav_discover_button).setOnClickListener(v -> {
+            if(isBrowsing(true)) return;
+            swapNavFragment(SearchModFragment.class, SearchModFragment.TAG, modpackArguments(true));
+        });
+        findViewById(R.id.nav_worlds_button).setOnClickListener(v -> {
+            if(getCurrentFragment() instanceof InstanceListFragment) return;
+            swapNavFragment(InstanceListFragment.class, InstanceListFragment.TAG, null);
+        });
+        findViewById(R.id.nav_skins_button).setOnClickListener(v -> {
+            if(getCurrentFragment() instanceof SkinLibraryFragment) return;
+            swapNavFragment(SkinLibraryFragment.class, SkinLibraryFragment.TAG, null);
+        });
+        findViewById(R.id.nav_settings_button).setOnClickListener(mSettingsNavListener);
+    }
+
+    private Fragment getCurrentFragment() {
+        return getSupportFragmentManager().findFragmentById(mFragmentView.getId());
+    }
+
+    /** @return true when the mod browser is already open in the requested mode */
+    private boolean isBrowsing(boolean modpack) {
+        Fragment fragment = getCurrentFragment();
+        return fragment instanceof SearchModFragment && ((SearchModFragment) fragment).isModpack() == modpack;
+    }
+
+    private static Bundle modpackArguments(boolean isModpack) {
+        Bundle bundle = new Bundle();
+        bundle.putBoolean(SearchModFragment.ARG_IS_MODPACK, isModpack);
+        return bundle;
+    }
+
+    private void swapNavFragment(Class<? extends Fragment> fragmentClass, String tag, Bundle args) {
         FragmentManager manager = getSupportFragmentManager();
         if(manager.isStateSaved()) return;
-        Tools.swapFragment(this, fragmentClass, tag, null);
+        Tools.swapFragment(this, fragmentClass, tag, args);
+    }
+
+    /** The wordmark, the account chip and the settings button belong to the home dashboard. */
+    private void updateChrome(Fragment fragment) {
+        boolean isHome = fragment instanceof MainMenuFragment;
+        // The instance list is a modal over the home dashboard.
+        boolean modal = fragment instanceof InstanceListFragment;
+        boolean rail = isHome || modal || fragment instanceof SearchModFragment
+                || fragment instanceof ModDetailFragment
+                || fragment instanceof SkinLibraryFragment
+                || fragment instanceof InstanceListFragment;
+        int homeVisibility = isHome || modal ? View.VISIBLE : View.GONE;
+        mWordmark.setVisibility(homeVisibility);
+        mAccountSpinner.setVisibility(homeVisibility);
+        mSettingsButton.setVisibility(homeVisibility);
+        mSidebar.setVisibility(rail ? View.VISIBLE : View.GONE);
+
+        int art = modal ? R.drawable.bg_home_hero : artFor(fragment);
+        mBackgroundArt.setImageResource(art);
+        mBackgroundBlur.setImageResource(blurFor(art));
+        mBackgroundBlur.setVisibility(isHome || modal ? View.GONE : View.VISIBLE);
+        mBackgroundScrim.setVisibility(isHome ? View.VISIBLE : View.GONE);
+        mBackgroundDim.setVisibility(modal ? View.VISIBLE : View.GONE);
+
+        // Screens with their own header take the whole window, the rest sit next to the rail.
+        ConstraintLayout root = findViewById(R.id.mojo_root);
+        ConstraintSet constraints = new ConstraintSet();
+        constraints.clone(root);
+        constraints.clear(R.id.container_fragment, ConstraintSet.START);
+        if(rail) {
+            constraints.connect(R.id.container_fragment, ConstraintSet.START,
+                    R.id.sidebar, ConstraintSet.END, dp(8));
+        } else {
+            constraints.connect(R.id.container_fragment, ConstraintSet.START,
+                    ConstraintSet.PARENT_ID, ConstraintSet.START, 0);
+        }
+        constraints.applyTo(root);
+    }
+
+    private int dp(int value) {
+        return (int) (value * getResources().getDisplayMetrics().density + 0.5f);
+    }
+
+    private static int artFor(Fragment fragment) {
+        if(fragment instanceof MainMenuFragment) return R.drawable.bg_home_hero;
+        if(fragment instanceof ProfileTypeSelectFragment
+                || fragment instanceof InstanceEditorFragment) return R.drawable.bg_instances;
+        if(fragment instanceof SearchModFragment || fragment instanceof ModDetailFragment
+                || fragment instanceof ModpackVersionsFragment || fragment instanceof ModVersionListFragment)
+            return R.drawable.bg_discover;
+        if(fragment instanceof SkinLibraryFragment) return R.drawable.bg_instances;
+        return R.drawable.bg_settings;
+    }
+
+    private static int blurFor(int art) {
+        if(art == R.drawable.bg_home_hero) return R.drawable.bg_home_hero_blur;
+        if(art == R.drawable.bg_instances) return R.drawable.bg_instances_blur;
+        if(art == R.drawable.bg_discover) return R.drawable.bg_discover_blur;
+        return R.drawable.bg_settings_blur;
+    }
+
+    /** Highlight the sidebar entry that matches the fragment currently on screen. */
+    private void updateNavSelection(Fragment fragment) {
+        int activeId = R.id.nav_home_button;
+        if(fragment instanceof LauncherPreferenceFragment) {
+            activeId = R.id.nav_settings_button;
+        } else if(fragment instanceof InstanceListFragment
+                || fragment instanceof ProfileTypeSelectFragment
+                || fragment instanceof InstanceEditorFragment) {
+            activeId = R.id.nav_worlds_button;
+        } else if(fragment instanceof SearchModFragment) {
+            activeId = R.id.nav_discover_button;
+        } else if(fragment instanceof SkinLibraryFragment) {
+            activeId = R.id.nav_skins_button;
+        }
+        for(int id : NAV_BUTTON_IDS) {
+            findViewById(id).setSelected(id == activeId);
+        }
     }
 
     /** Stuff all the view boilerplate here */
     private void bindViews(){
         mFragmentView = findViewById(R.id.container_fragment);
-        mSettingsButton = findViewById(R.id.setting_button);
+        mAccountSpinner = findViewById(R.id.account_spinner);
+        mSidebar = findViewById(R.id.sidebar);
+        mWordmark = findViewById(R.id.nav_wordmark);
+        mSettingsButton = findViewById(R.id.shell_settings_button);
         mBackgroundArt = findViewById(R.id.background_art);
+        mBackgroundBlur = findViewById(R.id.background_blur);
         mBackgroundScrim = findViewById(R.id.background_scrim);
+        mBackgroundDim = findViewById(R.id.background_dim);
         mProgressLayout = findViewById(R.id.progress_layout);
+
+        mSettingsButton.setOnClickListener(mSettingsNavListener);
+        // Long press: the launcher shortcuts (news, socials, jar installer, logs, game folder).
+        mSettingsButton.setOnLongClickListener(v -> {
+            showQuickActions();
+            return true;
+        });
+        // Hidden shortcut to the gamepad remapper.
+        mWordmark.setOnLongClickListener(v -> {
+            Tools.swapFragment(this, GamepadMapperFragment.class, GamepadMapperFragment.TAG, null);
+            return true;
+        });
     }
 }

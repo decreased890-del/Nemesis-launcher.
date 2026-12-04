@@ -56,7 +56,7 @@ public class RTSpinnerAdapter implements SpinnerAdapter {
     public View getView(int position, @Nullable View convertView, @NonNull ViewGroup parent) {
         View view = convertView != null?
                 convertView:
-                LayoutInflater.from(mContext).inflate(R.layout.item_simple_list_1, parent,false);
+                LayoutInflater.from(mContext).inflate(R.layout.item_dropdown_value, parent,false);
 
         Runtime runtime = mRuntimes.get(position);
         if(position == mRuntimes.size() - 1 ){
@@ -87,7 +87,18 @@ public class RTSpinnerAdapter implements SpinnerAdapter {
 
     @Override
     public View getDropDownView(int position, View convertView, ViewGroup parent) {
-        return getView(position,convertView,parent);
+        View view = convertView != null?
+                convertView:
+                LayoutInflater.from(mContext).inflate(R.layout.item_simple_list_1, parent,false);
+        Runtime runtime = mRuntimes.get(position);
+        if(position == mRuntimes.size() - 1 ){
+            ((TextView) view).setText(runtime.name);
+        }else{
+            ((TextView) view).setText(String.format("%s - %s",
+                    runtime.name.replace(".tar.xz", ""),
+                    runtime.versionString == null ? view.getResources().getString(R.string.multirt_runtime_corrupt) : runtime.versionString));
+        }
+        return view;
     }
 
 }

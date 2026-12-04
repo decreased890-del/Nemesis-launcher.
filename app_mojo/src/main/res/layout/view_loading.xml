@@ -1,13 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <ProgressBar xmlns:android="http://schemas.android.com/apk/res/android"
+    style="@style/Nemesis.Ui.Progress"
     android:layout_width="match_parent"
-    android:layout_height="wrap_content"
-    style="?android:attr/progressBarStyleHorizontal"
-    android:paddingStart="4dp"
-    android:paddingEnd="4dp"
-    android:paddingTop="4dp"
-    android:paddingBottom="4dp"
+    android:layout_height="3dp"
+    android:layout_marginTop="6dp"
+    android:layout_marginBottom="6dp"
     android:indeterminate="true"
-    android:indeterminateTint="@color/nemesis_amber">
-
-</ProgressBar>
+    android:maxHeight="3dp"
+    android:minHeight="3dp" />

@@ -1,22 +1,37 @@
 package git.artdeell.mojo.prefs.screens;
 
 import android.os.Bundle;
+import android.view.LayoutInflater;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.LinearLayout;
 
-import androidx.preference.SwitchPreferenceCompat;
-
-import git.artdeell.mojo.utils.GpuUtils;
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 
 import git.artdeell.mojo.R;
+import git.artdeell.mojo.utils.GpuUtils;
 
-public class LauncherPreferenceExperimentalFragment extends LauncherPreferenceFragment {
+/** Experimental tab of the settings screen. */
+public class LauncherPreferenceExperimentalFragment extends SettingsTabFragment {
+
+    @Nullable
+    @Override
+    public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container,
+                             @Nullable Bundle savedInstanceState) {
+        return inflater.inflate(R.layout.fragment_settings_experimental, container, false);
+    }
 
     @Override
-    public void onCreatePreferences(Bundle b, String str) {
-        addPreferencesFromResource(R.xml.pref_experimental);
-        SwitchPreferenceCompat sysmem = requirePreference("freedrenoSysmem", SwitchPreferenceCompat.class);
-        SwitchPreferenceCompat ubwc = requirePreference("ubwcWorkaround", SwitchPreferenceCompat.class);
-        boolean hasFreedreno = GpuUtils.getGlInfo().isAdreno();
-        sysmem.setVisible(hasFreedreno);
-        ubwc.setVisible(hasFreedreno);
+    public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
+        super.onViewCreated(view, savedInstanceState);
+        LinearLayout rows = view.findViewById(R.id.settings_experimental_rows);
+
+        addCardToggle(rows, R.string.ui_settings_shader_dump, "dump_shaders", false);
+        addCardToggle(rows, R.string.ui_settings_big_core, "bigCoreAffinity", false);
+        boolean adreno = GpuUtils.getGlInfo().isAdreno();
+        addCardToggle(rows, R.string.ui_settings_freedreno, "freedrenoSysmem", false).setVisible(adreno);
+        addCardToggle(rows, R.string.ui_settings_force_opensl, "alsoftForceOpenSL", false);
+        addCardToggle(rows, R.string.ui_settings_ubwc, "ubwcWorkaround", false).setVisible(adreno);
     }
 }

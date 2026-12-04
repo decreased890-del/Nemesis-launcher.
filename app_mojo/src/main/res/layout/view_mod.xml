@@ -1,87 +1,116 @@
 <?xml version="1.0" encoding="utf-8"?>
-<androidx.constraintlayout.widget.ConstraintLayout
-    xmlns:android="http://schemas.android.com/apk/res/android"
+<!-- Mod(pack) card of the browser grid. -->
+<androidx.constraintlayout.widget.ConstraintLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
-    android:layout_height="wrap_content"
-    android:background="@drawable/bg_glass_card"
-    android:paddingHorizontal="@dimen/padding_moderate"
-    android:paddingVertical="@dimen/padding_heavy"
-    android:layout_marginVertical="@dimen/padding_small"
-    >
+    android:layout_height="112dp"
+    android:layout_marginEnd="8dp"
+    android:layout_marginBottom="8dp"
+    android:background="@drawable/bg_card_white"
+    android:clickable="true"
+    android:focusable="true">
 
     <ImageView
         android:id="@+id/mod_thumbnail_imageview"
-        android:layout_width="@dimen/_65sdp"
-        android:layout_height="@dimen/_65sdp"
-
+        android:layout_width="40dp"
+        android:layout_height="40dp"
+        android:layout_marginStart="9dp"
+        android:layout_marginTop="9dp"
+        android:contentDescription="@null"
+        android:scaleType="centerCrop"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toTopOf="parent"
-
-        tools:src="@mipmap/ic_launcher_foreground"
-        />
+        tools:src="@drawable/ic_ui_grass" />
 
     <ImageView
         android:id="@+id/mod_source_imageview"
-        android:layout_width="@dimen/_13sdp"
-        android:layout_height="@dimen/_13sdp"
-        android:layout_marginTop="3dp"
-
-        android:layout_marginEnd="3dp"
-        android:scaleType="centerCrop"
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        android:visibility="gone"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintTop_toTopOf="parent"
         tools:src="@mipmap/ic_launcher_foreground" />
 
     <TextView
         android:id="@+id/mod_title_textview"
-        style="@style/TextAppearance.AppCompat.Body2"
-        android:textColor="@color/primary_text"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:maxLines="1"
-        android:textStyle="bold"
-        android:layout_marginStart="@dimen/padding_moderate"
+        android:layout_marginStart="9dp"
+        android:layout_marginTop="9dp"
+        android:layout_marginEnd="7dp"
         android:ellipsize="end"
-
-        app:layout_constraintHorizontal_bias="0.0"
-        app:layout_constraintEnd_toStartOf="@+id/mod_source_imageview"
-        app:layout_constraintStart_toEndOf="@+id/mod_thumbnail_imageview"
+        android:fontFamily="@font/inter_semibold"
+        android:includeFontPadding="false"
+        android:maxLines="2"
+        android:textColor="@color/ui_text"
+        android:textSize="11sp"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toEndOf="@id/mod_thumbnail_imageview"
         app:layout_constraintTop_toTopOf="parent"
-        tools:text="Feed the beast - Reforged" />
+        tools:text="Better MC" />
 
     <TextView
         android:id="@+id/mod_body_textview"
-        style="@style/TextAppearance.AppCompat.Body1"
-        android:textColor="@color/secondary_text"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:layout_marginStart="@dimen/padding_medium"
-        android:layout_marginEnd="@dimen/padding_medium"
+        android:layout_marginStart="9dp"
+        android:layout_marginEnd="7dp"
         android:ellipsize="end"
-        android:maxLines="3"
-
+        android:includeFontPadding="false"
+        android:maxLines="1"
+        android:textColor="@color/ui_text_secondary"
+        android:textSize="8.5sp"
         app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintStart_toStartOf="@+id/mod_title_textview"
-        app:layout_constraintTop_toBottomOf="@+id/mod_title_textview"
-        app:layout_constraintHorizontal_bias="0.0"
-        app:layout_constraintVertical_bias="0.0"
-        tools:text="Feed the beast - Reforged is a machine and magic focused modpack, with no respect for the minimum requirements of minecraft. Very long text" />
+        app:layout_constraintStart_toEndOf="@id/mod_thumbnail_imageview"
+        app:layout_constraintTop_toBottomOf="@id/mod_title_textview"
+        tools:text="Luna Pixel Studios" />
 
+    <TextView
+        android:id="@+id/mod_loader_chip"
+        android:layout_width="wrap_content"
+        android:layout_height="15dp"
+        android:layout_marginStart="9dp"
+        android:background="@drawable/bg_chip_soft"
+        android:fontFamily="@font/inter_semibold"
+        android:gravity="center"
+        android:includeFontPadding="false"
+        android:paddingStart="6dp"
+        android:paddingEnd="6dp"
+        android:textColor="@color/ui_chip_text_soft"
+        android:textSize="8sp"
+        app:layout_constraintBottom_toBottomOf="@id/mod_thumbnail_imageview"
+        app:layout_constraintStart_toEndOf="@id/mod_thumbnail_imageview"
+        tools:text="Forge" />
 
-    <!--
-        When clicked for the first time, the view is extended with more information.
-        Inflating later is cheaper, hence the stub
-     -->
-    <ViewStub
-        android:id="@+id/mod_limited_state_stub"
-        android:layout_width="match_parent"
+    <TextView
+        android:id="@+id/mod_stats_textview"
+        android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:layout="@layout/view_mod_extended"
-        app:layout_constraintTop_toBottomOf="@id/mod_thumbnail_imageview"/>
+        android:layout_marginStart="9dp"
+        android:layout_marginTop="8dp"
+        android:layout_marginEnd="7dp"
+        android:ellipsize="end"
+        android:includeFontPadding="false"
+        android:maxLines="1"
+        android:textColor="@color/ui_text_secondary"
+        android:textSize="8.5sp"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@id/mod_thumbnail_imageview"
+        tools:text="• 300+ Mods  • 1.2M Downloads" />
 
-
-
+    <androidx.appcompat.widget.AppCompatButton
+        android:id="@+id/mod_install_button"
+        style="@style/Nemesis.Ui.Button"
+        android:layout_width="0dp"
+        android:layout_height="24dp"
+        android:layout_marginStart="9dp"
+        android:layout_marginEnd="9dp"
+        android:layout_marginBottom="9dp"
+        android:text="@string/generic_install"
+        android:textSize="9.5sp"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent" />
 </androidx.constraintlayout.widget.ConstraintLayout>

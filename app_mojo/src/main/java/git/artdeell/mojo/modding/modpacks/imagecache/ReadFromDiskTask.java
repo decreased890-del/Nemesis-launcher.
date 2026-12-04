@@ -26,7 +26,7 @@ public class ReadFromDiskTask implements Runnable {
 
     @Override
     public void run() {
-        if(cacheFile.isDirectory()) {
+        if(cacheFile.isDirectory() || imageUrl == null || imageUrl.isEmpty()) {
             return;
         }
         if(cacheFile.canRead()) {

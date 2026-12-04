@@ -1,6 +1,7 @@
 package git.artdeell.mojo.modding.modpacks.api;
 
 import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.kdt.mcgui.ProgressLayout;
 
@@ -30,18 +31,56 @@ import java.io.IOException;
 import java.net.URL;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
+import java.util.Set;
 import java.util.zip.ZipFile;
 
 public class ModrinthApi implements ModpackApi{
     private final ApiHandler mApiHandler;
+    /** Category slugs known for a project type, null when the category list could not be fetched */
+    private final Map<String, Set<String>> mCategoryCache = new HashMap<>();
     public ModrinthApi(){
         mApiHandler = new ApiHandler("https://api.modrinth.com/v2");
+    }
+
+    /**
+     * @return the category slugs Modrinth knows for a project type, or null when they are unknown
+     * (the category list is fetched once; a failure is not retried)
+     */
+    private Set<String> getKnownCategories(String projectType) {
+        if (mCategoryCache.containsKey(projectType)) return mCategoryCache.get(projectType);
+        Set<String> slugs = null;
+        JsonArray response = mApiHandler.get("tag/category", JsonArray.class);
+        if (response != null) {
+            slugs = new HashSet<>();
+            for (int i = 0; i < response.size(); i++) {
+                JsonElement element = response.get(i);
+                if (!element.isJsonObject()) continue;
+                JsonObject category = element.getAsJsonObject();
+                if (projectType.equals(getString(category, "project_type"))) {
+                    String slug = getString(category, "slug");
+                    if (slug != null) slugs.add(slug);
+                }
+            }
+        }
+        mCategoryCache.put(projectType, slugs);
+        return slugs;
     }
 
     @Override
     public SearchResult searchMod(SearchFilters searchFilters, SearchResult previousPageResult) {
         ModrinthSearchResult modrinthSearchResult = (ModrinthSearchResult) previousPageResult;
+
+        String projectType = projectTypeFor(searchFilters.contentType);
+        if (projectType == null) {
+            // Modrinth does not host worlds
+            ModrinthSearchResult emptyResult = new ModrinthSearchResult();
+            emptyResult.results = new ModItem[0];
+            emptyResult.totalResultCount = 0;
+            return emptyResult;
+        }
+        boolean usesLoader = searchFilters.usesLoader();
 
         // Fixes an issue where the offset being equal or greater than total_hits is ignored
         if (modrinthSearchResult != null && modrinthSearchResult.previousOffset >= modrinthSearchResult.totalResultCount) {
@@ -57,9 +96,25 @@ public class ModrinthApi implements ModpackApi{
         HashMap<String, Object> params = new HashMap<>();
         StringBuilder facetString = new StringBuilder();
         facetString.append("[");
-        facetString.append(String.format("[\"project_type:%s\"]", searchFilters.isModpack ? "modpack" : "mod"));
-        if(searchFilters.mcVersion != null && !searchFilters.mcVersion.isEmpty())
+        facetString.append(String.format("[\"project_type:%s\"]", projectType));
+        if(searchFilters.mcVersion != null && !searchFilters.mcVersion.isEmpty() && !searchFilters.showIncompatible)
             facetString.append(String.format(",[\"versions:%s\"]", searchFilters.mcVersion));
+        if(usesLoader && searchFilters.loader != null && !searchFilters.loader.isEmpty())
+            facetString.append(String.format(",[\"categories:%s\"]", searchFilters.loader.toLowerCase(java.util.Locale.ROOT)));
+        if(!searchFilters.categories.isEmpty()) {
+            // Categories are alternatives to each other. Only the ones Modrinth knows are sent,
+            // an unknown slug would make the whole search return nothing.
+            Set<String> known = getKnownCategories(projectType);
+            StringBuilder categoryFacet = new StringBuilder();
+            for (String category : searchFilters.categories) {
+                if (known != null && !known.contains(category)) continue;
+                if (categoryFacet.length() != 0) categoryFacet.append(',');
+                categoryFacet.append(String.format("\"categories:%s\"", category));
+            }
+            if (categoryFacet.length() != 0) {
+                facetString.append(",[").append(categoryFacet).append(']');
+            }
+        }
         facetString.append("]");
         params.put("facets", facetString.toString());
         params.put("query", searchFilters.name);
@@ -78,12 +133,27 @@ public class ModrinthApi implements ModpackApi{
             JsonObject hit = responseHits.get(i).getAsJsonObject();
             items[i] = new ModItem(
                     Constants.SOURCE_MODRINTH,
-                    hit.get("project_type").getAsString().equals("modpack"),
+                    searchFilters.isModpack,
                     hit.get("project_id").getAsString(),
-                    hit.get("title").getAsString(),
-                    hit.get("description").getAsString(),
-                    hit.get("icon_url").getAsString()
+                    getString(hit, "title"),
+                    getString(hit, "description"),
+                    getString(hit, "icon_url")
             );
+            items[i].contentType = searchFilters.contentType;
+            items[i].author = getString(hit, "author");
+            JsonElement downloads = hit.get("downloads");
+            if (downloads != null && !downloads.isJsonNull()) items[i].downloads = downloads.getAsLong();
+            if (usesLoader) items[i].loader = findLoader(hit.getAsJsonArray("categories"));
+            JsonArray gallery = hit.getAsJsonArray("gallery");
+            if (gallery != null && gallery.size() != 0) {
+                String[] urls = new String[gallery.size()];
+                for (int g = 0; g < gallery.size(); g++) {
+                    urls[g] = gallery.get(g).isJsonObject()
+                            ? gallery.get(g).getAsJsonObject().get("url").getAsString()
+                            : gallery.get(g).getAsString();
+                }
+                items[i].gallery = urls;
+            }
         }
         if(modrinthSearchResult == null) modrinthSearchResult = new ModrinthSearchResult();
         modrinthSearchResult.previousOffset += responseHits.size();
@@ -97,29 +167,93 @@ public class ModrinthApi implements ModpackApi{
 
         JsonArray response = mApiHandler.get(String.format("project/%s/version", item.id), JsonArray.class);
         if(response == null) return null;
-        System.out.println(response);
         String[] names = new String[response.size()];
         String[] mcNames = new String[response.size()];
         String[] urls = new String[response.size()];
         String[] hashes = new String[response.size()];
+        String[] fileNames = new String[response.size()];
+        String[] dates = new String[response.size()];
+        String[] types = new String[response.size()];
+        long[] sizes = new long[response.size()];
+        long[] versionDownloads = new long[response.size()];
 
         for (int i=0; i<response.size(); ++i) {
             JsonObject version = response.get(i).getAsJsonObject();
-            names[i] = version.get("name").getAsString();
-            mcNames[i] = version.get("game_versions").getAsJsonArray().get(0).getAsString();
-            urls[i] = version.get("files").getAsJsonArray().get(0).getAsJsonObject().get("url").getAsString();
-            // Assume there may not be hashes, in case the API changes
-            JsonObject hashesMap = version.getAsJsonArray("files").get(0).getAsJsonObject()
-                    .get("hashes").getAsJsonObject();
-            if(hashesMap == null || hashesMap.get("sha1") == null){
-                hashes[i] = null;
-                continue;
+            names[i] = getString(version, "name");
+            JsonArray gameVersions = version.getAsJsonArray("game_versions");
+            mcNames[i] = gameVersions != null && gameVersions.size() != 0 ? gameVersions.get(0).getAsString() : "";
+            JsonArray files = version.getAsJsonArray("files");
+            if (files == null || files.size() == 0) continue;
+            JsonObject primaryFile = files.get(0).getAsJsonObject();
+            for (int f = 0; f < files.size(); f++) {
+                JsonObject candidate = files.get(f).getAsJsonObject();
+                JsonElement primary = candidate.get("primary");
+                if (primary != null && !primary.isJsonNull() && primary.getAsBoolean()) {
+                    primaryFile = candidate;
+                    break;
+                }
             }
-
-            hashes[i] = hashesMap.get("sha1").getAsString();
+            urls[i] = getString(primaryFile, "url");
+            fileNames[i] = getString(primaryFile, "filename");
+            JsonElement datePublished = version.get("date_published");
+            if (datePublished != null && !datePublished.isJsonNull()) dates[i] = datePublished.getAsString();
+            JsonElement versionType = version.get("version_type");
+            if (versionType != null && !versionType.isJsonNull()) types[i] = versionType.getAsString();
+            JsonElement fileSize = primaryFile.get("size");
+            if (fileSize != null && !fileSize.isJsonNull()) sizes[i] = fileSize.getAsLong();
+            JsonElement downloads = version.get("downloads");
+            if (downloads != null && !downloads.isJsonNull()) versionDownloads[i] = downloads.getAsLong();
+            // Assume there may not be hashes, in case the API changes
+            JsonElement hashesElement = primaryFile.get("hashes");
+            if (hashesElement == null || !hashesElement.isJsonObject()) continue;
+            JsonObject hashesMap = hashesElement.getAsJsonObject();
+            JsonElement sha1 = hashesMap.get("sha1");
+            if (sha1 == null || sha1.isJsonNull()) continue;
+            hashes[i] = sha1.getAsString();
         }
 
-        return new ModDetail(item, names, mcNames, urls, hashes);
+        ModDetail detail = new ModDetail(item, names, mcNames, urls, hashes);
+        detail.versionDates = dates;
+        detail.versionTypes = types;
+        detail.versionSizes = sizes;
+        detail.versionDownloads = versionDownloads;
+        detail.versionFileNames = fileNames;
+        if (sizes.length != 0) detail.size = sizes[0];
+        return detail;
+    }
+
+    /** @return the Modrinth project type of a content type, or null when Modrinth has none */
+    private static String projectTypeFor(int contentType) {
+        switch (contentType) {
+            case SearchFilters.CONTENT_MODPACK: return "modpack";
+            case SearchFilters.CONTENT_MOD: return "mod";
+            case SearchFilters.CONTENT_RESOURCEPACK: return "resourcepack";
+            case SearchFilters.CONTENT_SHADER: return "shader";
+            default: return null;
+        }
+    }
+
+    private static String getString(JsonObject object, String member) {
+        JsonElement element = object.get(member);
+        return element == null || element.isJsonNull() ? null : element.getAsString();
+    }
+
+    /** @return the mod loader advertised in the categories, or null */
+    private static String findLoader(JsonArray categories) {
+        if (categories == null) return null;
+        for (int i = 0; i < categories.size(); i++) {
+            String category = categories.get(i).getAsString().toLowerCase(java.util.Locale.ROOT);
+            switch (category) {
+                case "forge": return "Forge";
+                case "fabric": return "Fabric";
+                case "quilt": return "Quilt";
+                case "neoforge": return "NeoForge";
+                case "liteloader": return "LiteLoader";
+                case "rift": return "Rift";
+                default: break;
+            }
+        }
+        return null;
     }
 
     @Override
@@ -163,7 +297,7 @@ public class ModrinthApi implements ModpackApi{
             try {
                 new ModrinthDownloader().startDownloads(modrinthIndex.files, instanceDestination);
             }catch (InterruptedException e) {
-                throw new IOException("NIY: InterruptedException", e);
+                throw new git.artdeell.mojo.downloader.DownloadCancelledException();
             }
             ProgressLayout.setProgress(ProgressLayout.INSTALL_MODPACK, 0, R.string.modpack_download_applying_overrides, 1, 2);
             ZipUtils.zipExtract(modpackZipFile, "overrides/", instanceDestination);

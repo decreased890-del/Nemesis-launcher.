@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Chip that toggles between the neutral and the green state. -->
+<TextView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="wrap_content"
+    android:layout_height="21dp"
+    android:layout_marginEnd="5dp"
+    android:background="@drawable/bg_chip_soft"
+    android:clickable="true"
+    android:focusable="true"
+    android:fontFamily="@font/inter_semibold"
+    android:gravity="center"
+    android:includeFontPadding="false"
+    android:paddingStart="11dp"
+    android:paddingEnd="11dp"
+    android:textColor="@color/ui_chip_text_soft"
+    android:textSize="9.5sp"
+    tools:text="Adventure" />

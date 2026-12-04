@@ -45,6 +45,8 @@ import androidx.fragment.app.Fragment;
 import androidx.fragment.app.FragmentActivity;
 import androidx.fragment.app.FragmentManager;
 
+import git.artdeell.mojo.fragments.MainMenuFragment;
+
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 
@@ -52,6 +54,7 @@ import git.artdeell.mojo.awt.AWTActivity;
 import git.artdeell.mojo.game.GameActivity;
 import git.artdeell.mojo.game.renderer.RenderSpec;
 import git.artdeell.mojo.instances.Instance;
+import git.artdeell.mojo.utils.StorageRoots;
 import git.artdeell.mojo.utils.lifecycle.ContextExecutor;
 import git.artdeell.mojo.utils.lifecycle.ContextExecutorTask;
 import git.artdeell.mojo.utils.HashUtils;
@@ -127,6 +130,9 @@ public final class Tools {
 
 
     private static @Nullable File getAppStorageRoot(Context ctx) {
+        // The user may have picked another directory for the game.
+        File customRoot = StorageRoots.getUsableCustomRoot(ctx);
+        if(customRoot != null) return customRoot;
         if(SDK_INT >= 29) {
             return ctx.getExternalFilesDir(null);
         }
@@ -159,6 +165,14 @@ public final class Tools {
      */
     public static boolean checkStorageRoot(Context context) {
         return getAppStorageRoot(context) != null;
+    }
+
+    /**
+     * @param context the context to read the picked directory with
+     * @return the directory the game data lives in, or null when it is not accessible
+     */
+    public static @Nullable File getStorageRoot(Context context) {
+        return getAppStorageRoot(context);
     }
 
     /**
@@ -314,7 +328,9 @@ public final class Tools {
                 insetView.setPadding(0, 0, 0, 0);
                 v.setBackground(null);
             }
-            return WindowInsets.CONSUMED;
+            // When nothing was consumed here, let the content handle the remaining insets
+            // itself (the launcher pads its own root for the display cutout).
+            return insetMask == 0 ? windowInsets : WindowInsets.CONSUMED;
         });
         insetView.requestApplyInsets();
     }
@@ -760,8 +776,15 @@ public final class Tools {
     }
 
     public static void backToMainMenu(FragmentActivity fragmentActivity) {
-        fragmentActivity.getSupportFragmentManager().popBackStack(null, FragmentManager.POP_BACK_STACK_INCLUSIVE);
-
+        FragmentManager fragmentManager = fragmentActivity.getSupportFragmentManager();
+        fragmentManager.popBackStackImmediate(null, FragmentManager.POP_BACK_STACK_INCLUSIVE);
+        // The home screen is not part of the back stack: put it back when everything was popped.
+        if (fragmentManager.findFragmentById(R.id.container_fragment) == null) {
+            fragmentManager.beginTransaction()
+                    .setReorderingAllowed(true)
+                    .replace(R.id.container_fragment, new MainMenuFragment(), MainMenuFragment.TAG)
+                    .commit();
+        }
     }
 
     /** Remove the current fragment */

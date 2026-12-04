@@ -80,7 +80,8 @@ public class DriverViewAdapter extends PackageAdapter<DriverViewAdapter.DriverVi
 
         @SuppressLint("NotifyDataSetChanged") // same as all the other ones
         private void setupOnClickListeners(){
-            mSetDefaultButton.setOnClickListener(v -> {
+            // Tapping the row selects the driver.
+            itemView.setOnClickListener(v -> {
                 setDefault(mCurrentDriver);
                 DriverViewAdapter.this.dialog.close();
             });
@@ -92,7 +93,6 @@ public class DriverViewAdapter extends PackageAdapter<DriverViewAdapter.DriverVi
         public void bind(DisplayDriver driver, int pos) {
             mCurrentDriver = driver;
             mCurrentPosition = pos;
-            updateButtonsVisibility();
             if(mCurrentDriver == null){
                 mNameTextView.setText(R.string.driver_default_name);
                 mExtraNameTextView.setText(R.string.driver_default_extra_name);
@@ -101,15 +101,10 @@ public class DriverViewAdapter extends PackageAdapter<DriverViewAdapter.DriverVi
             } else {
                 mNameTextView.setText(mCurrentDriver.name);
                 mExtraNameTextView.setText(mCurrentDriver.author + " - " + mCurrentDriver.driverVersion);
+                mDeleteButton.setVisibility(View.VISIBLE);
+                mDeleteButton.setClickable(true);
             }
-            boolean isPreferred = isDefault(mCurrentDriver);
-            mSetDefaultButton.setEnabled(!isPreferred);
-            mSetDefaultButton.setText(isPreferred ? R.string.driver_config_already_used : R.string.driver_config_use);
-        }
-
-        private void updateButtonsVisibility(){
-            mSetDefaultButton.setVisibility(isEditing() ? View.GONE : View.VISIBLE);
-            mDeleteButton.setVisibility(isEditing() ? View.VISIBLE : View.GONE);
+            setSelected(isDefault(mCurrentDriver));
         }
 
         private void afterDelete(boolean deleted) {

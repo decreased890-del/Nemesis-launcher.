@@ -1,58 +1,73 @@
 <?xml version="1.0" encoding="utf-8"?>
-<androidx.constraintlayout.widget.ConstraintLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:app="http://schemas.android.com/apk/res-auto"
-    xmlns:tools="http://schemas.android.com/tools"
+<!-- "Local Account" dialog shown over the launcher home. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@drawable/bg_screen_panel"
-    android:padding="@dimen/padding_large">
+    android:background="@drawable/bg_scrim_dialog"
+    android:clickable="true"
+    android:focusable="true">
 
     <LinearLayout
-        android:layout_width="0dp"
+        android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:background="@drawable/bg_glass_card"
-        android:orientation="vertical"
-        android:padding="@dimen/padding_extra_large"
-        app:layout_constraintWidth_max="560dp"
-        app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toTopOf="parent">
+        android:layout_gravity="center"
+        android:gravity="center_horizontal"
+        android:orientation="vertical">
 
-        <ImageView
-            android:layout_width="@dimen/_42sdp"
-            android:layout_height="@dimen/_42sdp"
-            android:layout_gravity="center_horizontal"
-            android:contentDescription="@null"
-            android:src="@drawable/ic_nemesis_mark" />
+        <LinearLayout
+            android:layout_width="176dp"
+            android:layout_height="wrap_content"
+            android:background="@drawable/bg_dialog_panel"
+            android:gravity="center_horizontal"
+            android:orientation="vertical"
+            android:paddingStart="18dp"
+            android:paddingTop="16dp"
+            android:paddingEnd="18dp"
+            android:paddingBottom="16dp">
+
+            <ImageView
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:contentDescription="@null"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_ui_steve_big" />
+
+            <TextView
+                style="@style/Nemesis.Ui.DialogTitle"
+                android:layout_marginTop="6dp"
+                android:text="@string/ui_local_account_title" />
+
+            <TextView
+                style="@style/Nemesis.Ui.SectionLabel"
+                android:layout_width="match_parent"
+                android:layout_marginTop="10dp"
+                android:text="@string/login_online_username_hint" />
+
+            <EditText
+                android:id="@+id/login_edit_email"
+                style="@style/Nemesis.Ui.Field"
+                android:layout_marginTop="4dp"
+                android:background="@drawable/bg_field"
+                android:imeOptions="flagNoExtractUi"
+                android:inputType="textPersonName"
+                android:maxLines="1" />
+
+            <androidx.appcompat.widget.AppCompatButton
+                android:id="@+id/login_button"
+                style="@style/Nemesis.Ui.Button"
+                android:layout_width="match_parent"
+                android:layout_height="28dp"
+                android:layout_marginTop="10dp"
+                android:text="@string/login_online_login_label"
+                android:textSize="10.5sp" />
+        </LinearLayout>
 
         <TextView
-            style="@style/Nemesis.SectionTitle"
-            android:layout_gravity="center_horizontal"
-            android:layout_marginTop="@dimen/padding_moderate"
-            android:text="@string/local_login_title" />
-
-        <TextView
-            style="@style/Nemesis.SectionTitle"
-            android:layout_marginTop="@dimen/padding_extra_large"
-            android:text="@string/login_online_username_hint" />
-
-        <com.kdt.mcgui.MineEditText
-            android:id="@+id/login_edit_email"
-            android:layout_width="match_parent"
-            android:layout_height="@dimen/_42sdp"
-            android:layout_marginTop="@dimen/padding_moderate"
-            android:imeOptions="flagNoExtractUi"
-            android:inputType="textEmailAddress"
-            android:paddingHorizontal="@dimen/padding_heavy"
-            android:textSize="@dimen/_13ssp" />
-
-        <com.kdt.mcgui.MineButton
-            android:id="@+id/login_button"
-            android:layout_width="match_parent"
-            android:layout_height="@dimen/_42sdp"
-            android:layout_marginTop="@dimen/padding_large"
-            android:text="@string/login_online_login_label"
-            android:textColor="@color/on_amber" />
+            style="@style/Nemesis.Ui.Meta"
+            android:layout_width="230dp"
+            android:layout_marginTop="10dp"
+            android:gravity="center"
+            android:text="@string/ui_local_account_note"
+            android:textSize="7.5sp" />
     </LinearLayout>
-</androidx.constraintlayout.widget.ConstraintLayout>
+</FrameLayout>

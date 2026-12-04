@@ -1,16 +1,25 @@
 package git.artdeell.mojo.dialogs;
 
 import android.annotation.SuppressLint;
-import android.app.AlertDialog;
+import android.app.Dialog;
 import android.content.Context;
-import android.widget.Button;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.Window;
+import android.widget.TextView;
 
 import androidx.activity.result.ActivityResultLauncher;
+import androidx.appcompat.widget.AppCompatButton;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
+import git.artdeell.mojo.R;
+
 public abstract class PackageSelector {
-    protected AlertDialog mDialog;
+    /** Rows shown before the list starts to scroll. */
+    private static final int MAX_VISIBLE_ROWS = 4;
+
+    protected Dialog mDialog;
     protected RecyclerView mDialogView;
     protected EditAdapter mAdapter;
 
@@ -26,28 +35,48 @@ public abstract class PackageSelector {
     }
 
     public void prepare(Context context, ActivityResultLauncher<Object> launcher) {
-        mDialogView = new RecyclerView(context);
+        mDialog = new Dialog(context, R.style.Nemesis_Ui_Dialog);
+        mDialog.setContentView(R.layout.dialog_package_selector);
+        Window dialogWindow = mDialog.getWindow();
+        if (dialogWindow != null) {
+            dialogWindow.setLayout(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        }
+
+        mDialogView = mDialog.findViewById(R.id.selector_list);
         mDialogView.setLayoutManager(new LinearLayoutManager(context, LinearLayoutManager.VERTICAL, false));
         PackageAdapter<?> adapter = createAdapter(context, this);
         mDialogView.setAdapter(adapter);
         mAdapter = adapter;
 
-        mDialog = new AlertDialog.Builder(context)
-                .setTitle(getTitleRes())
-                .setView(mDialogView)
-                .setPositiveButton(getPositiveButtonText(), (dialog, which) -> onPositive(context, launcher))
-                .setNeutralButton(getNeutralButtonText(), null)
-                .create();
+        ((TextView) mDialog.findViewById(R.id.selector_title)).setText(getTitleRes());
+        mDialog.findViewById(R.id.selector_back).setOnClickListener(v -> mDialog.dismiss());
 
-        // Custom button behavior without dismiss
-        mDialog.setOnShowListener(dialog -> {
-            Button button = ((AlertDialog) dialog).getButton(AlertDialog.BUTTON_NEUTRAL);
-            button.setOnClickListener(view -> {
-                boolean isEditing = !mAdapter.isEditing();
-                mAdapter.setEditing(isEditing);
-                button.setText(isEditing ? getEditingButtonLabel() : getNeutralButtonText());
-            });
-        });
+        AppCompatButton positiveButton = mDialog.findViewById(R.id.selector_positive);
+        positiveButton.setText(getPositiveButtonText());
+        positiveButton.setOnClickListener(v -> onPositive(context, launcher));
+
+        int sectionRes = getSectionRes();
+        TextView section = mDialog.findViewById(R.id.selector_section);
+        if (sectionRes != 0) {
+            section.setText(sectionRes);
+            section.setVisibility(View.VISIBLE);
+        }
+
+        updateListHeight();
+    }
+
+    /** Makes the list as tall as its content, up to {@link #MAX_VISIBLE_ROWS} rows. */
+    private void updateListHeight() {
+        if (mDialogView == null) return;
+        RecyclerView.Adapter<?> adapter = mDialogView.getAdapter();
+        int rows = adapter == null ? 0 : Math.min(adapter.getItemCount(), MAX_VISIBLE_ROWS);
+        int rowHeight = mDialogView.getResources().getDimensionPixelSize(R.dimen.ui_pkg_row_h);
+        int height = rows == 0 ? rowHeight : rows * rowHeight;
+        ViewGroup.LayoutParams layoutParams = mDialogView.getLayoutParams();
+        if (layoutParams.height != height) {
+            layoutParams.height = height;
+            mDialogView.setLayoutParams(layoutParams);
+        }
     }
 
     @SuppressLint("NotifyDataSetChanged") //only used to completely refresh the list, it is necessary
@@ -55,8 +84,11 @@ public abstract class PackageSelector {
         if(mDialogView == null) return;
         RecyclerView.Adapter<?> adapter = mDialogView.getAdapter();
         if(adapter != null) adapter.notifyDataSetChanged();
+        updateListHeight();
     }
 
+    /** Label above the list, 0 to leave it out. */
+    protected int getSectionRes() { return 0; }
     protected abstract int getTitleRes();
     protected abstract int getPositiveButtonText();
     protected abstract int getNeutralButtonText();

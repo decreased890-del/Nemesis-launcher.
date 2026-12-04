@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Row of the mod(pack) version list. -->
+<LinearLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="38dp"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:paddingStart="12dp"
+    android:paddingEnd="12dp">
+
+    <TextView
+        android:id="@+id/version_item_name"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:ellipsize="end"
+        android:fontFamily="@font/inter_semibold"
+        android:includeFontPadding="false"
+        android:maxLines="1"
+        android:textColor="@color/ui_text"
+        android:textSize="10.5sp"
+        tools:text="1.21.5" />
+
+    <TextView
+        android:id="@+id/version_item_chip"
+        android:layout_width="wrap_content"
+        android:layout_height="15dp"
+        android:layout_marginStart="6dp"
+        android:background="@drawable/bg_badge_green"
+        android:fontFamily="@font/inter_semibold"
+        android:gravity="center"
+        android:includeFontPadding="false"
+        android:paddingStart="6dp"
+        android:paddingEnd="6dp"
+        android:textColor="@color/ui_green_text"
+        android:textSize="8.5sp"
+        tools:text="Release" />
+
+    <TextView
+        android:id="@+id/version_item_date"
+        android:layout_width="84dp"
+        android:layout_height="wrap_content"
+        android:gravity="center"
+        android:includeFontPadding="false"
+        android:textColor="@color/ui_text_secondary"
+        android:textSize="9.5sp"
+        tools:text="12 May 2025" />
+
+    <TextView
+        android:id="@+id/version_item_size"
+        android:layout_width="56dp"
+        android:layout_height="wrap_content"
+        android:gravity="center"
+        android:includeFontPadding="false"
+        android:textColor="@color/ui_text_secondary"
+        android:textSize="9.5sp"
+        tools:text="2.4 GB" />
+
+    <TextView
+        android:id="@+id/version_item_downloads"
+        android:layout_width="64dp"
+        android:layout_height="wrap_content"
+        android:gravity="center"
+        android:includeFontPadding="false"
+        android:textColor="@color/ui_text_secondary"
+        android:textSize="9.5sp"
+        tools:text="1.2M" />
+
+    <androidx.appcompat.widget.AppCompatButton
+        android:id="@+id/version_item_download"
+        style="@style/Nemesis.Ui.Button"
+        android:layout_width="76dp"
+        android:layout_height="24dp"
+        android:text="@string/ui_download"
+        android:textSize="9.5sp" />
+</LinearLayout>

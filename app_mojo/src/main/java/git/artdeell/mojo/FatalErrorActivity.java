@@ -5,8 +5,9 @@ import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.Intent;
 import android.os.Bundle;
+import android.widget.TextView;
+import android.widget.Toast;
 
-import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 
 public class FatalErrorActivity extends AppCompatActivity {
@@ -14,7 +15,7 @@ public class FatalErrorActivity extends AppCompatActivity {
 	@Override
 	protected void onCreate(Bundle savedInstanceState) {
 		super.onCreate(savedInstanceState);
-		
+
 		Bundle extras = getIntent().getExtras();
 		if(extras == null) {
 			finish();
@@ -25,22 +26,30 @@ public class FatalErrorActivity extends AppCompatActivity {
 		final String stackTrace = throwable != null ? Tools.printToString(throwable) : "<null>";
 		String strSavePath = extras.getString("savePath");
 		String errHeader = storageAllow ?
-			"Crash stack trace saved to " + strSavePath + "." :
-			"Storage permission is required to save crash stack trace!";
-		
-		new AlertDialog.Builder(this)
-			.setTitle(R.string.error_fatal)
-			.setMessage(errHeader + "\n\n" + stackTrace)
-			.setPositiveButton(android.R.string.ok, (p1, p2) -> finish())
-			.setNegativeButton(R.string.global_restart, (p1, p2) -> startActivity(new Intent(FatalErrorActivity.this, LauncherActivity.class)))
-			.setNeutralButton(android.R.string.copy, (p1, p2) -> {
-				ClipboardManager mgr = (ClipboardManager) FatalErrorActivity.this.getSystemService(CLIPBOARD_SERVICE);
-				mgr.setPrimaryClip(ClipData.newPlainText("error", stackTrace));
+				"Crash stack trace saved to " + strSavePath + "." :
+				"Storage permission is required to save crash stack trace!";
 
-				finish();
-			})
-			.setCancelable(false)
-			.show();
+		setContentView(R.layout.activity_fatal_error);
+		((TextView) findViewById(R.id.crash_subtitle)).setText(errHeader);
+		((TextView) findViewById(R.id.crash_log)).setText(stackTrace);
+
+		findViewById(R.id.crash_copy).setOnClickListener(v -> {
+			ClipboardManager mgr = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+			if(mgr != null) {
+				mgr.setPrimaryClip(ClipData.newPlainText("error", stackTrace));
+				Toast.makeText(this, R.string.ui_crash_copied, Toast.LENGTH_SHORT).show();
+			}
+		});
+		findViewById(R.id.crash_share).setOnClickListener(v -> {
+			Intent send = new Intent(Intent.ACTION_SEND);
+			send.setType("text/plain");
+			send.putExtra(Intent.EXTRA_TEXT, errHeader + "\n\n" + stackTrace);
+			startActivity(Intent.createChooser(send, getString(R.string.ui_crash_share)));
+		});
+		findViewById(R.id.crash_restart).setOnClickListener(v -> {
+			startActivity(new Intent(FatalErrorActivity.this, LauncherActivity.class));
+			finish();
+		});
 	}
 
 	public static void showError(Context ctx, String savePath, boolean storageAllow, Throwable th) {

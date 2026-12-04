@@ -77,9 +77,9 @@ public class BTAVersionListAdapter extends BaseExpandableListAdapter implements 
     @Override
     public View getGroupView(int i, boolean b, View convertView, ViewGroup viewGroup) {
         if(convertView == null)
-            convertView = mLayoutInflater.inflate(android.R.layout.simple_expandable_list_item_1, viewGroup, false);
+            convertView = mLayoutInflater.inflate(R.layout.item_version_group, viewGroup, false);
 
-        ((TextView) convertView).setText((String)getGroup(i));
+        ((TextView) convertView.findViewById(R.id.version_group_text)).setText((String)getGroup(i));
 
         return convertView;
     }
@@ -87,8 +87,8 @@ public class BTAVersionListAdapter extends BaseExpandableListAdapter implements 
     @Override
     public View getChildView(int i, int i1, boolean b, View convertView, ViewGroup viewGroup) {
         if(convertView == null)
-            convertView = mLayoutInflater.inflate(android.R.layout.simple_expandable_list_item_1, viewGroup, false);
-        ((TextView) convertView).setText(getChild(i,i1).versionName);
+            convertView = mLayoutInflater.inflate(R.layout.item_version_child, viewGroup, false);
+        ((TextView) convertView.findViewById(R.id.version_child_text)).setText(getChild(i,i1).versionName);
         return convertView;
     }
 

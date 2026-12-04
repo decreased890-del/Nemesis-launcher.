@@ -13,12 +13,13 @@ import android.view.animation.AccelerateDecelerateInterpolator;
 import android.widget.Button;
 import android.widget.TextView;
 
+import androidx.core.content.ContextCompat;
+
 import androidx.annotation.CallSuper;
 import androidx.annotation.LayoutRes;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.StringRes;
-import androidx.core.content.res.ResourcesCompat;
 
 import git.artdeell.mojo.R;
 
@@ -39,13 +40,16 @@ public abstract class SideDialogView {
     protected boolean mDisplaying = false;
 
     /* UI elements */
-    private Button mStartButton, mEndButton;
+    private Button mStartButton, mMiddleButton, mEndButton;
     private TextView mTitleTextview;
     private View mTitleDivider;
+    private View mButtonRow;
+    private CharSequence mTitleText;
 
     /* Data to store when the UI element has yet to be inflated */
-    private @StringRes int mStartButtonStringId, mEndButtonStringId, mTitleStringId;
-    private View.OnClickListener mStartButtonListener, mEndButtonListener;
+    private @StringRes int mStartButtonStringId, mMiddleButtonStringId, mEndButtonStringId, mTitleStringId;
+    private View.OnClickListener mStartButtonListener, mMiddleButtonListener, mEndButtonListener;
+    private boolean mStartButtonPrimary = true, mEndButtonPrimary = true;
 
 
     public SideDialogView(Context context, ViewGroup parent, @LayoutRes int layoutId) {
@@ -56,8 +60,13 @@ public abstract class SideDialogView {
 
     public void setTitle(@StringRes int textId) {
         mTitleStringId = textId;
+        setTitle(mParent.getContext().getString(textId));
+    }
+
+    public void setTitle(CharSequence title) {
+        mTitleText = title;
         if (mDialogLayout != null) {
-            mTitleTextview.setText(textId);
+            mTitleTextview.setText(title);
             mTitleTextview.setVisibility(View.VISIBLE);
             mTitleDivider.setVisibility(View.VISIBLE);
         }
@@ -69,16 +78,49 @@ public abstract class SideDialogView {
         if (mDialogLayout != null) setButton(mStartButton, textId, listener);
     }
 
+    public final void setMiddleButtonListener(@StringRes int textId, @Nullable View.OnClickListener listener) {
+        mMiddleButtonStringId = textId;
+        mMiddleButtonListener = listener;
+        if (mDialogLayout != null) setButton(mMiddleButton, textId, listener);
+    }
+
     public final void setEndButtonListener(@StringRes int textId, @Nullable View.OnClickListener listener) {
         mEndButtonStringId = textId;
         mEndButtonListener = listener;
         if (mDialogLayout != null) setButton(mEndButton, textId, listener);
     }
 
+    /** Chooses which of the outer buttons is the filled (primary) one. The middle one is always outlined. */
+    public final void setButtonStyles(boolean startPrimary, boolean endPrimary) {
+        mStartButtonPrimary = startPrimary;
+        mEndButtonPrimary = endPrimary;
+        if (mDialogLayout != null) applyButtonStyles();
+    }
+
+    private void applyButtonStyles() {
+        applyButtonStyle(mStartButton, mStartButtonPrimary);
+        applyButtonStyle(mEndButton, mEndButtonPrimary);
+    }
+
+    private void applyButtonStyle(Button button, boolean primary) {
+        button.setBackgroundResource(primary ? R.drawable.bg_pill_green : R.drawable.bg_pill_outline);
+        button.setTextColor(primary ? 0xFFFFFFFF
+                : ContextCompat.getColor(button.getContext(), R.color.ui_text));
+    }
+
     private void setButton(@NonNull Button button, @StringRes int textId, @Nullable View.OnClickListener listener) {
         button.setText(textId);
         button.setOnClickListener(listener);
         button.setVisibility(View.VISIBLE);
+        updateButtonRow();
+    }
+
+    private void updateButtonRow() {
+        if (mButtonRow == null) return;
+        boolean anyVisible = mStartButton.getVisibility() == View.VISIBLE
+                || mMiddleButton.getVisibility() == View.VISIBLE
+                || mEndButton.getVisibility() == View.VISIBLE;
+        mButtonRow.setVisibility(anyVisible ? View.VISIBLE : View.GONE);
     }
 
 
@@ -92,9 +134,11 @@ public abstract class SideDialogView {
         mDialogLayout = (ViewGroup) LayoutInflater.from(mParent.getContext()).inflate(R.layout.dialog_side_dialog, mParent, false);
         mScrollView = mDialogLayout.findViewById(R.id.side_dialog_scrollview);
         mStartButton = mDialogLayout.findViewById(R.id.side_dialog_start_button);
+        mMiddleButton = mDialogLayout.findViewById(R.id.side_dialog_middle_button);
         mEndButton = mDialogLayout.findViewById(R.id.side_dialog_end_button);
         mTitleTextview = mDialogLayout.findViewById(R.id.side_dialog_title_textview);
         mTitleDivider = mDialogLayout.findViewById(R.id.side_dialog_title_divider);
+        mButtonRow = mDialogLayout.findViewById(R.id.side_dialog_button_row);
 
         LayoutInflater.from(mParent.getContext()).inflate(mLayoutId, mScrollView, true);
         mDialogContent = mScrollView.getChildAt(0);
@@ -109,15 +153,17 @@ public abstract class SideDialogView {
         mDialogLayout.setTranslationZ(10);
 
         mDialogLayout.setVisibility(View.VISIBLE);
-        mDialogLayout.setBackground(ResourcesCompat.getDrawable(mDialogLayout.getResources(), R.drawable.background_control_editor, null));
 
-        //TODO offset better according to view width
+        // Off-screen until the first appear() call; the panel is narrower than this.
         mDialogLayout.setX(-mDialogLayout.getResources().getDimensionPixelOffset(R.dimen._280sdp));
 
         // Set up UI elements
-        if (mTitleStringId != 0) setTitle(mTitleStringId);
+        applyButtonStyles();
+        if (mTitleText != null) setTitle(mTitleText);
         if (mStartButtonStringId != 0) setStartButtonListener(mStartButtonStringId, mStartButtonListener);
+        if (mMiddleButtonStringId != 0) setMiddleButtonListener(mMiddleButtonStringId, mMiddleButtonListener);
         if (mEndButtonStringId != 0) setEndButtonListener(mEndButtonStringId, mEndButtonListener);
+        updateButtonRow();
     }
 
     /** Destroy the layout, cleanup variables */
@@ -138,7 +184,9 @@ public abstract class SideDialogView {
         mDialogContent = null;
         mTitleTextview = null;
         mTitleDivider = null;
+        mButtonRow = null;
         mStartButton = null;
+        mMiddleButton = null;
         mEndButton = null;
     }
 
@@ -159,9 +207,11 @@ public abstract class SideDialogView {
         mScrollView.post(()->{
             if(mDialogLayout == null) return;
             if(mSideDialogAnimator == null) throw new RuntimeException("Unexpected side animator state when dialog is inflated");
+            // Every control starts with the first property in view.
+            mScrollView.scrollTo(0, 0);
             if (fromRight) {
                 if (!mDisplaying || !isAtRight()) {
-                    mSideDialogAnimator.setFloatValues(parent.getWidth(), parent.getWidth() - mScrollView.getWidth() - mMargin);
+                    mSideDialogAnimator.setFloatValues(parent.getWidth(), parent.getWidth() - mDialogLayout.getWidth() - mMargin);
                     mSideDialogAnimator.start();
                     mDisplaying = true;
                 }

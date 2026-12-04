@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Launcher home geometry. Base values target a 360dp-high landscape phone;
+         values-sw600dp scales them up for tablets. -->
+    <dimen name="launcher_sidebar_width">191.7dp</dimen>
+    <dimen name="launcher_sidebar_padding">24.3dp</dimen>
+    <dimen name="launcher_logo_top">18.9dp</dimen>
+    <dimen name="launcher_logo_icon">23dp</dimen>
+    <dimen name="launcher_logo_text">23.4sp</dimen>
+    <dimen name="launcher_logo_sub_text">7.8sp</dimen>
+    <dimen name="launcher_nav_top">10.8dp</dimen>
+    <dimen name="launcher_nav_pill_width">131dp</dimen>
+    <dimen name="launcher_nav_pill_height">48.6dp</dimen>
+    <dimen name="launcher_nav_pill_radius">13.5dp</dimen>
+    <dimen name="launcher_nav_pill_gap">4.1dp</dimen>
+    <dimen name="launcher_nav_icon">21.6dp</dimen>
+    <dimen name="launcher_nav_text">13sp</dimen>
+    <dimen name="launcher_bed_width">59.4dp</dimen>
+    <dimen name="launcher_bed_height">52.6dp</dimen>
+    <dimen name="launcher_content_margin">21.6dp</dimen>
+    <dimen name="launcher_content_top">67.5dp</dimen>
+    <dimen name="launcher_tag_height">27dp</dimen>
+    <dimen name="launcher_tag_text">11.7sp</dimen>
+    <dimen name="launcher_title_text">32.5sp</dimen>
+    <dimen name="launcher_badge_text">11.7sp</dimen>
+    <dimen name="launcher_subtitle_text">14.3sp</dimen>
+    <dimen name="launcher_play_width">162dp</dimen>
+    <dimen name="launcher_play_height">40.5dp</dimen>
+    <dimen name="launcher_play_text">18.2sp</dimen>
+    <dimen name="launcher_stat_text">12.3sp</dimen>
+    <dimen name="launcher_stat_icon">23dp</dimen>
+    <dimen name="launcher_recent_title_text">16.9sp</dimen>
+    <dimen name="launcher_recent_card_width">302.4dp</dimen>
+    <dimen name="launcher_recent_card_height">67.5dp</dimen>
+    <dimen name="launcher_recent_thumb_width">63.5dp</dimen>
+    <dimen name="launcher_recent_thumb_height">50dp</dimen>
+    <dimen name="launcher_recent_name_text">14.3sp</dimen>
+    <dimen name="launcher_recent_meta_text">11.7sp</dimen>
+    <dimen name="launcher_plus_tile">62.1dp</dimen>
+    <dimen name="launcher_footer_text">11.7sp</dimen>
+    <dimen name="launcher_footer_bottom">18.9dp</dimen>
+    <dimen name="launcher_footer_cup_width">28.4dp</dimen>
+    <dimen name="launcher_footer_cup_height">24.3dp</dimen>
+    <dimen name="launcher_account_top">16.2dp</dimen>
+    <dimen name="launcher_account_end">24.3dp</dimen>
+</resources>

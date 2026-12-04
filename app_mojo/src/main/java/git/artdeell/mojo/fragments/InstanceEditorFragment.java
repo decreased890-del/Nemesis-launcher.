@@ -9,7 +9,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.ArrayAdapter;
 import android.widget.Button;
-import android.widget.CheckBox;
+import android.widget.CompoundButton;
 import android.widget.EditText;
 import android.widget.ImageView;
 import android.widget.Spinner;
@@ -45,12 +45,13 @@ public class InstanceEditorFragment extends Fragment implements CropperUtils.Cro
 
     private Instance mInstance;
     private String mSelectedControlLayout;
-    private Button mSaveButton, mDeleteButton, mControlSelectButton, mVersionSelectButton;
+    private View mSaveButton;
+    private Button mDeleteButton, mControlSelectButton, mVersionSelectButton;
     private Spinner mDefaultRuntime, mDefaultRenderer;
     private EditText mDefaultName, mDefaultJvmArgument;
     private TextView mDefaultVersion, mDefaultControl;
     private ImageView mInstanceIcon;
-    private CheckBox mSharedDataCheckbox;
+    private CompoundButton mSharedDataCheckbox;
     private int mRecommendedIconSize;
     private final ActivityResultLauncher<?> mCropperLauncher = CropperUtils.registerCropper(this, this);
 
@@ -80,9 +81,15 @@ public class InstanceEditorFragment extends Fragment implements CropperUtils.Cro
         List<String> renderList = new ArrayList<>(list.rendererDisplayNames.length + 1);
         renderList.addAll(Arrays.asList(list.rendererDisplayNames));
         renderList.add(view.getContext().getString(R.string.global_default));
-        mDefaultRenderer.setAdapter(new ArrayAdapter<>(view.getContext(), R.layout.item_simple_list_1, renderList));
+        ArrayAdapter<String> renderAdapter = new ArrayAdapter<>(view.getContext(),
+                R.layout.item_dropdown_value, renderList);
+        renderAdapter.setDropDownViewResource(R.layout.item_simple_list_1);
+        mDefaultRenderer.setAdapter(renderAdapter);
 
         // Set up behaviors
+        view.findViewById(R.id.editor_back).setOnClickListener(v ->
+                Tools.removeCurrentFragment(requireActivity()));
+
         mSaveButton.setOnClickListener(v -> {
             InstanceIconProvider.dropIcon(mInstance);
             save();
@@ -110,12 +117,8 @@ public class InstanceEditorFragment extends Fragment implements CropperUtils.Cro
             CropperUtils.startCropper(mCropperLauncher);
         });
 
-        mSharedDataCheckbox.setOnCheckedChangeListener((v,checked) ->{
-            mInstance.sharedData = checked;
-            int text = R.string.instance_shared_data_off;
-            if(checked) text = R.string.instance_shared_data_on;
-            mSharedDataCheckbox.setText(text);
-        });
+        mSharedDataCheckbox.setOnCheckedChangeListener((v,checked) ->
+                mInstance.sharedData = checked);
 
         Instance selectedInstance = Instances.loadSelectedInstance();
         Context context = view.getContext();
@@ -139,7 +142,8 @@ public class InstanceEditorFragment extends Fragment implements CropperUtils.Cro
     }
 
     private View.OnClickListener getVersionSelectListener() {
-        return v -> VersionSelectorDialog.open(v.getContext(), false, (id, snapshot)-> mDefaultVersion.setText(id));
+        return v -> VersionSelectorDialog.open(this, false, mDefaultVersion.getText().toString(),
+                (id, snapshot) -> mDefaultVersion.setText(id));
     }
 
     private static String nullToEmpty(String in) {

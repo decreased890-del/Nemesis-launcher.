@@ -6,7 +6,6 @@ import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.Rect;
-import android.graphics.RectF;
 import android.util.AttributeSet;
 import android.view.MotionEvent;
 import android.view.View;
@@ -17,10 +16,7 @@ import androidx.annotation.Nullable;
 
 import git.artdeell.mojo.Tools;
 
-import top.defaults.checkerboarddrawable.CheckerboardDrawable;
-
 public class CropperView extends View {
-    private final RectF mSelectionHighlight = new RectF();
     protected final Rect mSelectionRect = new Rect();
     public boolean horizontalLock, verticalLock;
     private float mLastTouchX, mLastTouchY;
@@ -29,7 +25,8 @@ public class CropperView extends View {
     private float mSelectionPadding;
     private float mAspectRatio = 1f; // w/h
     private int mLastTrackedPointer;
-    private Paint mSelectionPaint;
+    private Paint mSelectionPaint, mGridPaint, mScrimPaint, mHandleFillPaint, mHandleStrokePaint;
+    private float mHandleRadius;
     private CropperBehaviour mCropperBehaviour = CropperBehaviour.DUMMY;
 
     public CropperView(Context context) {
@@ -52,16 +49,35 @@ public class CropperView extends View {
     }
 
     protected void init() {
-        setBackground(new CheckerboardDrawable.Builder().build());
-        mSelectionPadding = Tools.dpToPx(24);
-        mHighlightThickness = Tools.dpToPx(3);
-        mSelectionPaint = new Paint();
-        mSelectionPaint.setColor(Color.DKGRAY);
+        setBackgroundColor(Color.WHITE);
+        mSelectionPadding = Tools.dpToPx(28);
+        mHighlightThickness = Tools.dpToPx(1.5f);
+        mHandleRadius = Tools.dpToPx(5);
+
+        // The selection frame sits on the inside edge of the selection, so that everything
+        // inside of it is exactly what gets cropped.
+        mSelectionPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        mSelectionPaint.setColor(0xFF24211D);
         mSelectionPaint.setStrokeWidth(mHighlightThickness);
-        // Divide the thickness by 2 since we will be needing only half of it for
-        // rect highlight correction.
-        mHighlightThickness /= 2;
         mSelectionPaint.setStyle(Paint.Style.STROKE);
+
+        mGridPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        mGridPaint.setColor(0x80FFFFFF);
+        mGridPaint.setStrokeWidth(Tools.dpToPx(1));
+        mGridPaint.setStyle(Paint.Style.STROKE);
+
+        // Washes out the part of the image that is not selected.
+        mScrimPaint = new Paint();
+        mScrimPaint.setColor(0xD9FFFFFF);
+
+        mHandleFillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        mHandleFillPaint.setColor(Color.WHITE);
+        mHandleFillPaint.setStyle(Paint.Style.FILL);
+
+        mHandleStrokePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        mHandleStrokePaint.setColor(0xFF24211D);
+        mHandleStrokePaint.setStrokeWidth(Tools.dpToPx(1.5f));
+        mHandleStrokePaint.setStyle(Paint.Style.STROKE);
     }
 
     @Override
@@ -138,7 +154,38 @@ public class CropperView extends View {
         canvas.save();
         mCropperBehaviour.drawPreHighlight(canvas);
         canvas.restore();
-        canvas.drawRect(mSelectionHighlight, mSelectionPaint);
+
+        int width = getWidth(), height = getHeight();
+        float left = mSelectionRect.left, top = mSelectionRect.top;
+        float right = mSelectionRect.right, bottom = mSelectionRect.bottom;
+
+        // Scrim around the selection
+        canvas.drawRect(0, 0, width, top, mScrimPaint);
+        canvas.drawRect(0, bottom, width, height, mScrimPaint);
+        canvas.drawRect(0, top, left, bottom, mScrimPaint);
+        canvas.drawRect(right, top, width, bottom, mScrimPaint);
+
+        // Rule-of-thirds grid
+        float thirdWidth = (right - left) / 3f, thirdHeight = (bottom - top) / 3f;
+        for (int i = 1; i < 3; i++) {
+            canvas.drawLine(left + thirdWidth * i, top, left + thirdWidth * i, bottom, mGridPaint);
+            canvas.drawLine(left, top + thirdHeight * i, right, top + thirdHeight * i, mGridPaint);
+        }
+
+        // Frame
+        float half = mHighlightThickness / 2f;
+        canvas.drawRect(left + half, top + half, right - half, bottom - half, mSelectionPaint);
+
+        // Corner handles
+        drawHandle(canvas, left, top);
+        drawHandle(canvas, right, top);
+        drawHandle(canvas, left, bottom);
+        drawHandle(canvas, right, bottom);
+    }
+
+    private void drawHandle(Canvas canvas, float x, float y) {
+        canvas.drawCircle(x, y, mHandleRadius, mHandleFillPaint);
+        canvas.drawCircle(x, y, mHandleRadius, mHandleStrokePaint);
     }
 
     @SuppressWarnings("ClickableViewAccessibility") // the view is not clickable
@@ -177,13 +224,6 @@ public class CropperView extends View {
         mSelectionRect.right = centerShiftX + targetWidth;
         mSelectionRect.bottom = centerShiftY + targetHeight;
         mCropperBehaviour.onSelectionRectUpdated();
-        // Adjust the selection highlight rectangle to be bigger than the selection area
-        // by the highlight thickness, to make sure that the entire inside of the selection highlight
-        // will fit into the image
-        mSelectionHighlight.left = mSelectionRect.left - mHighlightThickness;
-        mSelectionHighlight.top = mSelectionRect.top + mHighlightThickness;
-        mSelectionHighlight.right = mSelectionRect.right + mHighlightThickness;
-        mSelectionHighlight.bottom = mSelectionRect.bottom - mHighlightThickness;
     }
 
     @Override

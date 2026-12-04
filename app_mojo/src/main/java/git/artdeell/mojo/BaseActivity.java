@@ -11,6 +11,7 @@ import git.artdeell.mojo.utils.*;
 import static git.artdeell.mojo.prefs.LauncherPreferences.PREF_IGNORE_NOTCH;
 
 import git.artdeell.mojo.utils.LocaleUtils;
+import git.artdeell.mojo.prefs.LauncherPreferences;
 
 public abstract class BaseActivity extends AppCompatActivity {
 
@@ -21,6 +22,8 @@ public abstract class BaseActivity extends AppCompatActivity {
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        // The launcher has a single cinematic theme, the system dark mode must not swap its palette.
+        AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_NO);
         super.onCreate(savedInstanceState);
         LocaleUtils.setLocale(this);
         Tools.setInsetsMode(this, setFullscreen(), shouldIgnoreNotch());

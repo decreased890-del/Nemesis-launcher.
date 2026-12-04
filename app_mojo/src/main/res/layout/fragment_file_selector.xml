@@ -1,71 +1,89 @@
 <?xml version="1.0" encoding="utf-8"?>
-<androidx.constraintlayout.widget.ConstraintLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:app="http://schemas.android.com/apk/res-auto"
+<!-- "Select Folder" modal. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@drawable/bg_screen_panel"
-    android:padding="@dimen/padding_large">
+    android:background="@drawable/bg_scrim_dialog"
+    android:clickable="true"
+    android:focusable="true">
 
     <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:background="@drawable/bg_glass_card"
+        android:layout_width="300dp"
+        android:layout_height="236dp"
+        android:layout_gravity="center"
+        android:background="@drawable/bg_dialog_panel"
         android:orientation="vertical"
-        android:padding="@dimen/padding_large"
-        app:layout_constraintBottom_toTopOf="@id/file_selector_create_folder"
-        app:layout_constraintTop_toTopOf="parent">
+        android:padding="14dp">
 
         <TextView
             android:id="@+id/file_selector_title"
-            style="@style/Nemesis.SectionTitle"
+            style="@style/Nemesis.Ui.DialogTitle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center"
             android:text="@string/file_selector_title" />
 
         <TextView
             android:id="@+id/file_selector_current_path"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="@dimen/padding_moderate"
-            android:background="@drawable/bg_input_field"
+            android:layout_height="20dp"
+            android:layout_marginTop="8dp"
+            android:background="@drawable/bg_field"
             android:ellipsize="start"
             android:fontFamily="monospace"
-            android:padding="@dimen/padding_moderate"
+            android:gravity="center_vertical"
+            android:includeFontPadding="false"
+            android:paddingStart="8dp"
+            android:paddingEnd="8dp"
             android:singleLine="true"
-            android:textColor="@color/nemesis_amber"
-            android:textSize="@dimen/_11ssp"
+            android:textColor="@color/ui_green_text"
+            android:textSize="8.5sp"
             tools:text="/storage/emulated/0/games/Nemesis" />
 
         <com.kdt.pickafile.FileListView
             android:id="@+id/file_selector"
             android:layout_width="match_parent"
             android:layout_height="0dp"
-            android:layout_weight="1"
-            android:layout_marginTop="@dimen/padding_moderate"
-            android:background="@drawable/bg_input_field"
-            android:padding="@dimen/padding_small"
-            android:scrollbars="vertical" />
+            android:layout_marginTop="6dp"
+            android:layout_weight="1" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <androidx.appcompat.widget.AppCompatButton
+                android:id="@+id/file_selector_create_folder"
+                style="@style/Nemesis.Ui.Button.Outline"
+                android:layout_width="wrap_content"
+                android:layout_height="26dp"
+                android:text="@string/ui_folder_new"
+                android:textSize="9.5sp" />
+
+            <Space
+                android:layout_width="0dp"
+                android:layout_height="1dp"
+                android:layout_weight="1" />
+
+            <androidx.appcompat.widget.AppCompatButton
+                android:id="@+id/file_selector_cancel"
+                style="@style/Nemesis.Ui.Button.Outline"
+                android:layout_width="wrap_content"
+                android:layout_height="26dp"
+                android:text="@string/ui_cancel"
+                android:textSize="9.5sp" />
+
+            <androidx.appcompat.widget.AppCompatButton
+                android:id="@+id/file_selector_select_folder"
+                style="@style/Nemesis.Ui.Button"
+                android:layout_width="wrap_content"
+                android:layout_height="26dp"
+                android:layout_marginStart="6dp"
+                android:text="@string/global_select"
+                android:textSize="9.5sp" />
+        </LinearLayout>
     </LinearLayout>
-
-    <com.kdt.mcgui.MineButton
-        android:id="@+id/file_selector_create_folder"
-        android:layout_width="0dp"
-        android:layout_height="@dimen/_42sdp"
-        android:layout_marginTop="@dimen/padding_moderate"
-        android:layout_marginEnd="@dimen/padding_moderate"
-        android:text="@string/folder_fragment_create"
-        app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintEnd_toStartOf="@+id/file_selector_select_folder"
-        app:layout_constraintStart_toStartOf="parent" />
-
-    <com.kdt.mcgui.MineButton
-        android:id="@+id/file_selector_select_folder"
-        android:layout_width="0dp"
-        android:layout_height="@dimen/_42sdp"
-        android:layout_marginStart="@dimen/padding_moderate"
-        android:layout_marginTop="@dimen/padding_moderate"
-        android:text="@string/folder_fragment_select"
-        app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toEndOf="@id/file_selector_create_folder"
-        app:layout_constraintTop_toTopOf="@id/file_selector_create_folder" />
-</androidx.constraintlayout.widget.ConstraintLayout>
+</FrameLayout>

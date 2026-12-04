@@ -1,0 +1,95 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- "Login Successful" card shown after an account has been added. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="190dp"
+    android:layout_height="wrap_content"
+    android:background="@drawable/bg_dialog_panel"
+    android:gravity="center_horizontal"
+    android:orientation="vertical"
+    android:paddingStart="18dp"
+    android:paddingTop="18dp"
+    android:paddingEnd="18dp"
+    android:paddingBottom="12dp">
+
+    <ImageView
+        android:layout_width="40dp"
+        android:layout_height="40dp"
+        android:contentDescription="@null"
+        android:src="@drawable/ic_ui_check_circle"
+        android:tint="@color/nemesis_amber" />
+
+    <TextView
+        style="@style/Nemesis.Ui.DialogTitle"
+        android:layout_marginTop="8dp"
+        android:text="@string/ui_login_success_title" />
+
+    <LinearLayout
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="10dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <ImageView
+            android:id="@+id/login_success_avatar"
+            android:layout_width="22dp"
+            android:layout_height="22dp"
+            android:background="@drawable/bg_circle_grey"
+            android:contentDescription="@null"
+            android:scaleType="centerCrop"
+            android:src="@drawable/ic_ui_steve" />
+
+        <TextView
+            android:id="@+id/login_success_name"
+            style="@style/Nemesis.Ui.Body"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="7dp"
+            android:fontFamily="@font/inter_semibold"
+            android:textSize="10.5sp"
+            tools:text="Steve" />
+
+        <TextView
+            android:id="@+id/login_success_badge"
+            android:layout_width="wrap_content"
+            android:layout_height="15dp"
+            android:layout_marginStart="6dp"
+            android:background="@drawable/bg_badge_grey"
+            android:gravity="center"
+            android:includeFontPadding="false"
+            android:paddingStart="5dp"
+            android:paddingEnd="5dp"
+            android:textColor="@color/ui_text_secondary"
+            android:textSize="7.5sp"
+            tools:text="Microsoft" />
+    </LinearLayout>
+
+    <TextView
+        style="@style/Nemesis.Ui.Meta"
+        android:layout_marginTop="8dp"
+        android:text="@string/ui_login_success_ready" />
+
+    <androidx.appcompat.widget.AppCompatButton
+        android:id="@+id/login_success_continue"
+        style="@style/Nemesis.Ui.Button"
+        android:layout_width="match_parent"
+        android:layout_height="28dp"
+        android:layout_marginTop="12dp"
+        android:text="@string/ui_continue"
+        android:textSize="10.5sp" />
+
+    <TextView
+        android:id="@+id/login_success_add_another"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:background="?attr/selectableItemBackground"
+        android:clickable="true"
+        android:focusable="true"
+        android:includeFontPadding="false"
+        android:padding="4dp"
+        android:text="@string/ui_login_success_add_another"
+        android:textColor="@color/ui_text_secondary"
+        android:textSize="8.5sp" />
+</LinearLayout>

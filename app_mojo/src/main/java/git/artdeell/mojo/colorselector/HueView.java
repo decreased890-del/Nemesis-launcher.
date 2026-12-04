@@ -26,6 +26,7 @@ public class HueView extends View {
     private float mWidth;
     private float mHeight;
     private float mWidthThird;
+    private boolean mHorizontal;
     public HueView(Context context, @Nullable AttributeSet attrs) {
         super(context, attrs);
         blackPaint.setColor(Color.BLACK);
@@ -43,7 +44,7 @@ public class HueView extends View {
     @SuppressLint("ClickableViewAccessibility")
     @Override
     public boolean onTouchEvent(MotionEvent event) {
-        mSelectionHue = event.getY() * mHeightHueRatio;
+        mSelectionHue = (mHorizontal ? event.getX() : event.getY()) * mHeightHueRatio;
         invalidate();
         if(mHueSelectionListener != null) mHueSelectionListener.onHueSelected(mSelectionHue);
         return true;
@@ -53,15 +54,22 @@ public class HueView extends View {
     protected void onDraw(Canvas canvas) {
         canvas.drawBitmap(mGamma, 0, 0 ,null);
         float linePos = mSelectionHue * mHueHeightRatio;
-        canvas.drawLine(0, linePos , mWidthThird, linePos, blackPaint);
-        canvas.drawLine( mWidthThird * 2 ,linePos, mWidth, linePos, blackPaint);
+        if (mHorizontal) {
+            canvas.drawLine(linePos, 0, linePos, mWidthThird, blackPaint);
+            canvas.drawLine(linePos, mWidthThird * 2, linePos, mHeight, blackPaint);
+        } else {
+            canvas.drawLine(0, linePos, mWidthThird, linePos, blackPaint);
+            canvas.drawLine(mWidthThird * 2, linePos, mWidth, linePos, blackPaint);
+        }
     }
 
     @Override
     protected void onSizeChanged(int w, int h, int old_w, int old_h) {
         mWidth = w;
         mHeight = h;
-        mWidthThird = mWidth / 3;
+        // Wide views draw the hue from left to right, tall ones from top to bottom.
+        mHorizontal = w > h;
+        mWidthThird = (mHorizontal ? mHeight : mWidth) / 3;
         regenerateGammaBitmap();
     }
 
@@ -71,13 +79,18 @@ public class HueView extends View {
         mGamma = Bitmap.createBitmap(getWidth(), getHeight(), Bitmap.Config.ARGB_8888);
         Paint paint = new Paint();
         Canvas canvas = new Canvas(mGamma);
-        mHeightHueRatio = 360/ mHeight;
-        mHueHeightRatio = mHeight / 360;
+        float size = mHorizontal ? mWidth : mHeight;
+        mHeightHueRatio = 360 / size;
+        mHueHeightRatio = size / 360;
         float[] hsvFiller = new float[] {0, 1, 1};
-        for(float i = 0; i < mHeight; i++) {
+        for(float i = 0; i < size; i++) {
             hsvFiller[0] = i * mHeightHueRatio;
             paint.setColor(Color.HSVToColor(hsvFiller));
-            canvas.drawLine(0,i,mWidth, i,paint);
+            if (mHorizontal) {
+                canvas.drawLine(i, 0, i, mHeight, paint);
+            } else {
+                canvas.drawLine(0, i, mWidth, i, paint);
+            }
         }
     }
 }

@@ -20,7 +20,8 @@ public class MultiRTConfigDialog extends PackageSelector {
         RecyclerView.Adapter<?> adapter = mDialogView.getAdapter();
         if(adapter != null) adapter.notifyDataSetChanged();
     }
-    protected int getTitleRes() { return R.string.multirt_config_title; }
+    protected int getTitleRes() { return R.string.ui_runtime_title; }
+    protected int getSectionRes() { return R.string.ui_runtime_section; }
     protected int getPositiveButtonText() { return R.string.multirt_config_add; }
     protected int getNeutralButtonText() { return R.string.multirt_delete_runtime; }
     protected int getEditingButtonLabel() { return R.string.multirt_config_setdefault; }

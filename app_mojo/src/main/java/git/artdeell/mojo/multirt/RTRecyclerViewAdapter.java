@@ -27,7 +27,7 @@ public class RTRecyclerViewAdapter extends PackageAdapter<RTRecyclerViewAdapter.
     }
     protected RTViewHolder abstractHolder(View recyclableView) { return new RTViewHolder(recyclableView); }
     public int getItemCount() { return MultiRTUtils.getRuntimes().size(); }
-    public boolean isDefaultRuntime(Runtime rt) { return LauncherPreferences.PREF_DEFAULT_RUNTIME.equals(rt.name); }
+    public boolean isDefaultRuntime(Runtime rt) { return rt.name.equals(LauncherPreferences.PREF_DEFAULT_RUNTIME); }
 
     @SuppressLint("NotifyDataSetChanged") //not a problem, given the typical size of the list
     public void setDefault(Runtime rt){
@@ -39,6 +39,7 @@ public class RTRecyclerViewAdapter extends PackageAdapter<RTRecyclerViewAdapter.
     public class RTViewHolder extends AbstractHolder<Runtime> implements View.OnClickListener {
         Runtime mCurrentRuntime;
         int mCurrentPosition;
+        boolean mSelectable;
 
         public RTViewHolder(View itemView) {
             super(itemView);
@@ -47,8 +48,9 @@ public class RTRecyclerViewAdapter extends PackageAdapter<RTRecyclerViewAdapter.
 
         @SuppressLint("NotifyDataSetChanged") // same as all the other ones
         private void setupOnClickListeners(){
-            mSetDefaultButton.setOnClickListener(v -> {
-                if(mCurrentRuntime != null) {
+            // Tapping the row makes the runtime the default one.
+            itemView.setOnClickListener(v -> {
+                if(mCurrentRuntime != null && mSelectable) {
                     setDefault(mCurrentRuntime);
                     RTRecyclerViewAdapter.this.notifyDataSetChanged();
                 }
@@ -59,23 +61,21 @@ public class RTRecyclerViewAdapter extends PackageAdapter<RTRecyclerViewAdapter.
         public void bind(Runtime runtime, int pos) {
             mCurrentRuntime = runtime;
             mCurrentPosition = pos;
+            mDeleteButton.setVisibility(View.VISIBLE);
             if(runtime.versionString != null && Tools.DEVICE_ARCHITECTURE == Architecture.archAsInt(runtime.arch)) {
-                mNameTextView.setText(runtime.name
-                        .replace(".tar.xz", "")
-                        .replace("-", " "));
+                mNameTextView.setText(runtime.name.replace(".tar.xz", ""));
                 mExtraNameTextView.setText(runtime.versionString);
                 mExtraNameTextView.setTextColor(mDefaultColors);
 
-                updateButtonsVisibility();
-
-                boolean defaultRuntime = isDefaultRuntime(runtime);
-                mSetDefaultButton.setEnabled(!defaultRuntime);
-                mSetDefaultButton.setText(defaultRuntime ? R.string.multirt_config_setdefault_already:R.string.multirt_config_setdefault);
+                mSelectable = true;
+                setSelected(isDefaultRuntime(runtime));
                 return;
             }
 
+            mSelectable = false;
+            setSelected(false);
+
             // Problematic runtime moment, force propose deletion
-            mDeleteButton.setVisibility(View.VISIBLE);
             if(runtime.versionString == null){
                 mExtraNameTextView.setText(R.string.multirt_runtime_corrupt);
             }else{
@@ -83,12 +83,6 @@ public class RTRecyclerViewAdapter extends PackageAdapter<RTRecyclerViewAdapter.
             }
             mNameTextView.setText(runtime.name);
             mExtraNameTextView.setTextColor(Color.parseColor("#B3261E"));
-            mSetDefaultButton.setVisibility(View.GONE);
-        }
-
-        private void updateButtonsVisibility(){
-            mSetDefaultButton.setVisibility(isEditing() ? View.GONE : View.VISIBLE);
-            mDeleteButton.setVisibility(isEditing() ? View.VISIBLE : View.GONE);
         }
 
         @Override

@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- File row of the install log: name and status. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="15dp"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:paddingStart="6dp"
+    android:paddingEnd="6dp">
+
+    <TextView
+        android:id="@+id/file_name"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:ellipsize="middle"
+        android:fontFamily="monospace"
+        android:includeFontPadding="false"
+        android:maxLines="1"
+        android:textColor="@color/ui_text"
+        android:textSize="8sp"
+        tools:text="Downloaded better-mc-1.21.5.jar..." />
+
+    <FrameLayout
+        android:layout_width="10dp"
+        android:layout_height="10dp">
+
+        <ImageView
+            android:id="@+id/step_done"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:contentDescription="@null"
+            android:src="@drawable/ic_ui_check"
+            android:tint="@color/ui_green"
+            android:visibility="gone" />
+
+        <ProgressBar
+            android:id="@+id/step_active"
+            style="?android:attr/progressBarStyleSmall"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:indeterminate="true"
+            android:indeterminateTint="@color/ui_green"
+            android:visibility="gone" />
+
+        <View
+            android:id="@+id/step_pending"
+            android:layout_width="5dp"
+            android:layout_height="5dp"
+            android:layout_gravity="center"
+            android:background="@drawable/bg_circle_grey"
+            android:visibility="gone" />
+    </FrameLayout>
+</LinearLayout>

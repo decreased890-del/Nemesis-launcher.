@@ -1,37 +1,40 @@
 package git.artdeell.mojo.utils.profiles;
 
-import static git.artdeell.mojo.extra.ExtraCore.getValue;
+import android.os.Bundle;
 
-import android.content.Context;
-import android.view.LayoutInflater;
-import android.widget.ExpandableListView;
+import androidx.annotation.Nullable;
+import androidx.fragment.app.Fragment;
+import androidx.fragment.app.FragmentActivity;
+import androidx.fragment.app.FragmentManager;
 
-import androidx.appcompat.app.AlertDialog;
+import git.artdeell.mojo.Tools;
+import git.artdeell.mojo.fragments.VersionSelectorFragment;
 
-import git.artdeell.mojo.JVersionList;
-import git.artdeell.mojo.R;
-import git.artdeell.mojo.extra.ExtraConstants;
-
+/** Opens the full screen version picker and reports the chosen version back to the caller. */
 public class VersionSelectorDialog {
-    public static void open(Context context, boolean hideCustomVersions, VersionSelectorListener listener) {
-        AlertDialog.Builder builder = new AlertDialog.Builder(context);
-        ExpandableListView expandableListView = (ExpandableListView) LayoutInflater.from(context)
-                .inflate(R.layout.dialog_expendable_list_view , null);
-        JVersionList jVersionList = (JVersionList) getValue(ExtraConstants.RELEASE_TABLE);
-        JVersionList.Version[] versionArray;
-        if(jVersionList == null || jVersionList.versions == null) versionArray = new JVersionList.Version[0];
-        else versionArray = jVersionList.versions;
-        VersionListAdapter adapter = new VersionListAdapter(versionArray, hideCustomVersions, context);
+    private static int sRequestCounter;
 
-        expandableListView.setAdapter(adapter);
-        builder.setView(expandableListView);
-        AlertDialog dialog = builder.show();
+    /**
+     * @param fragment caller fragment, it stays in the back stack and receives the result
+     * @param hideCustomVersions hide versions that are only installed locally
+     * @param selectedId version id shown as selected, may be null
+     * @param listener called with the chosen version id
+     */
+    public static void open(Fragment fragment, boolean hideCustomVersions,
+                            @Nullable String selectedId, VersionSelectorListener listener) {
+        FragmentActivity activity = fragment.requireActivity();
+        FragmentManager manager = activity.getSupportFragmentManager();
+        if (manager.isStateSaved()) return;
+        String requestKey = "version_selector_" + (++sRequestCounter);
+        manager.setFragmentResultListener(requestKey, fragment, (key, bundle) ->
+                listener.onVersionSelected(bundle.getString(VersionSelectorFragment.RESULT_ID),
+                        bundle.getBoolean(VersionSelectorFragment.RESULT_SNAPSHOT)));
 
-        expandableListView.setOnChildClickListener((parent, v1, groupPosition, childPosition, id) -> {
-            String version = adapter.getChild(groupPosition, childPosition);
-            listener.onVersionSelected(version, adapter.isSnapshotSelected(groupPosition));
-            dialog.dismiss();
-            return true;
-        });
+        Bundle arguments = new Bundle(3);
+        arguments.putBoolean(VersionSelectorFragment.ARG_HIDE_CUSTOM, hideCustomVersions);
+        arguments.putString(VersionSelectorFragment.ARG_REQUEST_KEY, requestKey);
+        arguments.putString(VersionSelectorFragment.ARG_SELECTED, selectedId);
+        Tools.swapFragment(activity, VersionSelectorFragment.class,
+                VersionSelectorFragment.TAG, arguments);
     }
 }

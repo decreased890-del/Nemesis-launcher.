@@ -1,23 +1,21 @@
 package git.artdeell.mojo.prefs.screens;
 
-import android.app.Activity;
-import android.content.SharedPreferences;
-import android.content.pm.PackageManager;
 import android.os.Build;
 import android.os.Bundle;
+import android.view.LayoutInflater;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.LinearLayout;
 
 import androidx.activity.result.ActivityResultLauncher;
-import androidx.preference.ListPreference;
-import androidx.preference.Preference;
-import androidx.preference.SwitchPreferenceCompat;
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 
 import git.artdeell.mojo.BuildConfig;
 import git.artdeell.mojo.R;
-
 import git.artdeell.mojo.contracts.OpenDocumentWithExtension;
 import git.artdeell.mojo.game.renderer.RendererCache;
 import git.artdeell.mojo.game.renderer.extra.GLESProvider;
-import git.artdeell.mojo.prefs.CustomSeekBarPreference;
 import git.artdeell.mojo.prefs.LauncherPreferences;
 import git.artdeell.mojo.utils.GpuUtils;
 import git.artdeell.mojo.vulkan.DriverInstaller;
@@ -26,117 +24,111 @@ import git.artdeell.mojo.vulkan.driver.BuiltinDriver;
 import git.artdeell.mojo.vulkan.driver.Driver;
 import git.artdeell.mojo.vulkan.ui.DriverConfigDialog;
 
-/**
- * Fragment for any settings video related
- */
-public class LauncherPreferenceVideoFragment extends LauncherPreferenceFragment {
-    private Boolean hasAngle = null;
+/** Video tab of the settings screen. */
+public class LauncherPreferenceVideoFragment extends SettingsTabFragment {
 
     private DriverConfigDialog mDialogScreen;
+    private Row mDriverRow;
+
     private final ActivityResultLauncher<Object> mInstallDriver =
             registerForActivityResult(new OpenDocumentWithExtension("zip"), data -> {
-                if(data != null) DriverInstaller.installDriverFromUri(getContext(), data, this::openDriverDialog);
+                if (data != null) {
+                    DriverInstaller.installDriverFromUri(requireContext(), data, this::openDriverDialog);
+                }
             });
+
+    @Nullable
     @Override
-    public void onCreatePreferences(Bundle b, String str) {
-        addPreferencesFromResource(R.xml.pref_video);
+    public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container,
+                             @Nullable Bundle savedInstanceState) {
+        return inflater.inflate(R.layout.fragment_settings_video, container, false);
+    }
+
+    @Override
+    public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
+        super.onViewCreated(view, savedInstanceState);
+        LinearLayout rows = view.findViewById(R.id.settings_video_rows);
+
+        // Renderer
+        RendererCache renderers = RendererCache.getCompatibleRenderers(requireContext());
+        String[] rendererIds = renderers.rendererIds.toArray(new String[0]);
+        addDropdown(rows, R.string.ui_settings_renderer, renderers.rendererDisplayNames, rendererIds,
+                prefs().getString("renderer", "opengles2"), value -> {
+                    prefs().edit().putString("renderer", value).apply();
+                    reloadPreferences();
+                });
+
+        // Ignore notch
+        Row notch = addToggle(rows, R.string.ui_settings_ignore_notch, "ignoreNotch", false, null);
+        notch.setVisible(LauncherPreferences.hasNotch(requireActivity()));
+
+        // Resolution scale
         int resolution = (int) (LauncherPreferences.PREF_SCALE_FACTOR * 100);
-
-        CustomSeekBarPreference resolutionSeekbar = requirePreference("resolutionRatio",
-                CustomSeekBarPreference.class);
-        resolutionSeekbar.setSuffix(" %");
-
-        // #724 bug fix
-        if (resolution < 25) {
-            resolutionSeekbar.setValue(100);
-        } else {
-            resolutionSeekbar.setValue(resolution);
-        }
+        int resolutionMin = getResources().getInteger(R.integer.resolution_seekbar_min);
+        if (resolution < resolutionMin) resolution = 100; // #724 bug fix
+        addSlider(rows, R.string.ui_settings_resolution_scale, "resolutionRatio", resolutionMin, 100,
+                resolution, value -> value + "%");
 
         // Sustained performance is only available since Nougat
-        SwitchPreferenceCompat sustainedPerfSwitch = requirePreference("sustainedPerformance",
-                SwitchPreferenceCompat.class);
-        sustainedPerfSwitch.setVisible(Build.VERSION.SDK_INT >= Build.VERSION_CODES.N);
-        sustainedPerfSwitch.setChecked(LauncherPreferences.PREF_SUSTAINED_PERFORMANCE);
+        Row sustained = addToggle(rows, R.string.ui_settings_sustained_performance,
+                "sustainedPerformance", LauncherPreferences.PREF_SUSTAINED_PERFORMANCE, null);
+        sustained.setVisible(Build.VERSION.SDK_INT >= Build.VERSION_CODES.N);
 
-        requirePreference("alternate_surface", SwitchPreferenceCompat.class).setChecked(LauncherPreferences.PREF_USE_ALTERNATE_SURFACE);
-        requirePreference("force_vsync", SwitchPreferenceCompat.class).setChecked(LauncherPreferences.PREF_FORCE_VSYNC);
+        addToggle(rows, R.string.ui_settings_surface_view, "alternate_surface",
+                LauncherPreferences.PREF_USE_ALTERNATE_SURFACE, null);
+        addToggle(rows, R.string.ui_settings_force_vsync, "force_vsync",
+                LauncherPreferences.PREF_FORCE_VSYNC, null);
 
-        // Show ANGLE switch only if AnglePlugin is available
-        if(hasAngle == null) {
-            GLESProvider provider = GLESProvider.getGlesProvider(getContext(), true);
-            hasAngle = provider instanceof GLESProvider.ExternalAngleProvider || provider instanceof GLESProvider.SystemAngleProvider;
-        }
+        // Show the ANGLE switch only if the ANGLE plugin is available
+        GLESProvider provider = GLESProvider.getGlesProvider(requireContext(), true);
+        boolean hasAngle = provider instanceof GLESProvider.ExternalAngleProvider
+                || provider instanceof GLESProvider.SystemAngleProvider;
+        Row angle = addToggle(rows, R.string.ui_settings_use_angle, "use_angle",
+                LauncherPreferences.PREF_USE_ANGLE, null);
+        angle.setVisible(hasAngle);
 
-        SwitchPreferenceCompat angleSwitch = requirePreference("use_angle", SwitchPreferenceCompat.class);
-        angleSwitch.setVisible(hasAngle);
-        angleSwitch.setChecked(LauncherPreferences.PREF_USE_ANGLE);
-
-        ListPreference rendererListPreference = requirePreference("renderer",
-                ListPreference.class);
-        RendererCache list = RendererCache.getCompatibleRenderers(getContext());
-        rendererListPreference.setEntries(list.rendererDisplayNames);
-        rendererListPreference.setEntryValues(list.rendererIds.toArray(new String[0]));
-
-
-        Preference drivers = requirePreference("manageDrivers");
-        drivers.setOnPreferenceClickListener(pref -> {
-            openDriverDialog();
-            return true;
-        });
-        SwitchPreferenceCompat customVk = requirePreference("zinkPreferSystemDriver", SwitchPreferenceCompat.class);
+        // Vulkan drivers
         boolean gplay = BuildConfig.BUILD_TYPE.equals("gplay");
-        boolean isAdreno = GpuUtils.getGlInfo().isAdreno();
-        boolean hasSupport = DriverManager.isSupportedByDevice();
-        customVk.setVisible(hasSupport && (!gplay || isAdreno));
-        customVk.setChecked(LauncherPreferences.PREF_ZINK_PREFER_SYSTEM_DRIVER);
+        boolean supported = DriverManager.isSupportedByDevice();
+        Row systemDriver = addToggle(rows, R.string.ui_settings_system_vulkan_driver,
+                "zinkPreferSystemDriver", LauncherPreferences.PREF_ZINK_PREFER_SYSTEM_DRIVER,
+                this::updateDriverRow);
+        systemDriver.setVisible(supported && (!gplay || GpuUtils.getGlInfo().isAdreno()));
 
-        computeVisibility();
+        mDriverRow = addAction(rows, R.string.ui_settings_vulkan_driver, "", v -> openDriverDialog());
+        updateDriverRow();
     }
 
     @Override
     public void onResume() {
         super.onResume();
-        Activity activity = getActivity();
-        if(activity != null) {
-            requirePreference("ignoreNotch").setVisible(LauncherPreferences.hasNotch(activity));
-        }
+        updateDriverRow();
     }
 
-    @Override
-    public void onSharedPreferenceChanged(SharedPreferences p, String s) {
-        super.onSharedPreferenceChanged(p, s);
-        computeVisibility();
-    }
-
-    private void computeVisibility(){
-        requirePreference("force_vsync", SwitchPreferenceCompat.class)
-                .setVisible(LauncherPreferences.PREF_USE_ALTERNATE_SURFACE);
-        updateDriversPref();
-    }
-
-    private void openDriverDialog(){
-        if(mDialogScreen == null) {
-            mDialogScreen = new DriverConfigDialog();
-            mDialogScreen.prepare(getContext(), mInstallDriver);
-            mDialogScreen.onDismiss(this::updateDriversPref);
-        }
-        mDialogScreen.show();
-    }
-    private void updateDriversPref(){
-
-        Preference preference = requirePreference("manageDrivers");
-        boolean hasSupport = DriverManager.isSupportedByDevice();
+    private void updateDriverRow() {
+        if (mDriverRow == null) return;
         boolean gplay = BuildConfig.BUILD_TYPE.equals("gplay");
-        if(LauncherPreferences.PREF_ZINK_PREFER_SYSTEM_DRIVER || gplay || !hasSupport){
-            preference.setVisible(false);
+        if (LauncherPreferences.PREF_ZINK_PREFER_SYSTEM_DRIVER || gplay
+                || !DriverManager.isSupportedByDevice()) {
+            mDriverRow.setVisible(false);
             return;
         }
         Driver driver = DriverManager.getPreferredDriver();
-        if(driver instanceof BuiltinDriver)
-            preference.setSummary(BuiltinDriver.deviceHasDriver() ? R.string.driver_default_name : R.string.driver_config_pref_subtitle);
-        else
-            preference.setSummary(driver.getName());
-        preference.setVisible(true);
+        if (driver instanceof BuiltinDriver) {
+            mDriverRow.value.setText(BuiltinDriver.deviceHasDriver()
+                    ? R.string.driver_default_name : R.string.driver_config_pref_subtitle);
+        } else {
+            mDriverRow.value.setText(driver.getName());
+        }
+        mDriverRow.setVisible(true);
+    }
+
+    private void openDriverDialog() {
+        if (mDialogScreen == null) {
+            mDialogScreen = new DriverConfigDialog();
+            mDialogScreen.prepare(requireContext(), mInstallDriver);
+            mDialogScreen.onDismiss(this::updateDriverRow);
+        }
+        mDialogScreen.show();
     }
 }
