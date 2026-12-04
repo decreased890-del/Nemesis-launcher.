@@ -2,7 +2,7 @@
 
 <a href="./README.md">Readme in English</a>
 
-<img src="./app_mojo/src/main/assets/nemesislauncher.png" align="left" width="150" height="150" alt="Nemesis Launcher logo">
+<img src="./app/src/main/assets/nemesislauncher.png" align="left" width="150" height="150" alt="Nemesis Launcher logo">
 
 [![Android CI](https://github.com/decreased890-del/Nemesis-launcher./workflows/Android%20CI/badge.svg)](https://github.com/decreased890-del/Nemesis-launcher./actions)
 [![GitHub commit activity](https://img.shields.io/github/commit-activity/m/decreased890-del/Nemesis-launcher.)](https://github.com/decreased890-del/Nemesis-launcher./actions)
@@ -38,11 +38,11 @@
 ## Сборка  
 * Скомпилируйте лаунчер (все необходимые компоненты скачаются автоматически)
 ```
-./gradlew :app_mojo:assembleDebug
+./gradlew :app:assembleDebug
 ```
 При сборке на Windows:
 * Замените `./gradlew` на `.\gradlew.bat`
-* Убедитесь, что у вас стоит symlink `mojoexec`, `sdl`, `glfw` в `app_mojo/src/main/jni/`
+* Убедитесь, что у вас стоит symlink `mojoexec`, `sdl`, `glfw` в `app/src/main/jni/`
 
 ## Текущие планы
 - [x] Система инстансов на замену профилям версий

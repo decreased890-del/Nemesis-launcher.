@@ -1,15 +1,15 @@
 /.gradle
 /build
 /*/build
-app_mojo/src/main/assets/components/jre
-/app_mojo/src/main/assets/components/jre-new/
-/app_mojo/src/main/assets/components/jre-21/
+app/src/main/assets/components/jre
+/app/src/main/assets/components/jre-new/
+/app/src/main/assets/components/jre-21/
 local.properties
 .idea/
-app_mojo/.cxx/
+app/.cxx/
 .vs/
 /curseforge_key.txt
-/app_mojo/libs/ltw-release.aar
+/app/libs/ltw-release.aar
 
 # Rejected AI design explorations
 design_concepts/

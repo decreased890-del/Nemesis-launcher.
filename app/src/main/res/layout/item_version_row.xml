@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Row of the version list: icon, version id, type badge and release date. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="24dp"
+    android:layout_marginBottom="1dp"
+    android:background="@drawable/bg_instance_row"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:paddingStart="6dp"
+    android:paddingEnd="8dp">
+
+    <ImageView
+        android:layout_width="13dp"
+        android:layout_height="13dp"
+        android:contentDescription="@null"
+        android:scaleType="fitCenter"
+        android:src="@drawable/ic_ui_grass" />
+
+    <TextView
+        android:id="@+id/version_row_id"
+        style="@style/Nemesis.Ui.Body"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="8dp"
+        android:ellipsize="end"
+        android:fontFamily="@font/inter_semibold"
+        android:includeFontPadding="false"
+        android:maxLines="1"
+        android:textSize="10sp"
+        tools:text="1.21.5" />
+
+    <TextView
+        android:id="@+id/version_row_badge"
+        android:layout_width="wrap_content"
+        android:layout_height="14dp"
+        android:layout_marginStart="5dp"
+        android:background="@drawable/bg_badge_amber"
+        android:gravity="center"
+        android:includeFontPadding="false"
+        android:paddingStart="5dp"
+        android:paddingEnd="5dp"
+        android:textColor="@color/ui_green_text"
+        android:textSize="7.5sp"
+        android:visibility="gone"
+        tools:text="Latest Release"
+        tools:visibility="visible" />
+
+    <Space
+        android:layout_width="0dp"
+        android:layout_height="1dp"
+        android:layout_weight="1" />
+
+    <TextView
+        android:id="@+id/version_row_date"
+        style="@style/Nemesis.Ui.Body"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:includeFontPadding="false"
+        android:maxLines="1"
+        android:textColor="@color/ui_text_secondary"
+        android:textSize="8.5sp"
+        tools:text="June 20, 2024" />
+</LinearLayout>

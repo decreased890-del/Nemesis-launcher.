@@ -1,0 +1,97 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- "Select Version" modal: search, type chips and a scrollable list of Minecraft versions. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/bg_scrim_dialog"
+    android:clickable="true"
+    android:focusable="true">
+
+    <!--
+        Fixed size on both axes. The list has layout_weight=1, so the panel needs a real height:
+        wrap_content would collapse the list to nothing on a short screen.
+    -->
+    <LinearLayout
+        android:layout_width="460dp"
+        android:layout_height="440dp"
+        android:layout_gravity="center"
+        android:background="@drawable/bg_dialog_panel"
+        android:orientation="vertical"
+        android:padding="16dp">
+
+        <TextView
+            style="@style/Nemesis.Ui.DialogTitle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center"
+            android:text="@string/ui_select_version" />
+
+        <EditText
+            android:id="@+id/version_selector_search"
+            style="@style/Nemesis.Ui.Field"
+            android:layout_marginTop="10dp"
+            android:background="@drawable/bg_search"
+            android:drawableStart="@drawable/ic_ui_search_s"
+            android:drawablePadding="8dp"
+            android:hint="@string/ui_search_versions"
+            android:imeOptions="flagNoExtractUi"
+            android:inputType="text"
+            android:maxLines="1"
+            android:textSize="11sp"
+            tools:ignore="Autofill" />
+
+        <HorizontalScrollView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:clipToPadding="false"
+            android:scrollbars="none">
+
+            <LinearLayout
+                android:id="@+id/version_selector_chips"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal" />
+        </HorizontalScrollView>
+
+        <ListView
+            android:id="@+id/version_selector_list"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_marginTop="8dp"
+            android:layout_weight="1"
+            android:divider="@null"
+            android:dividerHeight="0dp"
+            android:paddingBottom="4dp"
+            android:clipToPadding="false"
+            android:scrollbars="vertical" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:gravity="end"
+            android:orientation="horizontal">
+
+            <androidx.appcompat.widget.AppCompatButton
+                android:id="@+id/version_selector_cancel"
+                style="@style/Nemesis.Ui.Button.Outline"
+                android:layout_width="0dp"
+                android:layout_height="30dp"
+                android:layout_marginEnd="8dp"
+                android:layout_weight="1"
+                android:text="@string/ui_cancel"
+                android:textSize="10.5sp" />
+
+            <androidx.appcompat.widget.AppCompatButton
+                android:id="@+id/version_selector_select"
+                style="@style/Nemesis.Ui.Button"
+                android:layout_width="0dp"
+                android:layout_height="30dp"
+                android:layout_weight="1"
+                android:text="@string/global_select"
+                android:textSize="10.5sp" />
+        </LinearLayout>
+    </LinearLayout>
+</FrameLayout>

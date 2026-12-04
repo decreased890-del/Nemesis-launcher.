@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Row of an anchored search menu: label, optional count and a check mark for the active one. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="30dp"
+    android:background="@drawable/bg_instance_row"
+    android:clickable="true"
+    android:focusable="true"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:paddingStart="9dp"
+    android:paddingEnd="7dp">
+
+    <TextView
+        android:id="@+id/search_menu_row_label"
+        style="@style/Nemesis.Ui.Body"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:ellipsize="end"
+        android:includeFontPadding="false"
+        android:maxLines="1"
+        android:textSize="10.5sp"
+        tools:text="Any version" />
+
+    <TextView
+        android:id="@+id/search_menu_row_count"
+        style="@style/Nemesis.Ui.Meta"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="6dp"
+        android:includeFontPadding="false"
+        android:textSize="8.5sp"
+        android:visibility="gone"
+        tools:text="48"
+        tools:visibility="visible" />
+
+    <ImageView
+        android:id="@+id/search_menu_row_check"
+        android:layout_width="13dp"
+        android:layout_height="13dp"
+        android:layout_marginStart="6dp"
+        android:contentDescription="@null"
+        android:src="@drawable/ic_ui_check"
+        android:tint="@color/nemesis_amber"
+        android:visibility="invisible" />
+</LinearLayout>
