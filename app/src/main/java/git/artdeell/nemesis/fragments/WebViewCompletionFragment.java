@@ -155,7 +155,7 @@ public abstract class WebViewCompletionFragment extends Fragment {
                     + "}"
                     + "var nodes=document.querySelectorAll('a,button,[role=button]');"
                     + "for(var j=0;j<nodes.length;j++){"
-                    + "var text=(nodes[j].innerText||nodes[j].textContent||'').trim().replace(/\s+/g,' ').toLowerCase();"
+                    + "var text=(nodes[j].innerText||nodes[j].textContent||'').trim().replace(/\\s+/g,' ').toLowerCase();"
                     + "if(text==='sign in'||text==='log in'){nodes[j].click();return;}"
                     + "}"
                     + "})();";
