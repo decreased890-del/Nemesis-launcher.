@@ -48,6 +48,7 @@ import git.artdeell.mojo.fragments.MainMenuFragment;
 import git.artdeell.mojo.fragments.MicrosoftLoginFragment;
 import git.artdeell.mojo.fragments.ProfileTypeSelectFragment;
 import git.artdeell.mojo.fragments.SearchModFragment;
+import git.artdeell.mojo.fragments.SkinLibraryFragment;
 import git.artdeell.mojo.fragments.SelectAuthFragment;
 import git.artdeell.mojo.instances.Instance;
 import git.artdeell.mojo.instances.InstanceInstaller;
@@ -458,9 +459,10 @@ public class LauncherActivity extends BaseActivity {
             if(getCurrentFragment() instanceof InstanceListFragment) return;
             swapNavFragment(InstanceListFragment.class, InstanceListFragment.TAG, null);
         });
-        // There is no skins screen in the launcher yet.
-        findViewById(R.id.nav_skins_button).setOnClickListener(v ->
-                Toast.makeText(this, R.string.home_skins_unavailable, Toast.LENGTH_SHORT).show());
+        findViewById(R.id.nav_skins_button).setOnClickListener(v -> {
+            if(getCurrentFragment() instanceof SkinLibraryFragment) return;
+            swapNavFragment(SkinLibraryFragment.class, SkinLibraryFragment.TAG, null);
+        });
         findViewById(R.id.nav_settings_button).setOnClickListener(mSettingsNavListener);
     }
 
@@ -538,6 +540,8 @@ public class LauncherActivity extends BaseActivity {
             activeId = R.id.nav_worlds_button;
         } else if(fragment instanceof SearchModFragment) {
             activeId = R.id.nav_discover_button;
+        } else if(fragment instanceof SkinLibraryFragment) {
+            activeId = R.id.nav_skins_button;
         }
         for(int id : NAV_BUTTON_IDS) {
             findViewById(id).setSelected(id == activeId);

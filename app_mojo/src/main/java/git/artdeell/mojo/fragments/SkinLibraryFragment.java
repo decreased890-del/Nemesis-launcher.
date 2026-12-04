@@ -1,0 +1,546 @@
+package git.artdeell.mojo.fragments;
+
+import android.content.Context;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.net.Uri;
+import android.os.Bundle;
+import android.view.LayoutInflater;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.EditText;
+import android.widget.ImageView;
+import android.widget.ProgressBar;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+import androidx.fragment.app.Fragment;
+import androidx.recyclerview.widget.GridLayoutManager;
+import androidx.recyclerview.widget.RecyclerView;
+
+import org.apache.commons.io.IOUtils;
+
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+import java.util.concurrent.Future;
+
+import git.artdeell.mojo.MojoApplication;
+import git.artdeell.mojo.R;
+import git.artdeell.mojo.Tools;
+import git.artdeell.mojo.authenticator.accounts.Account;
+import git.artdeell.mojo.authenticator.accounts.Accounts;
+import git.artdeell.mojo.modding.modpacks.imagecache.ImageReceiver;
+import git.artdeell.mojo.modding.modpacks.imagecache.ModIconCache;
+import git.artdeell.mojo.skins.KLauncherCapeProvider;
+import git.artdeell.mojo.skins.SkinApplier;
+import git.artdeell.mojo.skins.SkinHttp;
+import git.artdeell.mojo.skins.SkinItem;
+import git.artdeell.mojo.skins.SkinMcProvider;
+import git.artdeell.mojo.skins.SkinProvider;
+import git.artdeell.mojo.skins.SkinRenderer;
+import git.artdeell.mojo.utils.FileUtils;
+
+/** Skin library: community skins, imported skins and capes, applied to the selected account. */
+public class SkinLibraryFragment extends Fragment {
+    public static final String TAG = "SkinLibraryFragment";
+
+    private static final int TAB_SKINS = 0;
+    private static final int TAB_CAPES = 1;
+    private static final int[] TAB_IDS = {R.id.skins_tab_skins, R.id.skins_tab_capes};
+    private static final int[] SORT_IDS = {R.id.skins_sort_default, R.id.skins_sort_latest, R.id.skins_sort_popular};
+    private static final int[] SKIN_SORT_LABELS = {
+            R.string.skins_sort_default, R.string.skins_sort_latest, R.string.skins_sort_popular};
+    private static final int[] CAPE_SORT_LABELS = {
+            R.string.capes_category_animated, R.string.capes_category_hd, 0};
+    /** 72dp image + 2 * 7dp padding + 2 * 4dp margin */
+    private static final int CARD_WIDTH_DP = 94;
+    private static final int SKIN_IMAGE_HEIGHT_DP = 108;
+    private static final int CAPE_IMAGE_HEIGHT_DP = 54;
+
+    /** Shared by every instance so its download threads are not leaked */
+    private static final ModIconCache ICON_CACHE = new ModIconCache();
+
+    private final List<SkinItem> mItems = new ArrayList<>();
+    private final List<SkinItem> mImported = new ArrayList<>();
+    private int mTab = TAB_SKINS;
+    private int mSort = SkinProvider.SORT_DEFAULT;
+    private String mQuery = "";
+    private int mPage;
+    private boolean mLoading;
+    private boolean mLastPage;
+    private int mRequestToken;
+    private int mSpanCount = 3;
+    private Future<?> mLoadFuture;
+    private SkinItem mSelected;
+    private byte[] mSelectedTexture;
+    private boolean mSlim;
+    private ImageReceiver mPreviewReceiver;
+
+    private EditText mSearch;
+    private TextView mStatus;
+    private ProgressBar mProgress;
+    private RecyclerView mList;
+    private SkinAdapter mAdapter;
+    private View mImportButton;
+    private ImageView mPreviewImage;
+    private TextView mPreviewName;
+    private TextView mPreviewMeta;
+    private View mModelRow;
+    private TextView mModelClassic;
+    private TextView mModelSlim;
+    private View mApplyButton;
+    private View mOpenPageButton;
+    private TextView mNote;
+
+    private final ActivityResultLauncher<String> mImportLauncher = registerForActivityResult(
+            new ActivityResultContracts.GetContent(), this::importSkin);
+
+    public SkinLibraryFragment() {
+        super(R.layout.fragment_skins);
+    }
+
+    @Override
+    public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
+        super.onViewCreated(view, savedInstanceState);
+        mSearch = view.findViewById(R.id.skins_search);
+        mStatus = view.findViewById(R.id.skins_status);
+        mProgress = view.findViewById(R.id.skins_progress);
+        mList = view.findViewById(R.id.skins_list);
+        mImportButton = view.findViewById(R.id.skins_import);
+        mPreviewImage = view.findViewById(R.id.skins_preview_image);
+        mPreviewName = view.findViewById(R.id.skins_preview_name);
+        mPreviewMeta = view.findViewById(R.id.skins_preview_meta);
+        mModelRow = view.findViewById(R.id.skins_model_row);
+        mModelClassic = view.findViewById(R.id.skins_model_classic);
+        mModelSlim = view.findViewById(R.id.skins_model_slim);
+        mApplyButton = view.findViewById(R.id.skins_apply);
+        mOpenPageButton = view.findViewById(R.id.skins_open_page);
+        mNote = view.findViewById(R.id.skins_note);
+
+        mAdapter = new SkinAdapter();
+        mList.setLayoutManager(new GridLayoutManager(requireContext(), mSpanCount));
+        mList.setAdapter(mAdapter);
+        mList.addOnScrollListener(new RecyclerView.OnScrollListener() {
+            @Override
+            public void onScrolled(@NonNull RecyclerView recyclerView, int dx, int dy) {
+                if (dy > 0 && !recyclerView.canScrollVertically(1)) loadPage(mPage + 1);
+            }
+        });
+        // Fit as many cards as the list allows
+        mList.getViewTreeObserver().addOnGlobalLayoutListener(new android.view.ViewTreeObserver.OnGlobalLayoutListener() {
+            @Override
+            public void onGlobalLayout() {
+                if (!isAdded()) return;
+                int span = Math.max(1, mList.getWidth() / dp(CARD_WIDTH_DP));
+                if (span == mSpanCount) return;
+                mSpanCount = span;
+                mList.setLayoutManager(new GridLayoutManager(requireContext(), mSpanCount));
+            }
+        });
+
+        for (int i = 0; i < TAB_IDS.length; i++) {
+            final int tab = i;
+            view.findViewById(TAB_IDS[i]).setOnClickListener(v -> selectTab(tab));
+        }
+        for (int i = 0; i < SORT_IDS.length; i++) {
+            final int sort = i;
+            view.findViewById(SORT_IDS[i]).setOnClickListener(v -> {
+                if (mSort == sort) return;
+                mSort = sort;
+                updateSortChips();
+                reload();
+            });
+        }
+        mSearch.setOnEditorActionListener((v, actionId, event) -> {
+            mQuery = mSearch.getText().toString();
+            reload();
+            mSearch.clearFocus();
+            return false;
+        });
+        mImportButton.setOnClickListener(v -> mImportLauncher.launch("image/png"));
+        mModelClassic.setOnClickListener(v -> setSlim(false));
+        mModelSlim.setOnClickListener(v -> setSlim(true));
+        mApplyButton.setOnClickListener(v -> apply());
+        mOpenPageButton.setOnClickListener(v -> {
+            if (mSelected == null || mSelected.pageUrl == null) return;
+            try {
+                startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW,
+                        Uri.parse(mSelected.pageUrl)));
+            } catch (Exception e) {
+                Tools.showErrorRemote(e);
+            }
+        });
+
+        loadAccountNote();
+        selectTab(TAB_SKINS);
+    }
+
+    private int dp(int value) {
+        return (int) (value * getResources().getDisplayMetrics().density + 0.5f);
+    }
+
+    /** Tells which account the skin will be applied to, and what that account allows. */
+    private void loadAccountNote() {
+        MojoApplication.sExecutorService.execute(() -> {
+            Account account = Accounts.getCurrent();
+            final String note;
+            note = account == null
+                    ? getString(R.string.skins_no_account)
+                    : getString(R.string.skins_applying_to, account.username);
+            Tools.runOnUiThread(() -> {
+                if (!isAdded()) return;
+                mNote.setText(note);
+                mNote.setVisibility(View.VISIBLE);
+            });
+        });
+    }
+
+    private void selectTab(int tab) {
+        mTab = tab;
+        for (int i = 0; i < TAB_IDS.length; i++) requireView().findViewById(TAB_IDS[i]).setSelected(i == tab);
+        boolean skins = tab == TAB_SKINS;
+        mSearch.setVisibility(skins ? View.VISIBLE : View.GONE);
+        mImportButton.setVisibility(skins ? View.VISIBLE : View.GONE);
+        if (!skins) mQuery = "";
+        mSort = SkinProvider.SORT_DEFAULT;
+        updateSortChips();
+        reload();
+    }
+
+    private void updateSortChips() {
+        int[] labels = mTab == TAB_SKINS ? SKIN_SORT_LABELS : CAPE_SORT_LABELS;
+        for (int i = 0; i < SORT_IDS.length; i++) {
+            TextView chip = requireView().findViewById(SORT_IDS[i]);
+            chip.setVisibility(labels[i] == 0 ? View.GONE : View.VISIBLE);
+            if (labels[i] != 0) chip.setText(labels[i]);
+            chip.setSelected(i == mSort);
+        }
+    }
+
+    private void reload() {
+        mRequestToken++;
+        if (mLoadFuture != null) mLoadFuture.cancel(true);
+        mLoadFuture = null;
+        mLoading = false;
+        mLastPage = false;
+        mPage = 0;
+        mItems.clear();
+        if (mTab == TAB_SKINS) mItems.addAll(mImported);
+        mAdapter.notifyDataSetChanged();
+        select(null);
+        loadPage(1);
+    }
+
+    private void loadPage(int page) {
+        if (mLoading || mLastPage) return;
+        mLoading = true;
+        if (page == 1) {
+            mProgress.setVisibility(View.VISIBLE);
+            mStatus.setVisibility(View.GONE);
+        }
+        final SkinProvider provider = mTab == TAB_SKINS
+                ? new SkinMcProvider()
+                : new KLauncherCapeProvider(mSort == SkinProvider.SORT_LATEST
+                        ? KLauncherCapeProvider.CATEGORY_HD : KLauncherCapeProvider.CATEGORY_ANIMATED);
+        final String query = mQuery;
+        final int sort = mSort;
+        final int token = mRequestToken;
+        mLoadFuture = MojoApplication.sExecutorService.submit(() -> {
+            List<SkinItem> result = null;
+            try {
+                result = provider.load(page, query, sort);
+            } catch (Exception e) {
+                e.printStackTrace();
+            }
+            final List<SkinItem> loaded = result;
+            Tools.runOnUiThread(() -> {
+                if (!isAdded() || token != mRequestToken) return;
+                mLoading = false;
+                mLoadFuture = null;
+                mProgress.setVisibility(View.GONE);
+                if (loaded == null) {
+                    if (page == 1) showStatus(R.string.skins_error, true);
+                    return;
+                }
+                if (loaded.isEmpty()) {
+                    mLastPage = true;
+                    if (page == 1 && mItems.isEmpty()) showStatus(R.string.skins_no_result, false);
+                    return;
+                }
+                mPage = page;
+                mItems.addAll(loaded);
+                mAdapter.notifyDataSetChanged();
+            });
+        });
+    }
+
+    private void showStatus(int message, boolean error) {
+        mStatus.setText(message);
+        mStatus.setTextColor(getResources().getColor(error ? R.color.ui_danger : R.color.ui_text_secondary));
+        mStatus.setVisibility(View.VISIBLE);
+    }
+
+    private void select(SkinItem item) {
+        mSelected = item;
+        mSelectedTexture = null;
+        mAdapter.notifyDataSetChanged();
+        updatePreview();
+    }
+
+    private void updatePreview() {
+        SkinItem item = mSelected;
+        if (mPreviewReceiver != null) {
+            ICON_CACHE.cancelImage(mPreviewReceiver);
+            mPreviewReceiver = null;
+        }
+        mPreviewImage.setImageDrawable(null);
+        mPreviewImage.setTag(null);
+        mApplyButton.setEnabled(false);
+        if (item == null) {
+            mPreviewName.setText(R.string.skins_select_hint);
+            mPreviewMeta.setVisibility(View.GONE);
+            mModelRow.setVisibility(View.GONE);
+            mOpenPageButton.setVisibility(View.GONE);
+            return;
+        }
+        mPreviewName.setText(item.name == null ? getString(R.string.skins_unnamed) : item.name);
+        mPreviewMeta.setText(item.meta == null ? "" : item.meta);
+        mPreviewMeta.setVisibility(item.meta == null ? View.GONE : View.VISIBLE);
+        mModelRow.setVisibility(item.cape ? View.GONE : View.VISIBLE);
+        mOpenPageButton.setVisibility(item.pageUrl == null ? View.GONE : View.VISIBLE);
+        updateModelChips();
+
+        if (item.localFile != null) {
+            showLocalPreview(item);
+        } else {
+            mPreviewReceiver = bitmap -> {
+                mPreviewReceiver = null;
+                if (bitmap != null && mSelected == item) mPreviewImage.setImageBitmap(bitmap);
+            };
+            ICON_CACHE.getImage(mPreviewReceiver, item.getCacheTag(), item.previewUrl);
+        }
+        loadTexture(item);
+    }
+
+    /** Imported skins have no preview image, it is drawn from the texture itself. */
+    private void showLocalPreview(SkinItem item) {
+        final Object tag = new Object();
+        mPreviewImage.setTag(tag);
+        MojoApplication.sExecutorService.execute(() -> {
+            Bitmap preview = null;
+            try {
+                Bitmap texture = BitmapFactory.decodeFile(item.localFile.getAbsolutePath());
+                if (texture != null) {
+                    preview = SkinRenderer.renderFront(texture, dp(SKIN_IMAGE_HEIGHT_DP * 2));
+                    texture.recycle();
+                }
+            } catch (RuntimeException e) {
+                e.printStackTrace();
+            }
+            final Bitmap result = preview;
+            Tools.runOnUiThread(() -> {
+                if (result != null && mPreviewImage.getTag() == tag) mPreviewImage.setImageBitmap(result);
+            });
+        });
+    }
+
+    private void loadTexture(SkinItem item) {
+        MojoApplication.sExecutorService.execute(() -> {
+            byte[] bytes = null;
+            try {
+                if (item.localFile != null) {
+                    try (InputStream inputStream = new java.io.FileInputStream(item.localFile)) {
+                        bytes = IOUtils.toByteArray(inputStream);
+                    }
+                } else {
+                    bytes = SkinHttp.getTexture(item.textureUrls, item.cape);
+                }
+            } catch (IOException | RuntimeException e) {
+                e.printStackTrace();
+            }
+            final byte[] result = bytes;
+            Tools.runOnUiThread(() -> {
+                if (!isAdded() || mSelected != item) return;
+                if (result == null) {
+                    toast(getString(R.string.skins_texture_failed), true);
+                    return;
+                }
+                mSelectedTexture = result;
+                if (!item.cape) {
+                    Bitmap bitmap = BitmapFactory.decodeByteArray(result, 0, result.length);
+                    if (bitmap != null) {
+                        mSlim = SkinRenderer.isSlim(bitmap);
+                        bitmap.recycle();
+                        updateModelChips();
+                    }
+                }
+                mApplyButton.setEnabled(true);
+            });
+        });
+    }
+
+    private void setSlim(boolean slim) {
+        mSlim = slim;
+        updateModelChips();
+    }
+
+    private void updateModelChips() {
+        mModelClassic.setSelected(!mSlim);
+        mModelSlim.setSelected(mSlim);
+    }
+
+    private void apply() {
+        final SkinItem item = mSelected;
+        final byte[] texture = mSelectedTexture;
+        if (item == null || texture == null) return;
+        mApplyButton.setEnabled(false);
+        SkinApplier.apply(requireContext(), texture, mSlim, item.cape, (success, message, accountName) -> {
+            if (!isAdded()) return;
+            if (message != 0) {
+                toast(accountName == null ? getString(message) : getString(message, accountName), !success);
+            }
+            if (success || message != 0) mApplyButton.setEnabled(true);
+            loadAccountNote();
+        });
+    }
+
+    private void toast(String message, boolean longToast) {
+        if (!isAdded()) return;
+        Toast.makeText(requireContext(), message, longToast ? Toast.LENGTH_LONG : Toast.LENGTH_SHORT).show();
+    }
+
+    private void importSkin(Uri uri) {
+        if (uri == null) return;
+        Context context = requireContext().getApplicationContext();
+        MojoApplication.sExecutorService.execute(() -> {
+            try (InputStream inputStream = context.getContentResolver().openInputStream(uri)) {
+                if (inputStream == null) return;
+                byte[] bytes = IOUtils.toByteArray(inputStream);
+                Bitmap bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.length);
+                if (bitmap == null || !SkinRenderer.isValidSkin(bitmap)) {
+                    bitmap.recycle();
+                    Tools.runOnUiThread(() -> toast(getString(R.string.skins_invalid_file), true));
+                    return;
+                }
+                bitmap.recycle();
+                File directory = new File(Tools.DIR_CACHE, "imported_skins");
+                FileUtils.ensureDirectory(directory);
+                File file = new File(directory, UUID.randomUUID() + ".png");
+                try (FileOutputStream outputStream = new FileOutputStream(file)) {
+                    outputStream.write(bytes);
+                }
+                String name = Tools.getFileName(context, uri);
+                if (name != null) name = FileUtils.removeExtension(name);
+                final SkinItem item = new SkinItem(file.getName(), name, null, null, false,
+                        SkinItem.SOURCE_IMPORTED, null);
+                item.localFile = file;
+                item.meta = getString(R.string.skins_imported);
+                Tools.runOnUiThread(() -> {
+                    if (!isAdded()) return;
+                    mImported.add(0, item);
+                    if (mTab == TAB_SKINS) {
+                        mItems.add(0, item);
+                        select(item);
+                    }
+                });
+            } catch (IOException | RuntimeException e) {
+                Tools.showErrorRemote(e);
+            }
+        });
+    }
+
+    @Override
+    public void onDestroyView() {
+        super.onDestroyView();
+        if (mPreviewReceiver != null) ICON_CACHE.cancelImage(mPreviewReceiver);
+        mPreviewReceiver = null;
+        if (mLoadFuture != null) mLoadFuture.cancel(true);
+        mLoadFuture = null;
+        mLoading = false;
+        mRequestToken++;
+    }
+
+    private class SkinAdapter extends RecyclerView.Adapter<SkinAdapter.Holder> {
+
+        @NonNull
+        @Override
+        public Holder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
+            return new Holder(LayoutInflater.from(parent.getContext())
+                    .inflate(R.layout.item_skin, parent, false));
+        }
+
+        @Override
+        public void onBindViewHolder(@NonNull Holder holder, int position) {
+            holder.bind(mItems.get(position));
+        }
+
+        @Override
+        public int getItemCount() {
+            return mItems.size();
+        }
+
+        class Holder extends RecyclerView.ViewHolder {
+            private final ImageView mImage;
+            private final TextView mName;
+            private ImageReceiver mReceiver;
+
+            Holder(View view) {
+                super(view);
+                mImage = view.findViewById(R.id.skin_item_image);
+                mName = view.findViewById(R.id.skin_item_name);
+                view.setOnClickListener(v -> {
+                    int position = getBindingAdapterPosition();
+                    if (position != RecyclerView.NO_POSITION) select(mItems.get(position));
+                });
+            }
+
+            void bind(SkinItem item) {
+                if (mReceiver != null) {
+                    ICON_CACHE.cancelImage(mReceiver);
+                    mReceiver = null;
+                }
+                mImage.setImageDrawable(null);
+                ViewGroup.LayoutParams params = mImage.getLayoutParams();
+                params.height = dp(item.cape ? CAPE_IMAGE_HEIGHT_DP : SKIN_IMAGE_HEIGHT_DP);
+                mImage.setLayoutParams(params);
+                mName.setText(item.name == null ? getString(R.string.skins_unnamed) : item.name);
+                itemView.setSelected(item == mSelected);
+                if (item.localFile != null) {
+                    final Object tag = new Object();
+                    mImage.setTag(tag);
+                    MojoApplication.sExecutorService.execute(() -> {
+                        Bitmap preview = null;
+                        try {
+                            Bitmap texture = BitmapFactory.decodeFile(item.localFile.getAbsolutePath());
+                            if (texture != null) {
+                                preview = SkinRenderer.renderFront(texture, dp(SKIN_IMAGE_HEIGHT_DP * 2));
+                                texture.recycle();
+                            }
+                        } catch (RuntimeException e) {
+                            e.printStackTrace();
+                        }
+                        final Bitmap result = preview;
+                        Tools.runOnUiThread(() -> {
+                            if (result != null && mImage.getTag() == tag) mImage.setImageBitmap(result);
+                        });
+                    });
+                } else {
+                    mReceiver = bitmap -> {
+                        mReceiver = null;
+                        if (bitmap != null) mImage.setImageBitmap(bitmap);
+                    };
+                    ICON_CACHE.getImage(mReceiver, item.getCacheTag(), item.previewUrl);
+                }
+            }
+        }
+    }
+}
