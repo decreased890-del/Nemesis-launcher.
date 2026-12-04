@@ -13,6 +13,7 @@ import android.view.ViewGroup;
 import android.widget.AdapterView;
 import android.widget.ArrayAdapter;
 import android.widget.EditText;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.SeekBar;
 import android.widget.Spinner;
@@ -170,8 +171,13 @@ public class LauncherPreferenceJavaFragment extends SettingsTabFragment {
 
         mRuntimeCards.removeAllViews();
         LayoutInflater inflater = LayoutInflater.from(requireContext());
-        for (Runtime runtime : runtimes) {
+        for (int i = 0; i < runtimes.size(); i++) {
+            Runtime runtime = runtimes.get(i);
             View card = inflater.inflate(R.layout.item_settings_runtime, mRuntimeCards, false);
+            // The runtime picked in the drop-down above is the one that is marked here.
+            ImageView check = card.findViewById(R.id.runtime_check);
+            check.setImageResource(R.drawable.ic_ui_check_circle);
+            check.setVisibility(i + 1 == selectedIndex ? View.VISIBLE : View.INVISIBLE);
             ((TextView) card.findViewById(R.id.runtime_name)).setText(runtime.name);
             TextView version = card.findViewById(R.id.runtime_version);
             if (runtime.versionString == null || runtime.versionString.isEmpty()) {
