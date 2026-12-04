@@ -1,18 +1,18 @@
 package git.artdeell.mojo.skins;
 
 import android.content.Context;
+import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.util.AttributeSet;
 
 import androidx.annotation.Nullable;
-import androidx.appcompat.widget.AppCompatImageView;
 
 /**
  * Shows a cape: a plain texture stays still, a sprite sheet is played frame by frame so animated
  * capes move in the library just like they do in game.
  */
-public class CapePreviewView extends AppCompatImageView {
+public class CapePreviewView extends android.widget.ImageView {
     private static final long DEFAULT_FRAME_MILLIS = 66;
 
     private Bitmap[] mFrames;

@@ -9,8 +9,8 @@ public class Wallpaper {
     public final String thumbUrl;
     /** Full quality still image (1920x1080), used as the downloaded background */
     public final String stillUrl;
-    /** Mp4 of the live wallpaper, when the site offers one */
-    public final String videoUrl;
+    /** Mp4 of the live wallpaper, when the site offers one; filled in from the detail page */
+    public String videoUrl;
     /** Page of the wallpaper on wallsflow.com */
     public final String pageUrl;
     /** Publisher of the wallpaper */
