@@ -11,6 +11,7 @@ import git.artdeell.mojo.utils.*;
 import static git.artdeell.mojo.prefs.LauncherPreferences.PREF_IGNORE_NOTCH;
 
 import git.artdeell.mojo.utils.LocaleUtils;
+import git.artdeell.mojo.prefs.LauncherPreferences;
 
 public abstract class BaseActivity extends AppCompatActivity {
 
@@ -21,6 +22,9 @@ public abstract class BaseActivity extends AppCompatActivity {
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        AppCompatDelegate.setDefaultNightMode(LauncherPreferences.DEFAULT_PREF.getBoolean("darkTheme", false)
+                ? AppCompatDelegate.MODE_NIGHT_YES
+                : AppCompatDelegate.MODE_NIGHT_NO);
         super.onCreate(savedInstanceState);
         LocaleUtils.setLocale(this);
         Tools.setInsetsMode(this, setFullscreen(), shouldIgnoreNotch());

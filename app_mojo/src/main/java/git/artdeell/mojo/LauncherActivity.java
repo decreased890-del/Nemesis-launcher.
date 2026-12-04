@@ -5,11 +5,13 @@ import android.app.NotificationManager;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.content.res.Configuration;
 import android.graphics.Typeface;
 import android.os.Build;
 import android.os.Bundle;
 import android.system.Os;
 import android.view.View;
+import android.widget.ImageButton;
 import android.widget.ImageView;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -18,6 +20,9 @@ import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AlertDialog;
+import androidx.appcompat.app.AppCompatDelegate;
+import androidx.constraintlayout.widget.ConstraintLayout;
+import androidx.constraintlayout.widget.ConstraintSet;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
 import androidx.core.content.res.ResourcesCompat;
@@ -28,6 +33,7 @@ import androidx.fragment.app.Fragment;
 import androidx.fragment.app.FragmentContainerView;
 import androidx.fragment.app.FragmentManager;
 
+import com.kdt.mcgui.AccountSpinner;
 import com.kdt.mcgui.ProgressLayout;
 
 import git.artdeell.mojo.authenticator.accounts.Accounts;
@@ -68,7 +74,7 @@ public class LauncherActivity extends BaseActivity {
     /* Sidebar destinations, in display order */
     private static final int[] NAV_BUTTON_IDS = {
             R.id.nav_home_button, R.id.nav_discover_button, R.id.nav_worlds_button,
-            R.id.nav_mods_button, R.id.nav_skins_button, R.id.nav_settings_button
+            R.id.nav_skins_button, R.id.nav_settings_button
     };
 
     /* Entries of the "more than a launcher" quick actions dialog */
@@ -85,6 +91,8 @@ public class LauncherActivity extends BaseActivity {
             });
 
     private FragmentContainerView mFragmentView;
+    private AccountSpinner mAccountSpinner;
+    private View mFooter, mMoreButton, mThemeButton, mPlayFab;
     private ImageView mBackgroundArt;
     private View mBackgroundScrim;
     private ProgressLayout mProgressLayout;
@@ -98,6 +106,7 @@ public class LauncherActivity extends BaseActivity {
         public void onFragmentResumed(@NonNull FragmentManager fm, @NonNull Fragment f) {
             boolean isHome = f instanceof MainMenuFragment;
             updateNavSelection(f);
+            updateChrome(isHome);
             mBackgroundArt.setImageResource(isHome
                     ? R.drawable.bg_home_hero
                     : R.drawable.bg_launcher);
@@ -116,10 +125,7 @@ public class LauncherActivity extends BaseActivity {
         // The "false" value is used to stop auth method selection
         FragmentManager manager = getSupportFragmentManager();
         if(!value || manager.isStateSaved()) return false;
-        Fragment fragment = manager.findFragmentById(mFragmentView.getId());
-        // Allow starting the add account only from the main menu, should it be moved to fragment itself ?
-        if(!(fragment instanceof MainMenuFragment)) return false;
-        // The spinner fires both the row click listener and onItemSelected: never stack two dialogs
+        // Never stack two dialogs
         if(manager.findFragmentByTag(SelectAuthFragment.TAG) != null) return false;
 
         Tools.swapFragment(this, SelectAuthFragment.class, SelectAuthFragment.TAG, null);
@@ -216,6 +222,13 @@ public class LauncherActivity extends BaseActivity {
         // Whatever shows under a display cutout must look like the launcher, not a black bar.
         getWindow().setBackgroundDrawableResource(R.color.background_app);
         bindViews();
+        // The home screen is the root of the content area: make sure it is there on a fresh start.
+        if(getSupportFragmentManager().findFragmentById(R.id.container_fragment) == null) {
+            getSupportFragmentManager().beginTransaction()
+                    .setReorderingAllowed(true)
+                    .replace(R.id.container_fragment, new MainMenuFragment(), MainMenuFragment.TAG)
+                    .commit();
+        }
         // The system bars are hidden, but the camera cutout still covers part of the window.
         ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.mojo_root), (v, insets) -> {
             Insets cutout = insets.getInsets(WindowInsetsCompat.Type.displayCutout());
@@ -259,6 +272,10 @@ public class LauncherActivity extends BaseActivity {
         super.onResume();
         ContextExecutor.setActivity(this);
         InstanceInstaller.postInstallCheck(this);
+        // Fragments restored before the lifecycle callback was registered do not report themselves.
+        Fragment current = getCurrentFragment();
+        updateNavSelection(current);
+        updateChrome(current == null || current instanceof MainMenuFragment);
     }
 
     @Override
@@ -440,10 +457,6 @@ public class LauncherActivity extends BaseActivity {
             if(getCurrentFragment() instanceof InstanceListFragment) return;
             swapNavFragment(InstanceListFragment.class, InstanceListFragment.TAG, null);
         });
-        findViewById(R.id.nav_mods_button).setOnClickListener(v -> {
-            if(isBrowsing(false)) return;
-            swapNavFragment(SearchModFragment.class, SearchModFragment.TAG, modpackArguments(false));
-        });
         // There is no skins screen in the launcher yet.
         findViewById(R.id.nav_skins_button).setOnClickListener(v ->
                 Toast.makeText(this, R.string.home_skins_unavailable, Toast.LENGTH_SHORT).show());
@@ -472,6 +485,47 @@ public class LauncherActivity extends BaseActivity {
         Tools.swapFragment(this, fragmentClass, tag, args);
     }
 
+    /** The account chip, the footer texts, the theme switch and the play button belong to the home dashboard. */
+    private void updateChrome(boolean isHome) {
+        int visibility = isHome ? View.VISIBLE : View.GONE;
+        mAccountSpinner.setVisibility(visibility);
+        mFooter.setVisibility(visibility);
+        mMoreButton.setVisibility(visibility);
+        mThemeButton.setVisibility(visibility);
+        mPlayFab.setVisibility(visibility);
+
+        // Only the home dashboard keeps a strip for the footer.
+        ConstraintLayout root = findViewById(R.id.mojo_root);
+        ConstraintSet constraints = new ConstraintSet();
+        constraints.clone(root);
+        constraints.clear(R.id.container_fragment, ConstraintSet.BOTTOM);
+        if(isHome) {
+            constraints.connect(R.id.container_fragment, ConstraintSet.BOTTOM,
+                    R.id.shell_footer_guide, ConstraintSet.TOP);
+        } else {
+            constraints.connect(R.id.container_fragment, ConstraintSet.BOTTOM,
+                    ConstraintSet.PARENT_ID, ConstraintSet.BOTTOM);
+        }
+        constraints.applyTo(root);
+
+        ((ImageButton) mThemeButton).setImageResource(isNightMode()
+                ? R.drawable.ic_ui_sun
+                : R.drawable.ic_ui_moon);
+    }
+
+    private boolean isNightMode() {
+        return (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)
+                == Configuration.UI_MODE_NIGHT_YES;
+    }
+
+    private void toggleTheme() {
+        boolean dark = !isNightMode();
+        LauncherPreferences.DEFAULT_PREF.edit().putBoolean("darkTheme", dark).apply();
+        AppCompatDelegate.setDefaultNightMode(dark
+                ? AppCompatDelegate.MODE_NIGHT_YES
+                : AppCompatDelegate.MODE_NIGHT_NO);
+    }
+
     /** Highlight the sidebar entry that matches the fragment currently on screen. */
     private void updateNavSelection(Fragment fragment) {
         int activeId = R.id.nav_home_button;
@@ -482,9 +536,7 @@ public class LauncherActivity extends BaseActivity {
                 || fragment instanceof InstanceEditorFragment) {
             activeId = R.id.nav_worlds_button;
         } else if(fragment instanceof SearchModFragment) {
-            activeId = ((SearchModFragment) fragment).isModpack()
-                    ? R.id.nav_discover_button
-                    : R.id.nav_mods_button;
+            activeId = R.id.nav_discover_button;
         }
         for(int id : NAV_BUTTON_IDS) {
             findViewById(id).setSelected(id == activeId);
@@ -498,12 +550,19 @@ public class LauncherActivity extends BaseActivity {
     /** Stuff all the view boilerplate here */
     private void bindViews(){
         mFragmentView = findViewById(R.id.container_fragment);
+        mAccountSpinner = findViewById(R.id.account_spinner);
+        mFooter = findViewById(R.id.shell_footer);
+        mMoreButton = findViewById(R.id.footer_more_button);
+        mThemeButton = findViewById(R.id.theme_toggle_button);
+        mPlayFab = findViewById(R.id.play_fab);
         mBackgroundArt = findViewById(R.id.background_art);
         mBackgroundScrim = findViewById(R.id.background_scrim);
         mProgressLayout = findViewById(R.id.progress_layout);
 
         // Bottom strip: quick actions and the hidden gamepad remapper shortcut.
         findViewById(R.id.footer_more_button).setOnClickListener(v -> showQuickActions());
+        mThemeButton.setOnClickListener(v -> toggleTheme());
+        mPlayFab.setOnClickListener(v -> ExtraCore.setValue(ExtraConstants.LAUNCH_GAME, true));
         findViewById(R.id.home_footer_cup).setOnLongClickListener(v -> {
             Tools.swapFragment(this, GamepadMapperFragment.class, GamepadMapperFragment.TAG, null);
             return true;

@@ -928,4 +928,6 @@
     <string name="ui_crop_cancel">Cancel</string>
     <string name="ui_runtime_title">Runtime Packages</string>
     <string name="ui_runtime_installed">Installed</string>
+    <string name="ui_theme_toggle">Switch between the light and the dark theme</string>
+    <string name="ui_accounts_title">Accounts</string>
 </resources>

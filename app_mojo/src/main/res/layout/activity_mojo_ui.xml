@@ -84,29 +84,22 @@
             android:text="@string/home_footer_edition" />
     </LinearLayout>
 
-    <LinearLayout
+    <!-- Quick actions: a small label next to the account chip, shown on the home dashboard only. -->
+    <TextView
         android:id="@+id/footer_more_button"
+        style="@style/Nemesis.FooterText"
         android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginEnd="@dimen/launcher_account_end"
-        android:layout_marginBottom="11dp"
+        android:layout_height="32dp"
+        android:layout_marginEnd="10dp"
         android:clickable="true"
         android:focusable="true"
-        android:orientation="vertical"
-        app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintEnd_toEndOf="parent">
-
-        <TextView
-            style="@style/Nemesis.FooterText"
-            android:text="@string/home_footer_more"
-            android:textColor="@color/nemesis_footer_link" />
-
-        <View
-            android:layout_width="match_parent"
-            android:layout_height="1dp"
-            android:layout_marginTop="5dp"
-            android:background="@color/nemesis_footer_underline" />
-    </LinearLayout>
+        android:gravity="center_vertical"
+        android:text="@string/home_footer_more"
+        android:textColor="@color/nemesis_footer_link"
+        android:textSize="7.5sp"
+        app:layout_constraintBottom_toBottomOf="@id/account_spinner"
+        app:layout_constraintEnd_toStartOf="@id/account_spinner"
+        app:layout_constraintTop_toTopOf="@id/account_spinner" />
 
     <!-- Full-height navigation sidebar: wordmark, six destinations and the bed mascot. -->
     <LinearLayout
@@ -169,7 +162,8 @@
         <LinearLayout
             android:id="@+id/nav_home_button"
             style="@style/Nemesis.NavPill"
-            android:layout_marginTop="@dimen/launcher_nav_top">
+            android:layout_marginTop="@dimen/launcher_nav_top"
+            android:selected="true">
 
             <ImageView
                 android:id="@+id/nav_home_icon"
@@ -207,18 +201,6 @@
                 android:text="@string/main_menu_worlds" />
         </LinearLayout>
 
-        <LinearLayout
-            android:id="@+id/nav_mods_button"
-            style="@style/Nemesis.NavPill">
-
-            <ImageView
-                style="@style/Nemesis.NavIcon"
-                android:src="@drawable/ic_nav_mods" />
-
-            <TextView
-                style="@style/Nemesis.NavLabel"
-                android:text="@string/main_menu_mods" />
-        </LinearLayout>
 
         <LinearLayout
             android:id="@+id/nav_skins_button"
@@ -261,6 +243,45 @@
             android:scaleType="fitCenter"
             android:src="@drawable/home_bed" />
     </LinearLayout>
+
+    <!-- Theme switch, top-left of the dashboard. -->
+    <ImageButton
+        android:id="@+id/theme_toggle_button"
+        android:layout_width="30dp"
+        android:layout_height="30dp"
+        android:layout_marginStart="@dimen/launcher_content_margin"
+        android:layout_marginTop="10dp"
+        android:background="@drawable/bg_circle_white"
+        android:contentDescription="@string/ui_theme_toggle"
+        android:padding="7dp"
+        android:scaleType="fitCenter"
+        android:src="@drawable/ic_ui_moon"
+        app:layout_constraintStart_toEndOf="@id/sidebar"
+        app:layout_constraintTop_toTopOf="parent" />
+
+    <!-- Play button, bottom-right of the dashboard. -->
+    <TextView
+        android:id="@+id/play_fab"
+        android:layout_width="104dp"
+        android:layout_height="34dp"
+        android:layout_marginEnd="@dimen/launcher_account_end"
+        android:layout_marginBottom="10dp"
+        android:background="@drawable/bg_play_button"
+        android:clickable="true"
+        android:drawableStart="@drawable/ic_play_triangle"
+        android:drawablePadding="7dp"
+        android:elevation="4dp"
+        android:focusable="true"
+        android:fontFamily="@font/inter_bold"
+        android:gravity="center"
+        android:includeFontPadding="false"
+        android:letterSpacing="0.06"
+        android:text="@string/main_play"
+        android:textAllCaps="true"
+        android:textColor="@color/on_green"
+        android:textSize="12sp"
+        app:layout_constraintBottom_toTopOf="@id/shell_footer_guide"
+        app:layout_constraintEnd_toEndOf="parent" />
 
     <!-- Account chip: the spinner's collapsed row is styled as a rounded pill (see item_account). -->
     <com.kdt.mcgui.AccountSpinner

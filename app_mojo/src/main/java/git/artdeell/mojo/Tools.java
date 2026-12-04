@@ -45,6 +45,8 @@ import androidx.fragment.app.Fragment;
 import androidx.fragment.app.FragmentActivity;
 import androidx.fragment.app.FragmentManager;
 
+import git.artdeell.mojo.fragments.MainMenuFragment;
+
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 
@@ -774,8 +776,15 @@ public final class Tools {
     }
 
     public static void backToMainMenu(FragmentActivity fragmentActivity) {
-        fragmentActivity.getSupportFragmentManager().popBackStack(null, FragmentManager.POP_BACK_STACK_INCLUSIVE);
-
+        FragmentManager fragmentManager = fragmentActivity.getSupportFragmentManager();
+        fragmentManager.popBackStackImmediate(null, FragmentManager.POP_BACK_STACK_INCLUSIVE);
+        // The home screen is not part of the back stack: put it back when everything was popped.
+        if (fragmentManager.findFragmentById(R.id.container_fragment) == null) {
+            fragmentManager.beginTransaction()
+                    .setReorderingAllowed(true)
+                    .replace(R.id.container_fragment, new MainMenuFragment(), MainMenuFragment.TAG)
+                    .commit();
+        }
     }
 
     /** Remove the current fragment */

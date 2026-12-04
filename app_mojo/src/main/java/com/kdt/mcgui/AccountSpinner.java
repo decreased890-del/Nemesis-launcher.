@@ -2,6 +2,7 @@ package com.kdt.mcgui;
 
 import android.animation.ValueAnimator;
 import android.app.Activity;
+import android.app.Dialog;
 import android.content.Context;
 import android.content.res.Resources;
 import android.graphics.Bitmap;
@@ -10,15 +11,19 @@ import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.Shader;
+import android.graphics.Typeface;
 import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.Drawable;
 import android.util.AttributeSet;
 import android.view.LayoutInflater;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.Window;
 import android.widget.AdapterView;
 import android.widget.ArrayAdapter;
 import android.widget.ImageView;
+import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -188,15 +193,80 @@ public class AccountSpinner extends AppCompatSpinner implements LoginListener, A
         });
     }
 
-    private void dismissPopup() {
-        onDetachedFromWindow();
-        onAttachedToWindow();
-    }
-
     private void createAccount() {
         setSelection(0);
-        dismissPopup();
         ExtraCore.setValue(ExtraConstants.SELECT_AUTH_METHOD, true);
+    }
+
+    /**
+     * The chip opens its own account list instead of the spinner popup, which is anchored to the
+     * chip and does not come up on every device.
+     */
+    @Override
+    public boolean onTouchEvent(MotionEvent event) {
+        if (event.getAction() == MotionEvent.ACTION_UP) {
+            performClick();
+        }
+        return true;
+    }
+
+    @Override
+    public boolean performClick() {
+        showAccountDialog();
+        return true;
+    }
+
+    private void showAccountDialog() {
+        Context context = getContext();
+        if (!(context instanceof Activity) || ((Activity) context).isFinishing()) return;
+
+        LinearLayout content = new LinearLayout(context);
+        content.setOrientation(LinearLayout.VERTICAL);
+        content.setBackgroundResource(R.drawable.bg_card_white);
+        content.setPadding(dp(14), dp(14), dp(14), dp(10));
+
+        TextView title = new TextView(context);
+        title.setText(R.string.ui_accounts_title);
+        title.setTextSize(15);
+        title.setTextColor(getResources().getColor(R.color.ui_text));
+        Typeface semibold = ResourcesCompat.getFont(context, R.font.inter_semibold);
+        if (semibold != null) title.setTypeface(semibold);
+        title.setPadding(dp(4), 0, 0, dp(8));
+        content.addView(title);
+
+        final Dialog dialog = new Dialog(context, R.style.Nemesis_Ui_Dialog);
+        for (int i = 0; i < mAdapter.getCount(); i++) {
+            final int position = i;
+            View row = mAdapter.getDropDownView(i, null, content);
+            row.setOnClickListener(v -> {
+                dialog.dismiss();
+                selectAccount(position);
+            });
+            content.addView(row);
+        }
+        dialog.setContentView(content);
+        Window window = dialog.getWindow();
+        if (window != null) {
+            window.setLayout(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        }
+        dialog.show();
+    }
+
+    private void selectAccount(int position) {
+        Account account = mAdapter.getItem(position);
+        if (account == null) {
+            createAccount();
+            return;
+        }
+        Accounts.setCurrent(account);
+        mAdapter.mSelectedPosition = position;
+        mAdapter.notifyDataSetChanged();
+        setSelection(position);
+        refreshAccount(account);
+    }
+
+    private int dp(int value) {
+        return (int) (value * getResources().getDisplayMetrics().density + 0.5f);
     }
 
     @Override
@@ -269,7 +339,6 @@ public class AccountSpinner extends AppCompatSpinner implements LoginListener, A
         mAdapter.mSelectedPosition = i;
         mAdapter.notifyDataSetChanged();
         refreshAccount(account);
-        dismissPopup();
     }
 
     @Override
