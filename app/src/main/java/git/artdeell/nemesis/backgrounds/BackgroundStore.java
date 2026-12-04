@@ -86,48 +86,6 @@ public class BackgroundStore {
         });
     }
 
-    /** Copies an included wallpaper video into the managed library. */
-    public static void copyAsset(Context context, String assetPath, String id, Callback callback) {
-        NemesisApplication.sExecutorService.execute(() -> {
-            File target = new File(getDirectory(), sanitize(id) + ".mp4");
-            if (target.isFile() && target.length() > 0) {
-                Tools.runOnUiThread(() -> callback.onDone(target, true));
-                return;
-            }
-            File temporary = new File(target.getPath() + ".part");
-            boolean success = false;
-            long expected = -1;
-            try (android.content.res.AssetFileDescriptor descriptor = context.getAssets().openFd(assetPath)) {
-                expected = descriptor.getLength();
-            } catch (Exception ignored) {
-                // Some APK packaging modes compress assets; then length is not available up front.
-            }
-            try (InputStream input = context.getAssets().open(assetPath);
-                 OutputStream output = new FileOutputStream(temporary)) {
-                byte[] buffer = new byte[64 * 1024];
-                int count;
-                long total = 0;
-                int lastPercent = -1;
-                while ((count = input.read(buffer)) != -1) {
-                    output.write(buffer, 0, count);
-                    total += count;
-                    int percent = expected > 0 ? (int) Math.min(99, total * 100 / expected) : 0;
-                    if (percent != lastPercent) {
-                        lastPercent = percent;
-                        final int progress = percent;
-                        Tools.runOnUiThread(() -> callback.onProgress(progress));
-                    }
-                }
-                output.flush();
-                success = temporary.length() > 0 && temporary.renameTo(target);
-            } catch (Exception e) {
-                Log.w(TAG, "bundled background copy failed", e);
-            }
-            final boolean result = success;
-            Tools.runOnUiThread(() -> callback.onDone(result ? target : null, result));
-        });
-    }
-
     private static void downloadWithProgress(String url, File target, ProgressListener listener) throws IOException {
         File temporary = new File(target.getPath() + ".part");
         HttpURLConnection connection = (HttpURLConnection) new URL(url).openConnection();

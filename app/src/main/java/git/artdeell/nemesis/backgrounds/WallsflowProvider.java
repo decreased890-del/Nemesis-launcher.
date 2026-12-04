@@ -112,7 +112,7 @@ public class WallsflowProvider {
                         thumb, still, null,
                         BASE + "/live-wallpapers/" + entry.optString("category") + "/"
                                 + entry.optString("id") + "-" + entry.optString("slug") + ".html");
-                wallpaper.localVideoAsset = entry.optString("localVideo", null);
+                wallpaper.videoUrl = entry.optString("videoUrl", null);
                 items.add(wallpaper);
             }
         } catch (Exception e) {

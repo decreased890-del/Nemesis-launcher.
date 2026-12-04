@@ -11,8 +11,6 @@ public class Wallpaper {
     public final String stillUrl;
     /** Mp4 of the live wallpaper, when the site offers one; filled in from the detail page */
     public String videoUrl;
-    /** Bundled live video, copied into the user's wallpaper library on demand. */
-    public String localVideoAsset;
     /** Page of the wallpaper on wallsflow.com */
     public final String pageUrl;
     /** Publisher of the wallpaper */

@@ -322,7 +322,7 @@ public class BackgroundsFragment extends Fragment {
         mPreviewName.setText(wallpaper.title == null ? wallpaper.id : wallpaper.title);
         mOpenPageButton.setVisibility(View.VISIBLE);
         // Say live as soon as it is known; loadDetails confirms it for the cards that need a page.
-        mLiveBadge.setVisibility(wallpaper.videoUrl != null || wallpaper.localVideoAsset != null ? View.VISIBLE : View.GONE);
+        mLiveBadge.setVisibility(wallpaper.videoUrl != null ? View.VISIBLE : View.GONE);
         updateMeta(wallpaper);
         mPreview.setImageDrawable(null);
         if (wallpaper.stillUrl != null) {
@@ -358,7 +358,7 @@ public class BackgroundsFragment extends Fragment {
         mDownloadStatus.setVisibility(View.VISIBLE);
         NemesisApplication.sExecutorService.execute(() -> {
             try {
-                if (wallpaper.localVideoAsset == null) WallsflowProvider.enrich(wallpaper);
+                if (wallpaper.videoUrl == null) WallsflowProvider.enrich(wallpaper);
             } catch (Exception e) {
                 e.printStackTrace();
             }
@@ -366,7 +366,7 @@ public class BackgroundsFragment extends Fragment {
                 if (!isAdded() || mSelected != wallpaper) return;
                 mDownloadStatus.setVisibility(View.GONE);
                 updateMeta(wallpaper);
-                mLiveBadge.setVisibility(wallpaper.videoUrl != null || wallpaper.localVideoAsset != null ? View.VISIBLE : View.GONE);
+                mLiveBadge.setVisibility(wallpaper.videoUrl != null ? View.VISIBLE : View.GONE);
                 mDownloadButton.setEnabled(true);
             });
         });
@@ -377,11 +377,11 @@ public class BackgroundsFragment extends Fragment {
         if (wallpaper == null || mDownloading) return;
         // A live wallpaper is downloaded as its video: the still would lose the very thing that
         // makes it live. Anything else is the full size picture.
-        final boolean live = wallpaper.videoUrl != null || wallpaper.localVideoAsset != null;
+        final boolean live = wallpaper.videoUrl != null;
         String url = wallpaper.videoUrl != null ? wallpaper.videoUrl
                 : wallpaper.stillUrl != null ? wallpaper.stillUrl : wallpaper.thumbUrl;
         final String extension = live ? ".mp4" : pictureExtension(url);
-        if (wallpaper.localVideoAsset == null && url == null) {
+        if (url == null) {
             toast(getString(R.string.backgrounds_download_failed));
             return;
         }
@@ -426,12 +426,7 @@ public class BackgroundsFragment extends Fragment {
                 mDownloadButton.setEnabled(true);
             }
         };
-        if (wallpaper.localVideoAsset != null) {
-            BackgroundStore.copyAsset(requireContext().getApplicationContext(), wallpaper.localVideoAsset,
-                    wallpaper.id, callback);
-        } else {
-            BackgroundStore.download(url, wallpaper.id, extension, callback);
-        }
+        BackgroundStore.download(url, wallpaper.id, extension, callback);
     }
 
     /** @return the extension of an image url: the site serves webp, some pages serve jpg or png */
