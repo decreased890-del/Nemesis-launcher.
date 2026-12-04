@@ -7,14 +7,14 @@
     android:autoMirrored="false">
     <path
         android:pathData="M12,3 L21,8 L12,13 L3,8 Z"
-        android:fillColor="#DAD5CD"
+        android:fillColor="@color/nt_dad5cd"
         />
     <path
         android:pathData="M3,8 L12,13 L12,22 L3,17 Z"
-        android:fillColor="#BDB7AE"
+        android:fillColor="@color/nt_bdb7ae"
         />
     <path
         android:pathData="M21,8 L12,13 L12,22 L21,17 Z"
-        android:fillColor="#A39D94"
+        android:fillColor="@color/nt_a39d94"
         />
 </vector>

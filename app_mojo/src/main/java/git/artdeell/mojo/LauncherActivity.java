@@ -110,7 +110,8 @@ public class LauncherActivity extends BaseActivity {
             mBackgroundArt.setImageResource(isHome
                     ? R.drawable.bg_home_hero
                     : R.drawable.bg_launcher);
-            mBackgroundScrim.setVisibility(isHome ? View.GONE : View.VISIBLE);
+            // In the dark theme the artwork is dimmed on the home screen too.
+            mBackgroundScrim.setVisibility(isHome && !isNightMode() ? View.GONE : View.VISIBLE);
         }
     };
 

@@ -4,7 +4,7 @@
     <layer-list>
             <item>
                 <shape android:shape="oval">
-                    <solid android:color="#FFFFFFFF" />
+                    <solid android:color="@color/nt_ffffffff" />
                     <stroke android:width="1.5dp" android:color="@color/ui_green" />
                     <size android:width="14dp" android:height="14dp" />
                 </shape>
@@ -18,8 +18,8 @@
     </item>
     <item>
     <shape android:shape="oval">
-                <solid android:color="#FFFFFFFF" />
-                <stroke android:width="1.5dp" android:color="#B9B4AF" />
+                <solid android:color="@color/nt_ffffffff" />
+                <stroke android:width="1.5dp" android:color="@color/nt_b9b4af" />
                 <size android:width="14dp" android:height="14dp" />
             </shape>
     </item>

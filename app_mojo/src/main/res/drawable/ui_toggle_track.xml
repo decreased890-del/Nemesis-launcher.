@@ -8,8 +8,8 @@
     </item>
     <item>
     <shape android:shape="oval">
-                <solid android:color="#FFFFFFFF" />
-                <stroke android:width="1dp" android:color="#C4BEB5" />
+                <solid android:color="@color/nt_e7e1d9" />
+                <stroke android:width="1dp" android:color="@color/nt_c4beb5" />
                 <size android:width="30dp" android:height="16dp" />
             </shape>
     </item>

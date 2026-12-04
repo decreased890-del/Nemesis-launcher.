@@ -3,7 +3,7 @@
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
     <item>
         <shape android:shape="oval">
-            <solid android:color="#332BA93B" />
+            <solid android:color="@color/nt_332ba93b" />
         </shape>
     </item>
     <item
@@ -12,7 +12,7 @@
         android:right="4dp"
         android:top="4dp">
         <shape android:shape="oval">
-            <solid android:color="#FFFFFFFF" />
+            <solid android:color="@color/nt_ffffffff_k" />
             <stroke
                 android:width="2.5dp"
                 android:color="@color/ui_green" />

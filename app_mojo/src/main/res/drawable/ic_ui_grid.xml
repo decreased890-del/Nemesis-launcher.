@@ -7,7 +7,7 @@
     android:autoMirrored="false">
     <path
         android:pathData="M5.5,4 L9.0,4 C9.82845,4 10.5,4.67155 10.5,5.5 L10.5,9.0 C10.5,9.82845 9.82845,10.5 9.0,10.5 L5.5,10.5 C4.67155,10.5 4,9.82845 4,9.0 L4,5.5 C4,4.67155 4.67155,4 5.5,4 Z"
-        android:fillColor="#00000000"
+        android:fillColor="@color/nt_00000000"
         android:strokeColor="@color/ui_icon"
         android:strokeWidth="2"
         android:strokeLineCap="round"
@@ -15,7 +15,7 @@
         />
     <path
         android:pathData="M15.0,4 L18.5,4 C19.32845,4 20.0,4.67155 20.0,5.5 L20.0,9.0 C20.0,9.82845 19.32845,10.5 18.5,10.5 L15.0,10.5 C14.17155,10.5 13.5,9.82845 13.5,9.0 L13.5,5.5 C13.5,4.67155 14.17155,4 15.0,4 Z"
-        android:fillColor="#00000000"
+        android:fillColor="@color/nt_00000000"
         android:strokeColor="@color/ui_icon"
         android:strokeWidth="2"
         android:strokeLineCap="round"
@@ -23,7 +23,7 @@
         />
     <path
         android:pathData="M5.5,13.5 L9.0,13.5 C9.82845,13.5 10.5,14.17155 10.5,15.0 L10.5,18.5 C10.5,19.32845 9.82845,20.0 9.0,20.0 L5.5,20.0 C4.67155,20.0 4,19.32845 4,18.5 L4,15.0 C4,14.17155 4.67155,13.5 5.5,13.5 Z"
-        android:fillColor="#00000000"
+        android:fillColor="@color/nt_00000000"
         android:strokeColor="@color/ui_icon"
         android:strokeWidth="2"
         android:strokeLineCap="round"
@@ -31,7 +31,7 @@
         />
     <path
         android:pathData="M15.0,13.5 L18.5,13.5 C19.32845,13.5 20.0,14.17155 20.0,15.0 L20.0,18.5 C20.0,19.32845 19.32845,20.0 18.5,20.0 L15.0,20.0 C14.17155,20.0 13.5,19.32845 13.5,18.5 L13.5,15.0 C13.5,14.17155 14.17155,13.5 15.0,13.5 Z"
-        android:fillColor="#00000000"
+        android:fillColor="@color/nt_00000000"
         android:strokeColor="@color/ui_icon"
         android:strokeWidth="2"
         android:strokeLineCap="round"

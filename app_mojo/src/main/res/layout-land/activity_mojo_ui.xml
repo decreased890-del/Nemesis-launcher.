@@ -162,8 +162,7 @@
         <LinearLayout
             android:id="@+id/nav_home_button"
             style="@style/Nemesis.NavPill"
-            android:layout_marginTop="@dimen/launcher_nav_top"
-            android:selected="true">
+            android:layout_marginTop="@dimen/launcher_nav_top">
 
             <ImageView
                 android:id="@+id/nav_home_icon"

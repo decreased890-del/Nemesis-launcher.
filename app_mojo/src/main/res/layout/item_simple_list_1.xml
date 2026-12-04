@@ -5,7 +5,7 @@
     android:id="@android:id/text1"
     android:layout_width="match_parent"
     android:layout_height="34dp"
-    android:background="#FFFFFFFF"
+    android:background="@color/ui_card"
     android:ellipsize="end"
     android:fontFamily="@font/inter_regular"
     android:gravity="center_vertical"

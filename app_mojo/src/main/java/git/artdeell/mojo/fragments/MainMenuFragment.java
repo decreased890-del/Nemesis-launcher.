@@ -60,7 +60,6 @@ public class MainMenuFragment extends Fragment {
         View editProfileButton = view.findViewById(R.id.edit_profile_button);
         View addInstanceButton = view.findViewById(R.id.recent_add_button);
         View viewAllButton = view.findViewById(R.id.home_recent_view_all);
-        View playButton = view.findViewById(R.id.play_button);
 
         mVersionSpinner = view.findViewById(R.id.mc_version_spinner);
         mVersionSpinner.setSelectionChangeListener(selection -> {
@@ -108,7 +107,6 @@ public class MainMenuFragment extends Fragment {
         addInstanceButton.setOnClickListener(v -> Tools.swapFragment(requireActivity(),
                 ProfileTypeSelectFragment.class, ProfileTypeSelectFragment.TAG, null));
         viewAllButton.setOnClickListener(v -> openInstanceList());
-        playButton.setOnClickListener(v -> ExtraCore.setValue(ExtraConstants.LAUNCH_GAME, true));
     }
 
     private void openInstanceList() {

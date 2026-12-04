@@ -242,14 +242,22 @@ public class AccountSpinner extends AppCompatSpinner implements LoginListener, A
                 dialog.dismiss();
                 selectAccount(position);
             });
+            View deleteButton = row.findViewById(R.id.delete_account_button);
+            if (deleteButton != null) {
+                deleteButton.setOnClickListener(v -> {
+                    dialog.dismiss();
+                    mAdapter.showDeleteDialog(v.getContext(), position);
+                });
+            }
             content.addView(row);
         }
         dialog.setContentView(content);
+        dialog.show();
         Window window = dialog.getWindow();
         if (window != null) {
-            window.setLayout(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            window.setBackgroundDrawableResource(android.R.color.transparent);
+            window.setLayout(dp(190), ViewGroup.LayoutParams.WRAP_CONTENT);
         }
-        dialog.show();
     }
 
     private void selectAccount(int position) {

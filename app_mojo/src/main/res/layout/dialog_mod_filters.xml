@@ -45,7 +45,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginStart="9dp"
                     android:layout_marginTop="-5dp"
-                    android:background="#FFFFFFFF"
+                    android:background="@color/ui_card"
                     android:fontFamily="@font/inter_regular"
                     android:paddingStart="3dp"
                     android:paddingEnd="3dp"

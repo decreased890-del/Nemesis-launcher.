@@ -7,7 +7,7 @@
     android:autoMirrored="false">
     <path
         android:pathData="M4,20 L4.6,15.9 L15.9,4.6 C16.8,3.7 18.2,3.7 19.1,4.6 C20,5.5 20,6.9 19.1,7.8 L7.8,19.1 Z M14.4,6.1 L17.6,9.3"
-        android:fillColor="#00000000"
+        android:fillColor="@color/nt_00000000"
         android:strokeColor="@color/ui_icon"
         android:strokeWidth="2"
         android:strokeLineCap="round"

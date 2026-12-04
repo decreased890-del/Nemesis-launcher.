@@ -207,6 +207,8 @@ public abstract class SideDialogView {
         mScrollView.post(()->{
             if(mDialogLayout == null) return;
             if(mSideDialogAnimator == null) throw new RuntimeException("Unexpected side animator state when dialog is inflated");
+            // Every control starts with the first property in view.
+            mScrollView.scrollTo(0, 0);
             if (fromRight) {
                 if (!mDisplaying || !isAtRight()) {
                     mSideDialogAnimator.setFloatValues(parent.getWidth(), parent.getWidth() - mDialogLayout.getWidth() - mMargin);

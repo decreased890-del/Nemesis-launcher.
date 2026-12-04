@@ -7,15 +7,15 @@
     android:autoMirrored="false">
     <path
         android:pathData="M12,20.2 C12,20.2 5.2,14.6 5.2,10.2 C5.2,6.6 8.2,3.6 12,3.6 C15.8,3.6 18.8,6.6 18.8,10.2 C18.8,14.6 12,20.2 12,20.2 Z"
-        android:fillColor="#00000000"
-        android:strokeColor="#797375"
+        android:fillColor="@color/nt_00000000"
+        android:strokeColor="@color/nt_797375"
         android:strokeWidth="2"
         android:strokeLineJoin="round"
         />
     <path
         android:pathData="M12,8.0 A2.2,2.2 0 1,0 12,12.4 A2.2,2.2 0 1,0 12,8.0 Z"
-        android:fillColor="#00000000"
-        android:strokeColor="#797375"
+        android:fillColor="@color/nt_00000000"
+        android:strokeColor="@color/nt_797375"
         android:strokeWidth="1.8"
         />
 </vector>

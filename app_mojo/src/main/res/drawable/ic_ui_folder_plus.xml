@@ -7,16 +7,16 @@
     android:autoMirrored="false">
     <path
         android:pathData="M3,6.6 C3,5.7 3.7,5 4.6,5 L9.2,5 L11.2,7.4 L19.4,7.4 C20.3,7.4 21,8.1 21,9 L21,17.4 C21,18.3 20.3,19 19.4,19 L4.6,19 C3.7,19 3,18.3 3,17.4 Z"
-        android:fillColor="#F3BC55"
-        android:strokeColor="#E0A43A"
+        android:fillColor="@color/nt_f3bc55"
+        android:strokeColor="@color/nt_e0a43a"
         android:strokeWidth="1"
         android:strokeLineCap="round"
         android:strokeLineJoin="round"
         />
     <path
         android:pathData="M12,10.4 L12,15.6 M9.4,13 L14.6,13"
-        android:fillColor="#00000000"
-        android:strokeColor="#FFFFFF"
+        android:fillColor="@color/nt_00000000"
+        android:strokeColor="@color/nt_ffffff"
         android:strokeWidth="2"
         android:strokeLineCap="round"
         android:strokeLineJoin="round"

@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Dark theme: the same tokens, tuned for dark surfaces. -->
+    <color name="ui_text">#F2EEE8</color>
+    <color name="ui_text_secondary">#B8B2AA</color>
+    <color name="ui_text_hint">#8A847C</color>
+    <color name="ui_icon">#E6E1DA</color>
+    <color name="ui_green">#34B445</color>
+    <color name="ui_green_dark">#2BA93B</color>
+    <color name="ui_green_soft">#1E3A25</color>
+    <color name="ui_green_tile">#2F6B3A</color>
+    <color name="ui_green_text">#6FD080</color>
+    <color name="ui_danger">#E5484D</color>
+    <color name="ui_danger_soft">#3D211F</color>
+    <color name="ui_warning_soft">#3A2E1A</color>
+    <color name="ui_warning_text">#E0A43A</color>
+    <color name="ui_row_selected">#2B2926</color>
+    <color name="ui_field">#262421</color>
+    <color name="ui_track">#3A3631</color>
+    <color name="ui_stroke">#33302C</color>
+    <color name="ui_card">#1C1B19</color>
+    <color name="ui_card_soft">#211F1C</color>
+    <color name="ui_chip">#2B2925</color>
+    <color name="ui_grey_button">#3A3631</color>
+    <color name="ui_divider">#2B2926</color>
+</resources>

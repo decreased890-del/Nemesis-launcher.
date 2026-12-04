@@ -40,6 +40,7 @@
     <color name="divider">#E7E1D9</color>
     <color name="icon_outline_color">#3A3630</color>
     <color name="control_button_color">#663A3630</color>
+    <color name="control_highlight">#3324A338</color>
     <color name="control_button_pressed_color">#33000000</color>
 
     <!-- Launcher home (sidebar, hero, recently played) -->
