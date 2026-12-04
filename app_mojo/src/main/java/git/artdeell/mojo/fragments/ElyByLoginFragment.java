@@ -13,4 +13,9 @@ public class ElyByLoginFragment extends OAuthFragment {
                         "&scope=account_info%20offline_access%20minecraft_server_session",
                 ExtraConstants.ELYBY_LOGIN_TODO);
     }
+
+    @Override
+    protected int getTitleResource() {
+        return git.artdeell.mojo.R.string.ui_elyby_login_title;
+    }
 }

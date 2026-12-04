@@ -312,7 +312,7 @@ public class AccountSpinner extends AppCompatSpinner implements LoginListener, A
         AppCompatActivity activity = (AppCompatActivity) context;
         // The login screens are done: show the welcome dialog over the launcher home.
         Tools.backToMainMenu(activity);
-        LoginSuccessDialogFragment.newInstance(account.username)
+        LoginSuccessDialogFragment.newInstance(account)
                 .show(activity.getSupportFragmentManager(), LoginSuccessDialogFragment.TAG);
     }
 

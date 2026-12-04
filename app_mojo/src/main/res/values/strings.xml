@@ -59,6 +59,11 @@
     <string name="ui_login_success_title">Login Successful</string>
     <string name="ui_login_success_welcome">Welcome back, %1$s</string>
     <string name="ui_continue">Continue</string>
+    <string name="ui_login_success_ready">You can now launch the game.</string>
+    <string name="ui_login_success_add_another">Add another account</string>
+    <string name="ui_microsoft_login_title">Microsoft Login</string>
+    <string name="ui_microsoft_login_sign_in">Sign in</string>
+    <string name="ui_elyby_login_title">Ely.by Login</string>
     <string name="ui_select_instance">Select Instance</string>
     <string name="ui_create_instance">Create Instance</string>
     <string name="ui_edit_instance">Edit Instance</string>

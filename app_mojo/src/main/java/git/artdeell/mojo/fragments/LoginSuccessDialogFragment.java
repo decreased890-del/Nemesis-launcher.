@@ -1,26 +1,37 @@
 package git.artdeell.mojo.fragments;
 
 import android.app.Dialog;
+import android.graphics.Bitmap;
 import android.os.Bundle;
 import android.view.ViewGroup;
 import android.view.Window;
+import android.widget.ImageView;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.fragment.app.DialogFragment;
 
+import git.artdeell.mojo.MojoApplication;
 import git.artdeell.mojo.R;
+import git.artdeell.mojo.Tools;
+import git.artdeell.mojo.authenticator.AuthType;
+import git.artdeell.mojo.authenticator.accounts.Account;
+import git.artdeell.mojo.authenticator.accounts.Accounts;
+import git.artdeell.mojo.extra.ExtraConstants;
+import git.artdeell.mojo.extra.ExtraCore;
 
 /** "Login Successful" card shown after an account has been added. */
 public class LoginSuccessDialogFragment extends DialogFragment {
     public static final String TAG = "LOGIN_SUCCESS_DIALOG";
     private static final String ARG_NAME = "name";
+    private static final String ARG_AUTH_TYPE = "authType";
 
-    public static LoginSuccessDialogFragment newInstance(String name) {
+    public static LoginSuccessDialogFragment newInstance(Account account) {
         LoginSuccessDialogFragment fragment = new LoginSuccessDialogFragment();
-        Bundle bundle = new Bundle(1);
-        bundle.putString(ARG_NAME, name);
+        Bundle bundle = new Bundle(2);
+        bundle.putString(ARG_NAME, account.username);
+        bundle.putString(ARG_AUTH_TYPE, account.authType == null ? null : account.authType.name());
         fragment.setArguments(bundle);
         return fragment;
     }
@@ -37,12 +48,41 @@ public class LoginSuccessDialogFragment extends DialogFragment {
 
         Bundle arguments = getArguments();
         String name = arguments == null ? null : arguments.getString(ARG_NAME);
-        TextView welcome = dialog.findViewById(R.id.login_success_welcome);
-        if (welcome != null) {
-            welcome.setText(getString(R.string.ui_login_success_welcome, name == null ? "" : name));
+        String authType = arguments == null ? null : arguments.getString(ARG_AUTH_TYPE);
+
+        TextView nameView = dialog.findViewById(R.id.login_success_name);
+        if (nameView != null) nameView.setText(name == null ? "" : name);
+        TextView badge = dialog.findViewById(R.id.login_success_badge);
+        if (badge != null) {
+            if (AuthType.ELY_BY.name().equals(authType)) {
+                badge.setText(R.string.account_type_elyby);
+            } else if (AuthType.LOCAL.name().equals(authType)) {
+                badge.setText(R.string.account_type_local);
+            } else {
+                badge.setText(R.string.account_type_microsoft);
+            }
         }
+
         ViewGroup continueButton = dialog.findViewById(R.id.login_success_continue);
         if (continueButton != null) continueButton.setOnClickListener(v -> dismiss());
+        View addAnother = dialog.findViewById(R.id.login_success_add_another);
+        if (addAnother != null) {
+            addAnother.setOnClickListener(v -> {
+                dismiss();
+                ExtraCore.setValue(ExtraConstants.SELECT_AUTH_METHOD, true);
+            });
+        }
+
+        ImageView avatar = dialog.findViewById(R.id.login_success_avatar);
+        if (avatar != null) {
+            MojoApplication.sExecutorService.execute(() -> {
+                Account account = Accounts.getCurrent();
+                Bitmap face = account == null ? null : account.getSkinFace();
+                Tools.runOnUiThread(() -> {
+                    if (face != null) avatar.setImageBitmap(face);
+                });
+            });
+        }
         return dialog;
     }
 }

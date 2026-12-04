@@ -22,6 +22,11 @@ public abstract class WebViewCompletionFragment extends Fragment {
     private final String mTrackedUrl;
     private final String mAuthUrl;
     private WebView mWebview;
+    /** Title shown above the sign-in page. */
+    protected int getTitleResource() {
+        return R.string.ui_microsoft_login_title;
+    }
+
     // Technically the client is blank (or there is none) when the fragment is initialized
     private boolean mBlankClient = true;
     private boolean mIsCompleted = false;
@@ -33,7 +38,11 @@ public abstract class WebViewCompletionFragment extends Fragment {
 
     @Override
     public View onCreateView(LayoutInflater inflater, ViewGroup container, Bundle savedInstanceState) {
-        mWebview = (WebView) inflater.inflate(R.layout.fragment_microsoft_login, container, false);
+        View root = inflater.inflate(R.layout.fragment_microsoft_login, container, false);
+        mWebview = root.findViewById(R.id.oauth_webview);
+        root.findViewById(R.id.oauth_back).setOnClickListener(
+                v -> requireActivity().onBackPressed());
+        ((android.widget.TextView) root.findViewById(R.id.oauth_title)).setText(getTitleResource());
         mWebview.requestFocus();
         mWebview.setOnFocusChangeListener((v,f)->{
             if(!f) mWebview.requestFocus();
@@ -41,7 +50,7 @@ public abstract class WebViewCompletionFragment extends Fragment {
         setWebViewSettings();
         if(savedInstanceState == null) startNewSession();
         else restoreWebViewState(savedInstanceState);
-        return mWebview;
+        return root;
     }
 
     // WebView.restoreState() does not restore the WebSettings or the client, so set them there
