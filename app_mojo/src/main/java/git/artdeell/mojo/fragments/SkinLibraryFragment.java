@@ -269,7 +269,11 @@ public class SkinLibraryFragment extends Fragment {
                             if (!isAdded() || token != mRequestToken) return;
                             mLoading = false;
                             mProgress.setVisibility(View.GONE);
-                            if (mItems.isEmpty()) showStatus(R.string.skins_error, true);
+                            if (mItems.isEmpty()) {
+                                showStatus(R.string.skins_error, true);
+                                // Nothing to show: point the user at the one path that always works.
+                                mImportButton.setVisibility(View.VISIBLE);
+                            }
                         });
                     }
                     return;
@@ -490,7 +494,10 @@ public class SkinLibraryFragment extends Fragment {
             Tools.runOnUiThread(() -> {
                 if (!isAdded() || mSelected != item) return;
                 if (result == null || decoded == null) {
-                    toast(getString(R.string.skins_texture_failed), true);
+                    // A missing texture only disables APPLY; a toast per card is just noise.
+                    mApplyButton.setEnabled(false);
+                    mPreviewMeta.setText(R.string.skins_texture_failed);
+                    mPreviewMeta.setVisibility(View.VISIBLE);
                     return;
                 }
                 item.textureBytes = result;
