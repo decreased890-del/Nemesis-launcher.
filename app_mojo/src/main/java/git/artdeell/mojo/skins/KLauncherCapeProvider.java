@@ -18,9 +18,18 @@ public class KLauncherCapeProvider implements SkinProvider {
     public static final int CATEGORY_ANIMATED = 4;
     public static final int CATEGORY_HD = 2;
 
-    /* A card of the grid: the pin button links to the cape and holds its preview texture. */
+    /*
+     * A card of the grid. The real markup wraps the flat texture in the anchor itself:
+     *   <a class="skin-tile__render skin-tile__render--cape-flat" title="Pin to stage"
+     *      href="/en/capes/39235"><img class="skin-tile__flat"
+     *      src="https://skin.klaun.ch/storage/capes/anim_flat/<hash>.png" .../></a>
+     * so the image has to be allowed to sit anywhere inside the anchor body, not only right after
+     * the closing bracket of the link.
+     */
     private static final Pattern CARD = Pattern.compile(
-            "href=\"(?:https?://klauncher\\.gg)?/en/capes/(\\d+)\"[^>]*>\\s*<img[^>]*?src=\"([^\"]*?/([0-9a-f]{32})\\.png)\"");
+            "href=\"(?:https?://klauncher\\.gg)?/en/capes/(\\d+)\"[^>]*>"
+                    + "(?:(?!</a>).)*?<img[^>]*?src=\"([^\"]*?/([0-9a-f]{32})\\.png)\"",
+            Pattern.DOTALL);
     private static final Pattern RARITY = Pattern.compile(
             "href=\"(?:https?://klauncher\\.gg)?/en/capes/(\\d+)\"[^>]*title=\"([^\"]+)\"");
 
