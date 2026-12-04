@@ -66,6 +66,7 @@
     <string name="ui_instance_edit">Edit instance</string>
     <string name="ui_instance_delete">Delete instance</string>
     <string name="ui_no_instances">No instances found</string>
+    <string name="global_close">Close</string>
     <string name="ui_delete_instance_message">Are you sure you want to delete %1$s? This cannot be undone.</string>
     <string name="ui_instance_meta">%1$s - %2$s</string>
     <string name="ui_loader_unknown">Unknown version</string>
@@ -78,6 +79,8 @@
     <string name="ui_loader_neoforge">NeoForge</string>
     <string name="ui_loader_bta">BTA</string>
     <string name="ui_vanilla">Vanilla</string>
+    <string name="ui_vanilla_description">The original, unmodified Minecraft experience.</string>
+    <string name="ui_delete_instance_title">Delete Instance</string>
     <string name="ui_optifine">OptiFine</string>
     <string name="ui_modded">Modded</string>
     <string name="ui_fabric">Fabric</string>

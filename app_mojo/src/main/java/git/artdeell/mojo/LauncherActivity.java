@@ -92,7 +92,7 @@ public class LauncherActivity extends BaseActivity {
 
     private FragmentContainerView mFragmentView;
     private AccountSpinner mAccountSpinner;
-    private View mSidebar, mWordmark, mSettingsButton;
+    private View mSidebar, mWordmark, mSettingsButton, mBackgroundDim;
     private ImageView mBackgroundArt, mBackgroundBlur;
     private View mBackgroundScrim;
     private ProgressLayout mProgressLayout;
@@ -499,21 +499,24 @@ public class LauncherActivity extends BaseActivity {
     /** The wordmark, the account chip and the settings button belong to the home dashboard. */
     private void updateChrome(Fragment fragment) {
         boolean isHome = fragment instanceof MainMenuFragment;
-        boolean rail = isHome || fragment instanceof SearchModFragment
+        // The instance list is a modal over the home dashboard.
+        boolean modal = fragment instanceof InstanceListFragment;
+        boolean rail = isHome || modal || fragment instanceof SearchModFragment
                 || fragment instanceof ModDetailFragment
                 || fragment instanceof SkinLibraryFragment
                 || fragment instanceof InstanceListFragment;
-        int homeVisibility = isHome ? View.VISIBLE : View.GONE;
+        int homeVisibility = isHome || modal ? View.VISIBLE : View.GONE;
         mWordmark.setVisibility(homeVisibility);
         mAccountSpinner.setVisibility(homeVisibility);
         mSettingsButton.setVisibility(homeVisibility);
         mSidebar.setVisibility(rail ? View.VISIBLE : View.GONE);
 
-        int art = artFor(fragment);
+        int art = modal ? R.drawable.bg_home_hero : artFor(fragment);
         mBackgroundArt.setImageResource(art);
         mBackgroundBlur.setImageResource(blurFor(art));
-        mBackgroundBlur.setVisibility(isHome ? View.GONE : View.VISIBLE);
+        mBackgroundBlur.setVisibility(isHome || modal ? View.GONE : View.VISIBLE);
         mBackgroundScrim.setVisibility(isHome ? View.VISIBLE : View.GONE);
+        mBackgroundDim.setVisibility(modal ? View.VISIBLE : View.GONE);
 
         // Screens with their own header take the whole window, the rest sit next to the rail.
         ConstraintLayout root = findViewById(R.id.mojo_root);
@@ -536,7 +539,7 @@ public class LauncherActivity extends BaseActivity {
 
     private static int artFor(Fragment fragment) {
         if(fragment instanceof MainMenuFragment) return R.drawable.bg_home_hero;
-        if(fragment instanceof InstanceListFragment || fragment instanceof ProfileTypeSelectFragment
+        if(fragment instanceof ProfileTypeSelectFragment
                 || fragment instanceof InstanceEditorFragment) return R.drawable.bg_instances;
         if(fragment instanceof SearchModFragment || fragment instanceof ModDetailFragment
                 || fragment instanceof ModpackVersionsFragment || fragment instanceof ModVersionListFragment)
@@ -581,6 +584,7 @@ public class LauncherActivity extends BaseActivity {
         mBackgroundArt = findViewById(R.id.background_art);
         mBackgroundBlur = findViewById(R.id.background_blur);
         mBackgroundScrim = findViewById(R.id.background_scrim);
+        mBackgroundDim = findViewById(R.id.background_dim);
         mProgressLayout = findViewById(R.id.progress_layout);
 
         mSettingsButton.setOnClickListener(mSettingsNavListener);

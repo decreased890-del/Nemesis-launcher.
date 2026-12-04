@@ -1,25 +1,24 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Instance card of the "Select Instance" grid. -->
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<!-- Row of the instance list: icon, name, version line and the check mark of the selected instance. -->
+<LinearLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
-    android:id="@+id/instance_card_root"
-    android:layout_width="273dp"
-    android:layout_height="69dp"
-    android:background="@drawable/bg_card_white"
+    android:layout_width="match_parent"
+    android:layout_height="38dp"
+    android:layout_marginBottom="3dp"
+    android:background="@drawable/bg_instance_row"
     android:clickable="true"
-    android:elevation="1dp"
     android:focusable="true"
     android:gravity="center_vertical"
     android:orientation="horizontal"
-    android:paddingStart="11dp"
-    android:paddingEnd="6dp">
+    android:paddingStart="8dp"
+    android:paddingEnd="8dp">
 
     <ImageView
         android:id="@+id/instance_card_thumb"
-        android:layout_width="47dp"
-        android:layout_height="47dp"
+        android:layout_width="24dp"
+        android:layout_height="24dp"
         android:background="@drawable/bg_recent_thumb"
-        android:clipToOutline="true"
         android:contentDescription="@null"
         android:scaleType="centerCrop"
         tools:src="@drawable/ic_ui_grass" />
@@ -27,43 +26,51 @@
     <LinearLayout
         android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:layout_marginStart="12dp"
+        android:layout_marginStart="9dp"
         android:layout_weight="1"
         android:orientation="vertical">
 
         <TextView
             android:id="@+id/instance_card_name"
-            style="@style/Nemesis.Ui.CardTitle"
             android:layout_width="match_parent"
-            android:textSize="13sp"
-            tools:text="Survival World" />
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:fontFamily="@font/inter_semibold"
+            android:includeFontPadding="false"
+            android:maxLines="1"
+            android:textColor="@color/ui_text"
+            android:textSize="10.5sp"
+            tools:text="Survival 1.21.5" />
 
         <TextView
             android:id="@+id/instance_card_meta"
-            style="@style/Nemesis.Ui.Meta"
             android:layout_width="match_parent"
-            android:layout_marginTop="3dp"
+            android:layout_height="wrap_content"
             android:ellipsize="end"
+            android:includeFontPadding="false"
             android:maxLines="1"
-            tools:text="1.21.5 - Vanilla" />
+            android:textColor="@color/ui_text_secondary"
+            android:textSize="8.5sp"
+            tools:text="Vanilla" />
     </LinearLayout>
 
     <ImageView
         android:id="@+id/instance_card_play"
-        android:layout_width="25dp"
-        android:layout_height="25dp"
-        android:background="@drawable/bg_play_circle"
-        android:contentDescription="@string/main_play"
-        android:padding="7dp"
-        android:src="@drawable/ic_ui_play_white" />
+        android:layout_width="12dp"
+        android:layout_height="12dp"
+        android:layout_marginStart="6dp"
+        android:contentDescription="@null"
+        android:scaleType="fitCenter"
+        android:src="@drawable/ic_ui_check"
+        android:tint="@color/ui_green"
+        android:visibility="gone"
+        tools:visibility="visible" />
 
     <ImageView
         android:id="@+id/instance_card_more"
-        android:layout_width="26dp"
-        android:layout_height="26dp"
-        android:layout_marginStart="2dp"
-        android:background="?attr/selectableItemBackgroundBorderless"
-        android:contentDescription="@string/main_menu_quick_actions"
-        android:padding="7dp"
-        android:src="@drawable/ic_ui_dots_s" />
+        android:layout_width="20dp"
+        android:layout_height="20dp"
+        android:contentDescription="@null"
+        android:src="@drawable/ic_ui_dots_s"
+        android:visibility="gone" />
 </LinearLayout>

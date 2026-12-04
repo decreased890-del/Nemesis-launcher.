@@ -1,307 +1,243 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- "Create Instance" screen. -->
-<com.kdt.DefocusableScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+<!-- Create Instance: vanilla on the left, every mod loader on the right. -->
+<LinearLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:paddingStart="@dimen/launcher_content_margin"
-    android:paddingTop="@dimen/ui_back_top"
-    android:paddingEnd="@dimen/launcher_content_margin"
-    android:scrollbars="none">
+    android:orientation="vertical"
+    android:paddingStart="16dp"
+    android:paddingTop="10dp"
+    android:paddingEnd="16dp"
+    android:paddingBottom="14dp">
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:orientation="vertical">
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
 
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:gravity="center_vertical"
-            android:orientation="horizontal">
-
-            <ImageView
-                android:id="@+id/create_back"
-                style="@style/Nemesis.Ui.BackButton"
-                android:contentDescription="@string/preference_back_title" />
-
-            <TextView
-                style="@style/Nemesis.Ui.ScreenTitle"
-                android:layout_marginStart="10dp"
-                android:text="@string/ui_create_instance" />
-        </LinearLayout>
+        <ImageView
+            android:id="@+id/create_back"
+            style="@style/Nemesis.Ui.BackButton" />
 
         <TextView
-            style="@style/Nemesis.Ui.SectionHeading"
-            android:layout_marginTop="17dp"
-            android:text="@string/ui_vanilla"
-            android:textSize="12sp" />
+            style="@style/Nemesis.Ui.ScreenTitle"
+            android:layout_marginStart="8dp"
+            android:text="@string/ui_create_instance" />
+    </LinearLayout>
 
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:orientation="horizontal">
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_marginTop="10dp"
+        android:layout_weight="1"
+        android:baselineAligned="false"
+        android:orientation="horizontal">
 
         <LinearLayout
             android:id="@+id/vanilla_profile"
-            android:layout_width="149dp"
-        android:layout_height="40dp"
-        android:layout_marginEnd="9dp"
-        android:layout_marginBottom="9dp"
-        android:background="@drawable/bg_tile"
-        android:clickable="true"
-        android:focusable="true"
-        android:gravity="center_vertical"
-        android:orientation="horizontal"
-            android:paddingStart="14dp"
-            android:paddingEnd="14dp">
-
-            <TextView
-                style="@style/Nemesis.Ui.Body"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:fontFamily="@font/inter_semibold"
-                android:text="@string/ui_vanilla"
-                android:textSize="11.5sp" />
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_marginEnd="12dp"
+            android:layout_weight="0.9"
+            android:background="@drawable/bg_tile"
+            android:clickable="true"
+            android:focusable="true"
+            android:gravity="center_horizontal"
+            android:orientation="vertical"
+            android:padding="14dp">
 
             <ImageView
-                android:layout_width="20dp"
-                android:layout_height="20dp"
+                android:layout_width="54dp"
+                android:layout_height="54dp"
                 android:contentDescription="@null"
-                android:src="@drawable/ic_ui_cube" />
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_ui_grass" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:gravity="center"
+                android:includeFontPadding="false"
+                android:text="@string/ui_vanilla_description"
+                android:textColor="@color/ui_text_secondary"
+                android:textSize="9.5sp" />
+
+            <Space
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="30dp"
+                android:background="@drawable/bg_pill_green"
+                android:fontFamily="@font/inter_semibold"
+                android:gravity="center"
+                android:includeFontPadding="false"
+                android:letterSpacing="0.06"
+                android:text="@string/ui_vanilla"
+                android:textAllCaps="true"
+                android:textColor="@color/text_on_amber"
+                android:textSize="10.5sp" />
         </LinearLayout>
 
         <LinearLayout
-            android:id="@+id/optifine_profile"
-            android:layout_width="149dp"
-        android:layout_height="40dp"
-        android:layout_marginEnd="9dp"
-        android:layout_marginBottom="9dp"
-        android:background="@drawable/bg_tile"
-        android:clickable="true"
-        android:focusable="true"
-        android:gravity="center_vertical"
-        android:orientation="horizontal"
-            android:paddingStart="14dp"
-            android:paddingEnd="14dp">
-
-            <TextView
-                style="@style/Nemesis.Ui.Body"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:fontFamily="@font/inter_semibold"
-                android:text="@string/ui_optifine"
-                android:textSize="11.5sp" />
-
-            <ImageView
-                android:layout_width="19dp"
-                android:layout_height="19dp"
-                android:contentDescription="@null"
-                android:src="@drawable/ic_ui_magnifier" />
-        </LinearLayout>
-        </LinearLayout>
-
-        <TextView
-            style="@style/Nemesis.Ui.SectionHeading"
-            android:layout_marginTop="12dp"
-            android:text="@string/ui_modded"
-            android:textSize="12sp" />
-
-        <GridLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:columnCount="3"
-            android:orientation="horizontal">
-
-    <LinearLayout
-        android:id="@+id/modded_profile_fabric"
-        android:layout_width="149dp"
-        android:layout_height="40dp"
-        android:layout_marginEnd="9dp"
-        android:layout_marginBottom="9dp"
-        android:background="@drawable/bg_tile_selected"
-        android:clickable="true"
-        android:focusable="true"
-        android:gravity="center_vertical"
-        android:orientation="horizontal"
-        android:paddingStart="14dp"
-        android:paddingEnd="12dp">
-
-        <ImageView
-            android:layout_width="19dp"
-            android:layout_height="19dp"
-            android:contentDescription="@null"
-            android:src="@drawable/ic_ui_fabric" />
-
-        <TextView
-            style="@style/Nemesis.Ui.Body"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="11dp"
-            android:fontFamily="@font/inter_semibold"
-            android:text="@string/ui_fabric"
-            android:textSize="11.5sp" />
-    </LinearLayout>
-
-    <LinearLayout
-        android:id="@+id/modded_profile_quilt"
-        android:layout_width="149dp"
-        android:layout_height="40dp"
-        android:layout_marginEnd="9dp"
-        android:layout_marginBottom="9dp"
-        android:background="@drawable/bg_tile"
-        android:clickable="true"
-        android:focusable="true"
-        android:gravity="center_vertical"
-        android:orientation="horizontal"
-        android:paddingStart="14dp"
-        android:paddingEnd="12dp">
-
-        <ImageView
-            android:layout_width="19dp"
-            android:layout_height="19dp"
-            android:contentDescription="@null"
-            android:src="@drawable/ic_ui_quilt" />
-
-        <TextView
-            style="@style/Nemesis.Ui.Body"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="11dp"
-            android:fontFamily="@font/inter_semibold"
-            android:text="@string/ui_quilt"
-            android:textSize="11.5sp" />
-    </LinearLayout>
-
-    <LinearLayout
-        android:id="@+id/modded_profile_legacy_fabric"
-        android:layout_width="149dp"
-        android:layout_height="40dp"
-        android:layout_marginEnd="9dp"
-        android:layout_marginBottom="9dp"
-        android:background="@drawable/bg_tile"
-        android:clickable="true"
-        android:focusable="true"
-        android:gravity="center_vertical"
-        android:orientation="horizontal"
-        android:paddingStart="14dp"
-        android:paddingEnd="12dp">
-
-        <ImageView
-            android:layout_width="19dp"
-            android:layout_height="19dp"
-            android:contentDescription="@null"
-            android:src="@drawable/ic_ui_hammer" />
-
-        <TextView
-            style="@style/Nemesis.Ui.Body"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="11dp"
-            android:fontFamily="@font/inter_semibold"
-            android:text="@string/ui_legacy_fabric"
-            android:textSize="11.5sp" />
-    </LinearLayout>
-
-    <LinearLayout
-        android:id="@+id/modded_profile_forge"
-        android:layout_width="149dp"
-        android:layout_height="40dp"
-        android:layout_marginEnd="9dp"
-        android:layout_marginBottom="9dp"
-        android:background="@drawable/bg_tile"
-        android:clickable="true"
-        android:focusable="true"
-        android:gravity="center_vertical"
-        android:orientation="horizontal"
-        android:paddingStart="14dp"
-        android:paddingEnd="12dp">
-
-        <ImageView
-            android:layout_width="19dp"
-            android:layout_height="19dp"
-            android:contentDescription="@null"
-            android:src="@drawable/ic_ui_anvil" />
-
-        <TextView
-            style="@style/Nemesis.Ui.Body"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="11dp"
-            android:fontFamily="@font/inter_semibold"
-            android:text="@string/ui_forge"
-            android:textSize="11.5sp" />
-    </LinearLayout>
-
-    <LinearLayout
-        android:id="@+id/modded_profile_neoforge"
-        android:layout_width="149dp"
-        android:layout_height="40dp"
-        android:layout_marginEnd="9dp"
-        android:layout_marginBottom="9dp"
-        android:background="@drawable/bg_tile"
-        android:clickable="true"
-        android:focusable="true"
-        android:gravity="center_vertical"
-        android:orientation="horizontal"
-        android:paddingStart="14dp"
-        android:paddingEnd="12dp">
-
-        <ImageView
-            android:layout_width="19dp"
-            android:layout_height="19dp"
-            android:contentDescription="@null"
-            android:src="@drawable/ic_ui_neoforge" />
-
-        <TextView
-            style="@style/Nemesis.Ui.Body"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="11dp"
-            android:fontFamily="@font/inter_semibold"
-            android:text="@string/ui_neoforge"
-            android:textSize="11.5sp" />
-    </LinearLayout>
-
-    <LinearLayout
-        android:id="@+id/modded_profile_modpack"
-        android:layout_width="149dp"
-        android:layout_height="40dp"
-        android:layout_marginEnd="9dp"
-        android:layout_marginBottom="9dp"
-        android:background="@drawable/bg_tile"
-        android:clickable="true"
-        android:focusable="true"
-        android:gravity="center_vertical"
-        android:orientation="horizontal"
-        android:paddingStart="14dp"
-        android:paddingEnd="12dp">
-
-        <ImageView
-            android:layout_width="19dp"
-            android:layout_height="19dp"
-            android:contentDescription="@null"
-            android:src="@drawable/ic_ui_folder_plus" />
-
-        <TextView
-            style="@style/Nemesis.Ui.Body"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="11dp"
-            android:fontFamily="@font/inter_semibold"
-            android:text="@string/ui_modpack"
-            android:textSize="11.5sp" />
-    </LinearLayout>
-        </GridLayout>
-
-        <!-- Better Than Adventure is not part of the current design. -->
-        <Button
-            android:id="@+id/modded_profile_bta"
             android:layout_width="0dp"
-            android:layout_height="0dp"
-            android:visibility="gone" />
+            android:layout_height="match_parent"
+            android:layout_weight="1.25"
+            android:orientation="vertical">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1"
+                android:orientation="horizontal">
+
+                <LinearLayout
+                    android:id="@+id/modded_profile_fabric"
+                    style="@style/Nemesis.LoaderTile"
+                    tools:ignore="UseCompoundDrawables">
+
+                    <ImageView
+                        android:layout_width="18dp"
+                        android:layout_height="18dp"
+                        android:contentDescription="@null"
+                        android:src="@drawable/ic_ui_fabric" />
+
+                    <TextView
+                        style="@style/Nemesis.LoaderTileLabel"
+                        android:text="@string/ui_fabric" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/modded_profile_quilt"
+                    style="@style/Nemesis.LoaderTile">
+
+                    <ImageView
+                        android:layout_width="18dp"
+                        android:layout_height="18dp"
+                        android:contentDescription="@null"
+                        android:src="@drawable/ic_ui_quilt" />
+
+                    <TextView
+                        style="@style/Nemesis.LoaderTileLabel"
+                        android:text="@string/ui_quilt" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1"
+                android:orientation="horizontal">
+
+                <LinearLayout
+                    android:id="@+id/modded_profile_legacy_fabric"
+                    style="@style/Nemesis.LoaderTile">
+
+                    <ImageView
+                        android:layout_width="18dp"
+                        android:layout_height="18dp"
+                        android:contentDescription="@null"
+                        android:src="@drawable/ic_ui_hammer" />
+
+                    <TextView
+                        style="@style/Nemesis.LoaderTileLabel"
+                        android:text="@string/ui_legacy_fabric" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/modded_profile_forge"
+                    style="@style/Nemesis.LoaderTile">
+
+                    <ImageView
+                        android:layout_width="18dp"
+                        android:layout_height="18dp"
+                        android:contentDescription="@null"
+                        android:src="@drawable/ic_ui_anvil" />
+
+                    <TextView
+                        style="@style/Nemesis.LoaderTileLabel"
+                        android:text="@string/ui_forge" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1"
+                android:orientation="horizontal">
+
+                <LinearLayout
+                    android:id="@+id/modded_profile_neoforge"
+                    style="@style/Nemesis.LoaderTile">
+
+                    <ImageView
+                        android:layout_width="18dp"
+                        android:layout_height="18dp"
+                        android:contentDescription="@null"
+                        android:src="@drawable/ic_ui_neoforge" />
+
+                    <TextView
+                        style="@style/Nemesis.LoaderTileLabel"
+                        android:text="@string/ui_neoforge" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/optifine_profile"
+                    style="@style/Nemesis.LoaderTile">
+
+                    <ImageView
+                        android:layout_width="18dp"
+                        android:layout_height="18dp"
+                        android:contentDescription="@null"
+                        android:src="@drawable/ic_ui_magnifier" />
+
+                    <TextView
+                        style="@style/Nemesis.LoaderTileLabel"
+                        android:text="@string/ui_optifine" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1"
+                android:orientation="horizontal">
+
+                <LinearLayout
+                    android:id="@+id/modded_profile_modpack"
+                    style="@style/Nemesis.LoaderTile">
+
+                    <ImageView
+                        android:layout_width="18dp"
+                        android:layout_height="18dp"
+                        android:contentDescription="@null"
+                        android:src="@drawable/ic_ui_folder_plus" />
+
+                    <TextView
+                        style="@style/Nemesis.LoaderTileLabel"
+                        android:text="@string/ui_modpack" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/modded_profile_bta"
+                    style="@style/Nemesis.LoaderTile">
+
+                    <ImageView
+                        android:layout_width="18dp"
+                        android:layout_height="18dp"
+                        android:contentDescription="@null"
+                        android:src="@drawable/ic_ui_cube" />
+
+                    <TextView
+                        style="@style/Nemesis.LoaderTileLabel"
+                        android:text="@string/ui_loader_bta" />
+                </LinearLayout>
+            </LinearLayout>
+        </LinearLayout>
     </LinearLayout>
-</com.kdt.DefocusableScrollView>
+</LinearLayout>
