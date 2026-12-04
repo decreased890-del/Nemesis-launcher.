@@ -22,6 +22,7 @@
     <string name="main_menu_worlds">Worlds</string>
     <string name="main_menu_skins">Skins</string>
     <string name="main_menu_backgrounds">Backgrounds</string>
+    <string name="main_menu_account">Account</string>
     <string name="backgrounds_reset">Default</string>
     <string name="backgrounds_search_hint">Search wallpapers...</string>
         <string name="backgrounds_detail_hint">Tap a wallpaper to load its details</string>

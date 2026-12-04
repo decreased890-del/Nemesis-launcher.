@@ -104,7 +104,7 @@ public class LauncherActivity extends BaseActivity {
     /* The background the user downloaded, decoded once and reused on every screen */
     private Bitmap mCustomBackground;
     private String mCustomBackgroundFile;
-    private View mSidebar, mWordmark, mSettingsButton, mBackgroundDim;
+    private View mSidebar, mWordmark, mSettingsButton, mBackgroundDim, mAccountChipTap;
     private ImageView mBackgroundArt, mBackgroundBlur;
     private View mBackgroundScrim;
     private ProgressLayout mProgressLayout;
@@ -544,6 +544,7 @@ public class LauncherActivity extends BaseActivity {
         int homeVisibility = isHome || modal ? View.VISIBLE : View.GONE;
         mWordmark.setVisibility(homeVisibility);
         mAccountSpinner.setVisibility(homeVisibility);
+        mAccountChipTap.setVisibility(homeVisibility);
         mSettingsButton.setVisibility(homeVisibility);
         mSidebar.setVisibility(rail ? View.VISIBLE : View.GONE);
 
@@ -690,20 +691,24 @@ public class LauncherActivity extends BaseActivity {
             params.topMargin = dp(10) + cutout.top;
             account.setLayoutParams(params);
         }
+        View accountTap = findViewById(R.id.account_chip_tap);
+        if (accountTap != null) {
+            ViewGroup.MarginLayoutParams params = (ViewGroup.MarginLayoutParams) accountTap.getLayoutParams();
+            params.setMarginEnd(dp(6) + cutout.right);
+            params.topMargin = dp(10) + cutout.top;
+            accountTap.setLayoutParams(params);
+        }
     }
 
     /** Stuff all the view boilerplate here */
     private void bindViews(){
         mFragmentView = findViewById(R.id.container_fragment);
         mAccountSpinner = findViewById(R.id.account_spinner);
-        // Second way into the account sheet: even if the spinner swallowed the gesture, a tap on
-        // the chip area outside the spinner still opens it.
-        View account = findViewById(R.id.account_spinner);
-        if(account != null) {
-            account.setOnLongClickListener(v -> {
-                mAccountSpinner.showAccountMenu();
-                return true;
-            });
+        // A Spinner cannot take a click listener and opens its own invisible popup on click, so the
+        // tap target laid over the chip is what opens the account sheet.
+        mAccountChipTap = findViewById(R.id.account_chip_tap);
+        if(mAccountChipTap != null) {
+            mAccountChipTap.setOnClickListener(v -> mAccountSpinner.showAccountMenu());
         }
         mSidebar = findViewById(R.id.sidebar);
         mWordmark = findViewById(R.id.nav_wordmark);

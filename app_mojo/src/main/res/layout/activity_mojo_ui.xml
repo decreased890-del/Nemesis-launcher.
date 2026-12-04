@@ -220,4 +220,23 @@
         app:layout_constraintEnd_toStartOf="@id/shell_settings_button"
         app:layout_constraintTop_toTopOf="parent" />
 
+    <!--
+        Tap target of the account chip. A Spinner cannot carry a click listener (AdapterView throws)
+        and AppCompatSpinner.performClick opens the spinner popup before any override runs, so this
+        transparent view sits on top of the chip and opens the account sheet instead.
+    -->
+    <View
+        android:id="@+id/account_chip_tap"
+        android:layout_width="0dp"
+        android:layout_height="32dp"
+        android:layout_marginTop="10dp"
+        android:layout_marginEnd="6dp"
+        android:background="@null"
+        android:clickable="true"
+        android:contentDescription="@string/main_menu_account"
+        android:focusable="true"
+        app:layout_constraintEnd_toEndOf="@id/account_spinner"
+        app:layout_constraintStart_toStartOf="@id/account_spinner"
+        app:layout_constraintTop_toTopOf="@id/account_spinner" />
+
 </androidx.constraintlayout.widget.ConstraintLayout>
