@@ -119,10 +119,12 @@ jobs:
       - name: Publish signed rust-latest release
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
           RUST_VERSION: "0.9.0.${{ github.run_number }}"
         run: |
-          gh release delete rust-latest --yes --cleanup-tag || true
+          gh release delete rust-latest --repo "${{ github.repository }}" --yes --cleanup-tag || true
           gh release create rust-latest \
+            --repo "${{ github.repository }}" \
             --prerelease \
             --target "${{ github.sha }}" \
             --title "Rust ${RUST_VERSION}" \
