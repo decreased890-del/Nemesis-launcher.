@@ -6,15 +6,15 @@ jobs:
     steps:
       - name: Reachability
         run: |
-          probe() {
-            code=$(curl -s -o /tmp/body -w '%{http_code}' --max-time 25 \
-              -A "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36" \
-              "$1" || echo "ERR")
-            size=$(wc -c < /tmp/body 2>/dev/null || echo 0)
-            echo "::error title=$2::$1 -> http=$code size=$size"
-          }
-          probe "https://skinmc.net/skins?page=1" skinmc
-          probe "https://klauncher.gg/en/capes?category=4&page=1" klauncher
-          probe "https://skin.klaun.ch/storage/capes/anim_flat/00000000000000000000000000000000.png" klaunstorage
-          probe "https://wallsflow.com/tags/minecraft/" wallsflow
-          probe "https://cloud.wallsflow.com/posts/2026-12/f0094a0a36_photon-shader-minecraft-montains-wallsflow-com.webp" cloudmedia
+          UA="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36"
+          echo "--- klauncher redirect chain"
+          curl -sS -o /dev/null -D /tmp/h --max-time 25 -A "$UA" "https://klauncher.gg/en/capes?category=4&page=1" || true
+          grep -i "^HTTP/\|^location:" /tmp/h | head -8
+          echo "--- follow it"
+          code=$(curl -sS -o /tmp/k -w '%{http_code}' --max-time 25 -L -A "$UA" "https://klauncher.gg/en/capes?category=4&page=1" || echo ERR)
+          echo "::error title=klauncher-final::http=$code size=$(wc -c < /tmp/k)"
+          echo "::error title=klauncher-has-capes::$(grep -c '/en/capes/' /tmp/k)"
+          echo "::error title=klauncher-sample::$(grep -o 'href=\"[^\"]*capes/[0-9]*\"' /tmp/k | head -2 | tr '\n' ' ')"
+          echo "--- skinmc markup sanity"
+          code=$(curl -sS -o /tmp/s -w '%{http_code}' --max-time 25 -A "$UA" "https://skinmc.net/skins?page=1" || echo ERR)
+          echo "::error title=skinmc::http=$code skins-links=$(grep -o '/skins/[0-9a-f-]\{36\}' /tmp/s | sort -u | wc -l) renders=$(grep -o 'renders/skins/[0-9a-f-]\{36\}/[a-z]*' /tmp/s | sort -u | wc -l)"
