@@ -1,0 +1,33 @@
+name: Network probe
+on:
+  push:
+    paths:
+      - 'probe-trigger.txt'
+jobs:
+  probe:
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Probe wallsflow access
+        run: |
+          UA="Mozilla/5.0 (Linux; Android 13; SM-X700) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36"
+          R=""
+          add() { R="$R$1%0A"; }
+          t() { # name url [extra headers...]
+            local name="$1"; local url="$2"; shift 2
+            local out code
+            out=$(curl -sSL -A "$UA" "$@" -o /tmp/p.html -w "%{http_code}" "$url")
+            local size=$(wc -c </tmp/p.html)
+            local chal=$(grep -qiE "just a moment|cf-challenge|challenge-platform|Enable JavaScript" /tmp/p.html && echo CHALLENGE || echo plain)
+            add "$name -> $code ${size}B $chal"
+          }
+          t "tags" "https://wallsflow.com/tags/minecraft/"
+          t "tags+hdr" "https://wallsflow.com/tags/minecraft/" -H "Accept: text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8" -H "Accept-Language: en-US,en;q=0.9" -H "Sec-Fetch-Site: none" -H "Sec-Fetch-Mode: navigate" -H "Sec-Fetch-User: ?1" -H "Sec-Fetch-Dest: document" -H "Upgrade-Insecure-Requests: 1"
+          t "tags-www" "https://www.wallsflow.com/tags/minecraft/"
+          t "cat" "https://wallsflow.com/live-wallpapers/games/minecraft/"
+          t "home" "https://wallsflow.com/"
+          t "detail" "https://wallsflow.com/live-wallpapers/games/minecraft/1977-misty-minecraft-lagoon-spire.html"
+          t "sitemap" "https://wallsflow.com/sitemap.xml"
+          t "cloud-thumb" "https://cloud.wallsflow.com/posts/2026-12/thumbs/f0094a0a36_photon-shader-minecraft-montains-wallsflow-com.webp"
+          t "cloud-full" "https://cloud.wallsflow.com/posts/2026-12/f0094a0a36_photon-shader-minecraft-montains-wallsflow-com.webp"
+          echo "REPORT:$R"
+          echo "::error title=PROBE::$R"
