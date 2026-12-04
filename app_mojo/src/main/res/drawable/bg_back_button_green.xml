@@ -1,15 +1,2 @@
 <?xml version="1.0" encoding="utf-8"?>
-<selector xmlns:android="http://schemas.android.com/apk/res/android">
-    <item android:state_pressed="true">
-    <shape android:shape="oval">
-                <solid android:color="@color/ui_green_dark" />
-                <size android:width="34dp" android:height="34dp" />
-            </shape>
-    </item>
-    <item>
-    <shape android:shape="oval">
-                <solid android:color="@color/ui_green" />
-                <size android:width="34dp" android:height="34dp" />
-            </shape>
-    </item>
-</selector>
+<selector xmlns:android="http://schemas.android.com/apk/res/android"><item android:state_pressed="true"><shape android:shape="oval"><solid android:color="#D9860F"/><size android:width="34dp" android:height="34dp"/></shape></item><item ><shape android:shape="oval"><solid android:color="#F5A524"/><size android:width="34dp" android:height="34dp"/></shape></item></selector>

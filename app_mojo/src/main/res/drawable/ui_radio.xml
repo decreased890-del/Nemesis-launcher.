@@ -1,26 +1,2 @@
 <?xml version="1.0" encoding="utf-8"?>
-<selector xmlns:android="http://schemas.android.com/apk/res/android">
-    <item android:state_checked="true">
-    <layer-list>
-            <item>
-                <shape android:shape="oval">
-                    <solid android:color="@color/nt_ffffffff" />
-                    <stroke android:width="1.5dp" android:color="@color/ui_green" />
-                    <size android:width="14dp" android:height="14dp" />
-                </shape>
-            </item>
-            <item android:left="3.5dp" android:top="3.5dp" android:right="3.5dp" android:bottom="3.5dp">
-                <shape android:shape="oval">
-                    <solid android:color="@color/ui_green" />
-                </shape>
-            </item>
-        </layer-list>
-    </item>
-    <item>
-    <shape android:shape="oval">
-                <solid android:color="@color/nt_ffffffff" />
-                <stroke android:width="1.5dp" android:color="@color/nt_b9b4af" />
-                <size android:width="14dp" android:height="14dp" />
-            </shape>
-    </item>
-</selector>
+<selector xmlns:android="http://schemas.android.com/apk/res/android"><item android:state_checked="true"><layer-list><item><shape android:shape="oval"><solid android:color="#00FFFFFF"/><stroke android:width="1.5dp" android:color="#F5A524"/><size android:width="14dp" android:height="14dp"/></shape></item><item android:left="3.5dp" android:top="3.5dp" android:right="3.5dp" android:bottom="3.5dp"><shape android:shape="oval"><solid android:color="#F5A524"/></shape></item></layer-list></item><item ><shape android:shape="oval"><solid android:color="#00FFFFFF"/><stroke android:width="1.5dp" android:color="#4DFFFFFF"/><size android:width="14dp" android:height="14dp"/></shape></item></selector>

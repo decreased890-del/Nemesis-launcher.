@@ -24,6 +24,19 @@
     <string name="launcher_wordmark" translatable="false">NEMESIS</string>
     <string name="launcher_wordmark_sub" translatable="false">LAUNCHER</string>
     <string name="home_hero_tag">SINGLEPLAYER</string>
+    <string name="home_version_button">Version</string>
+    <string name="home_last_played_label">Last Played</string>
+    <string name="home_playing_as">Playing as</string>
+    <string name="home_edit_instance">Edit instance</string>
+    <string name="home_no_account">No account</string>
+    <string name="home_chip_mods">Mods %1$d</string>
+    <string name="home_chip_worlds">Worlds %1$d</string>
+    <string name="home_chip_packs">Packs %1$d</string>
+    <string name="home_loader_vanilla">Vanilla</string>
+    <string name="home_loader_fabric">Fabric</string>
+    <string name="home_loader_forge">Forge</string>
+    <string name="home_loader_neoforge">NeoForge</string>
+    <string name="home_loader_quilt">Quilt</string>
     <string name="home_hero_subtitle">Ready to play</string>
     <string name="home_stat_health">Health 20</string>
     <string name="home_stat_version">Minecraft %1$s</string>
@@ -482,6 +495,10 @@
     <string name="folder_fragment_select">Select folder</string>
     <string name="main_login_done">Login done</string>
     <string name="main_add_account">Add account</string>
+    <string name="account_type_microsoft" translatable="false">Microsoft</string>
+    <string name="account_type_elyby" translatable="false">Ely.by</string>
+    <string name="account_type_local" translatable="false">Local</string>
+    <string name="account_remove">Remove Account</string>
     <string name="tasks_ongoing">Tasks are in progress, please wait</string>
     <string name="no_saved_accounts">No saved accounts</string>
     <string name="mc_download_failed">Failed to download the game! This could be due to bad network connection, incorrectly placed files, etc..</string>

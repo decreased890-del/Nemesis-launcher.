@@ -1,12 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Home dashboard: the selected instance, its facts, the play button and the status card. -->
 <androidx.constraintlayout.widget.ConstraintLayout
     xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent">
 
-    <!-- Drives the instance selection (and the instance list popup). The home screen mirrors its
-         selection into the hero and the recently played card, so it is kept out of sight. -->
+    <!-- Instance selector: keeps the selected profile and opens the profile editor. -->
     <com.kdt.mcgui.mcVersionSpinner
         android:id="@+id/mc_version_spinner"
         android:layout_width="0dp"
@@ -19,261 +20,213 @@
         android:id="@+id/home_hero"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:layout_marginStart="@dimen/launcher_content_margin"
-        android:layout_marginTop="@dimen/launcher_content_top"
-        android:layout_marginEnd="@dimen/launcher_content_margin"
+        android:layout_marginStart="24dp"
+        android:layout_marginEnd="16dp"
+        android:layout_marginBottom="20dp"
         android:orientation="vertical"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toTopOf="parent">
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toStartOf="@id/home_info_card"
+        app:layout_constraintStart_toStartOf="parent">
 
         <TextView
-            android:id="@+id/home_hero_tag"
-            style="@style/Nemesis.HeroTag"
-            android:text="@string/home_hero_tag" />
-
-        <androidx.constraintlayout.widget.ConstraintLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="4dp">
-
-            <TextView
-                android:id="@+id/hero_instance_name"
-                style="@style/Nemesis.HeroTitle"
-                app:layout_constrainedWidth="true"
-                app:layout_constraintEnd_toStartOf="@id/hero_version_badge"
-                app:layout_constraintHorizontal_bias="0"
-                app:layout_constraintStart_toStartOf="parent"
-                app:layout_constraintTop_toTopOf="parent" />
-
-            <TextView
-                android:id="@+id/hero_version_badge"
-                style="@style/Nemesis.VersionBadge"
-                android:layout_marginStart="8dp"
-                android:layout_marginTop="1dp"
-                app:layout_constraintStart_toEndOf="@id/hero_instance_name"
-                app:layout_constraintTop_toTopOf="parent" />
-        </androidx.constraintlayout.widget.ConstraintLayout>
-
-        <TextView
-            android:id="@+id/home_hero_subtitle"
-            style="@style/Nemesis.HeroSubtitle"
-            android:layout_marginTop="3dp"
-            android:text="@string/home_hero_subtitle" />
+            android:id="@+id/hero_instance_name"
+            style="@style/Nemesis.HeroTitle"
+            android:clickable="true"
+            android:focusable="true"
+            android:letterSpacing="0.02"
+            android:textAllCaps="true"
+            android:textSize="26sp"
+            tools:text="SURVIVAL WORLD" />
 
         <TextView
             android:id="@+id/hero_instance_meta"
             style="@style/Nemesis.HeroSubtitle"
-            android:layout_marginTop="1dp" />
-
-        <com.kdt.mcgui.MineButton
-            android:id="@+id/play_button"
-            android:layout_width="@dimen/launcher_play_width"
-            android:layout_height="@dimen/launcher_play_height"
-            android:layout_marginTop="10dp"
-            android:background="@drawable/bg_play_button"
-            android:drawableStart="@drawable/ic_play_triangle"
-            android:drawablePadding="8dp"
-            android:elevation="0dp"
-            android:fontFamily="@font/inter_bold"
-            android:gravity="center"
-            android:includeFontPadding="false"
-            android:letterSpacing="0.06"
-            android:padding="0dp"
-            android:stateListAnimator="@null"
-            android:text="@string/main_play"
-            android:textAllCaps="true"
-            android:textColor="@color/on_green"
-            android:textSize="@dimen/launcher_play_text"
-            app:preserveBackground="true" />
+            android:layout_marginTop="2dp"
+            android:textSize="10.5sp"
+            tools:text="Version 1.21.5 · Fabric" />
 
         <LinearLayout
-            android:id="@+id/home_stats"
+            android:id="@+id/home_chips"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
+            android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/home_chip_loader"
+                style="@style/Nemesis.HeroTag"
+                android:layout_height="17dp"
+                android:layout_marginEnd="4dp"
+                android:paddingStart="7dp"
+                android:paddingEnd="7dp"
+                android:textSize="8sp"
+                tools:text="Fabric" />
+
+            <TextView
+                android:id="@+id/home_chip_mods"
+                style="@style/Nemesis.HeroTag"
+                android:layout_height="17dp"
+                android:layout_marginEnd="4dp"
+                android:paddingStart="7dp"
+                android:paddingEnd="7dp"
+                android:textSize="8sp"
+                android:visibility="gone"
+                tools:text="Mods 12" />
+
+            <TextView
+                android:id="@+id/home_chip_worlds"
+                style="@style/Nemesis.HeroTag"
+                android:layout_height="17dp"
+                android:layout_marginEnd="4dp"
+                android:paddingStart="7dp"
+                android:paddingEnd="7dp"
+                android:textSize="8sp"
+                android:visibility="gone"
+                tools:text="Worlds 3" />
+
+            <TextView
+                android:id="@+id/home_chip_packs"
+                style="@style/Nemesis.HeroTag"
+                android:layout_height="17dp"
+                android:paddingStart="7dp"
+                android:paddingEnd="7dp"
+                android:textSize="8sp"
+                android:visibility="gone"
+                tools:text="Packs 2" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
             android:gravity="center_vertical"
             android:orientation="horizontal">
 
-            <ImageView
-                style="@style/Nemesis.StatIcon"
-                android:src="@drawable/ic_stat_heart" />
+            <TextView
+                android:id="@+id/play_button"
+                android:layout_width="150dp"
+                android:layout_height="38dp"
+                android:background="@drawable/bg_play_button"
+                android:clickable="true"
+                android:focusable="true"
+                android:fontFamily="@font/inter_bold"
+                android:gravity="center"
+                android:includeFontPadding="false"
+                android:letterSpacing="0.08"
+                android:text="@string/main_play"
+                android:textAllCaps="true"
+                android:textColor="@color/on_amber"
+                android:textSize="13sp" />
 
             <TextView
-                style="@style/Nemesis.StatText"
-                android:text="@string/home_stat_health" />
-
-            <View
-                android:layout_width="2dp"
-                android:layout_height="2dp"
-                android:layout_marginStart="8dp"
-                android:layout_marginEnd="8dp"
-                android:background="@drawable/bg_stat_dot" />
-
-            <ImageView
-                style="@style/Nemesis.StatIcon"
-                android:layout_width="18dp"
-                android:layout_height="18dp"
-                android:src="@drawable/ic_stat_pickaxe" />
-
-            <TextView
-                android:id="@+id/home_stat_version"
-                style="@style/Nemesis.StatText" />
-
-            <View
-                android:layout_width="2dp"
-                android:layout_height="2dp"
-                android:layout_marginStart="8dp"
-                android:layout_marginEnd="8dp"
-                android:background="@drawable/bg_stat_dot" />
-
-            <ImageView
-                style="@style/Nemesis.StatIcon"
-                android:layout_width="15dp"
-                android:layout_height="15dp"
-                android:src="@drawable/ic_stat_pin" />
-
-            <TextView
-                style="@style/Nemesis.StatText"
-                android:text="@string/home_stat_spawn" />
+                android:id="@+id/home_instance_button"
+                android:layout_width="wrap_content"
+                android:layout_height="26dp"
+                android:layout_marginStart="10dp"
+                android:background="@drawable/bg_pill_outline"
+                android:clickable="true"
+                android:drawableEnd="@drawable/ic_ui_chevron_down"
+                android:drawablePadding="6dp"
+                android:focusable="true"
+                android:gravity="center"
+                android:includeFontPadding="false"
+                android:paddingStart="11dp"
+                android:paddingEnd="9dp"
+                android:text="@string/home_version_button"
+                android:textColor="@color/ui_text"
+                android:textSize="9.5sp" />
         </LinearLayout>
     </LinearLayout>
 
-    <TextView
-        android:id="@+id/home_recent_title"
-        style="@style/Nemesis.RecentHeading"
-        android:layout_marginTop="18dp"
-        android:text="@string/home_recent_title"
-        app:layout_constraintStart_toStartOf="@id/home_hero"
-        app:layout_constraintTop_toBottomOf="@id/home_hero" />
-
     <LinearLayout
-        android:id="@+id/home_recent_view_all"
-        android:layout_width="wrap_content"
+        android:id="@+id/home_info_card"
+        android:layout_width="150dp"
         android:layout_height="wrap_content"
-        android:clickable="true"
-        android:focusable="true"
+        android:layout_marginEnd="14dp"
+        android:layout_marginBottom="20dp"
+        android:background="@drawable/bg_recent_card"
         android:orientation="vertical"
-        app:layout_constraintBottom_toBottomOf="@id/home_recent_title"
-        app:layout_constraintEnd_toEndOf="@id/recent_add_button">
+        android:padding="10dp"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toEndOf="parent">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:includeFontPadding="false"
+                android:text="@string/home_last_played_label"
+                android:textColor="@color/ui_text_secondary"
+                android:textSize="8.5sp" />
+
+            <TextView
+                android:id="@+id/home_last_played"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:includeFontPadding="false"
+                android:textColor="@color/ui_text"
+                android:textSize="9sp"
+                tools:text="2h ago" />
+        </LinearLayout>
 
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:fontFamily="@font/inter_semibold"
+            android:layout_marginTop="9dp"
             android:includeFontPadding="false"
-            android:text="@string/home_recent_view_all"
-            android:textColor="@color/nemesis_view_all"
-            android:textSize="@dimen/launcher_recent_meta_text" />
+            android:text="@string/home_playing_as"
+            android:textColor="@color/ui_text_secondary"
+            android:textSize="8.5sp" />
 
-        <View
+        <LinearLayout
             android:layout_width="match_parent"
-            android:layout_height="1dp"
-            android:layout_marginTop="1dp"
-            android:background="@color/nemesis_footer_underline" />
-    </LinearLayout>
-
-    <LinearLayout
-        android:id="@+id/home_recent_row"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="5dp"
-        android:orientation="horizontal"
-        app:layout_constraintStart_toStartOf="@id/home_hero"
-        app:layout_constraintTop_toBottomOf="@id/home_recent_title">
-
-        <!-- Recently played card: the selected instance, opens the instance editor. -->
-        <androidx.constraintlayout.widget.ConstraintLayout
-            android:id="@+id/edit_profile_button"
-            android:layout_width="@dimen/launcher_recent_card_width"
-            android:layout_height="@dimen/launcher_recent_card_height"
-            android:background="@drawable/bg_recent_card"
-            android:clickable="true"
-            android:contentDescription="@string/home_recent_open_instance"
-            android:elevation="3dp"
-            android:focusable="true"
-            android:foreground="?attr/selectableItemBackground">
+            android:layout_height="wrap_content"
+            android:layout_marginTop="5dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
 
             <ImageView
-                android:id="@+id/recent_thumbnail"
-                android:layout_width="@dimen/launcher_recent_thumb_width"
-                android:layout_height="@dimen/launcher_recent_thumb_height"
-                android:background="@drawable/bg_recent_thumb"
-                android:clipToOutline="true"
+                android:id="@+id/home_account_avatar"
+                android:layout_width="20dp"
+                android:layout_height="20dp"
+                android:background="@drawable/bg_circle_grey"
                 android:contentDescription="@null"
-                android:scaleType="centerCrop"
-                android:src="@drawable/home_recent_thumb"
-                app:layout_constraintBottom_toBottomOf="parent"
-                app:layout_constraintStart_toStartOf="parent"
-                app:layout_constraintTop_toTopOf="parent" />
+                android:padding="2dp"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_ui_steve" />
 
             <TextView
-                android:id="@+id/recent_badge"
-                android:layout_width="wrap_content"
+                android:id="@+id/home_account_name"
+                android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:layout_marginEnd="10dp"
-                android:background="@drawable/bg_recent_badge"
-                android:fontFamily="@font/inter_semibold"
+                android:layout_marginStart="6dp"
+                android:layout_weight="1"
+                android:ellipsize="end"
                 android:includeFontPadding="false"
-                android:paddingStart="5dp"
-                android:paddingTop="2dp"
-                android:paddingEnd="5dp"
-                android:paddingBottom="2dp"
-                android:textColor="@color/nemesis_recent_badge_text"
-                android:textSize="@dimen/launcher_badge_text"
-                app:layout_constraintBottom_toBottomOf="parent"
-                app:layout_constraintEnd_toStartOf="@id/recent_chevron"
-                app:layout_constraintTop_toTopOf="parent" />
+                android:maxLines="1"
+                android:textColor="@color/ui_text"
+                android:textSize="9.5sp"
+                tools:text="Notch" />
 
             <ImageView
-                android:id="@+id/recent_chevron"
-                android:layout_width="6dp"
-                android:layout_height="11dp"
-                android:layout_marginEnd="20dp"
-                android:contentDescription="@null"
-                android:src="@drawable/ic_chevron_right"
-                app:layout_constraintBottom_toBottomOf="parent"
-                app:layout_constraintEnd_toEndOf="parent"
-                app:layout_constraintTop_toTopOf="parent" />
-
-            <TextView
-                android:id="@+id/recent_title"
-                style="@style/Nemesis.RecentName"
-                android:layout_marginStart="15dp"
-                android:layout_marginTop="14dp"
-                app:layout_constraintEnd_toStartOf="@id/recent_badge"
-                app:layout_constraintStart_toEndOf="@id/recent_thumbnail"
-                app:layout_constraintTop_toTopOf="parent" />
-
-            <TextView
-                android:id="@+id/recent_meta"
-                style="@style/Nemesis.RecentMeta"
-                android:layout_marginStart="15dp"
-                android:layout_marginTop="3dp"
-                app:layout_constraintEnd_toStartOf="@id/recent_chevron"
-                app:layout_constraintStart_toEndOf="@id/recent_thumbnail"
-                app:layout_constraintTop_toBottomOf="@id/recent_title" />
-        </androidx.constraintlayout.widget.ConstraintLayout>
-
-        <FrameLayout
-            android:id="@+id/recent_add_button"
-            android:layout_width="@dimen/launcher_plus_tile"
-            android:layout_height="@dimen/launcher_plus_tile"
-            android:layout_gravity="center_vertical"
-            android:layout_marginStart="6dp"
-            android:background="@drawable/bg_plus_tile"
-            android:clickable="true"
-            android:contentDescription="@string/create_instance"
-            android:focusable="true"
-            android:foreground="?attr/selectableItemBackground">
-
-            <ImageView
-                android:layout_width="13dp"
-                android:layout_height="13dp"
-                android:layout_gravity="center"
-                android:contentDescription="@null"
-                android:src="@drawable/ic_plus" />
-        </FrameLayout>
+                android:id="@+id/home_edit_button"
+                android:layout_width="20dp"
+                android:layout_height="20dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:clickable="true"
+                android:contentDescription="@string/home_edit_instance"
+                android:focusable="true"
+                android:padding="4dp"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_ui_pencil_s"
+                android:tint="@color/ui_text_secondary" />
+        </LinearLayout>
     </LinearLayout>
 
 </androidx.constraintlayout.widget.ConstraintLayout>

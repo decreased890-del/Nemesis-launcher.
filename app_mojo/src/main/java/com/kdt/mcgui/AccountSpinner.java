@@ -222,42 +222,55 @@ public class AccountSpinner extends AppCompatSpinner implements LoginListener, A
 
         LinearLayout content = new LinearLayout(context);
         content.setOrientation(LinearLayout.VERTICAL);
-        content.setBackgroundResource(R.drawable.bg_card_white);
-        content.setPadding(dp(14), dp(14), dp(14), dp(10));
-
-        TextView title = new TextView(context);
-        title.setText(R.string.ui_accounts_title);
-        title.setTextSize(15);
-        title.setTextColor(getResources().getColor(R.color.ui_text));
-        Typeface semibold = ResourcesCompat.getFont(context, R.font.inter_semibold);
-        if (semibold != null) title.setTypeface(semibold);
-        title.setPadding(dp(4), 0, 0, dp(8));
-        content.addView(title);
+        content.setBackgroundResource(R.drawable.bg_dialog_panel);
+        content.setPadding(dp(8), dp(8), dp(8), dp(8));
 
         final Dialog dialog = new Dialog(context, R.style.Nemesis_Ui_Dialog);
-        for (int i = 0; i < mAdapter.getCount(); i++) {
+        for (int i = 1; i < mAdapter.getCount(); i++) {
             final int position = i;
             View row = mAdapter.getDropDownView(i, null, content);
             row.setOnClickListener(v -> {
                 dialog.dismiss();
                 selectAccount(position);
             });
-            View deleteButton = row.findViewById(R.id.delete_account_button);
-            if (deleteButton != null) {
-                deleteButton.setOnClickListener(v -> {
-                    dialog.dismiss();
-                    mAdapter.showDeleteDialog(v.getContext(), position);
-                });
-            }
             content.addView(row);
         }
+
+        if (mAdapter.getCount() > 1) {
+            View divider = new View(context);
+            divider.setBackgroundColor(getResources().getColor(R.color.ui_divider));
+            content.addView(divider, new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, dp(1)));
+            content.addView(actionRow(context, R.drawable.ic_ui_plus, R.string.main_add_account, () -> {
+                dialog.dismiss();
+                createAccount();
+            }));
+            content.addView(actionRow(context, R.drawable.ic_ui_trash, R.string.account_remove, () -> {
+                dialog.dismiss();
+                mAdapter.showDeleteDialog(context, mAdapter.mSelectedPosition);
+            }));
+        } else {
+            content.addView(actionRow(context, R.drawable.ic_ui_plus, R.string.main_add_account, () -> {
+                dialog.dismiss();
+                createAccount();
+            }));
+        }
+
         dialog.setContentView(content);
         dialog.show();
         Window window = dialog.getWindow();
         if (window != null) {
             window.setBackgroundDrawableResource(android.R.color.transparent);
-            window.setLayout(dp(190), ViewGroup.LayoutParams.WRAP_CONTENT);
+            window.setLayout(dp(200), ViewGroup.LayoutParams.WRAP_CONTENT);
         }
+    }
+
+    private View actionRow(Context context, int icon, int label, Runnable action) {
+        View row = LayoutInflater.from(context).inflate(R.layout.item_account_action, null);
+        ((ImageView) row.findViewById(R.id.account_action_icon)).setImageResource(icon);
+        ((TextView) row.findViewById(R.id.account_action_label)).setText(label);
+        row.setOnClickListener(v -> action.run());
+        return row;
     }
 
     private void selectAccount(int position) {
@@ -365,6 +378,7 @@ public class AccountSpinner extends AppCompatSpinner implements LoginListener, A
         private int mSelectedPosition = 0;
 
 
+
         public Adapter(@NonNull Context context) {
             super(context, R.layout.item_account);
             mInflater = LayoutInflater.from(context);
@@ -396,7 +410,7 @@ public class AccountSpinner extends AppCompatSpinner implements LoginListener, A
             name.setTextColor(getResources().getColor(R.color.ui_text));
 
             if(position == 0) {
-                avatar.setImageResource(R.drawable.ic_ui_plus_green);
+                avatar.setImageResource(R.drawable.ic_ui_plus);
                 avatar.setBackground(null);
                 avatar.setPadding(dp(5), dp(5), dp(5), dp(5));
                 name.setText(R.string.main_add_account);
@@ -411,24 +425,24 @@ public class AccountSpinner extends AppCompatSpinner implements LoginListener, A
             name.setText(account.username);
         }
 
-        /** The expanded list: avatar, status dot, name and either a check mark or a delete button. */
+        /** The account menu row: avatar, name, account type badge and the check mark of the selected account. */
         private void populateDropDown(View view, int position) {
             ImageView avatar = view.findViewById(R.id.account_avatar);
             View dot = view.findViewById(R.id.account_dot);
             TextView name = view.findViewById(R.id.account_item);
+            TextView badge = view.findViewById(R.id.account_badge);
             ImageView check = view.findViewById(R.id.account_check);
-            ImageView deleteButton = view.findViewById(R.id.delete_account_button);
 
             if(position == 0) {
-                // "Add account" button
-                avatar.setImageResource(R.drawable.ic_ui_plus_green);
+                // "Add account" placeholder of the spinner itself
+                avatar.setImageResource(R.drawable.ic_ui_plus);
                 avatar.setBackground(null);
                 avatar.setPadding(dp(4), dp(4), dp(4), dp(4));
                 dot.setVisibility(View.GONE);
+                badge.setVisibility(View.GONE);
                 check.setVisibility(View.GONE);
-                deleteButton.setVisibility(View.GONE);
                 name.setText(R.string.main_add_account);
-                name.setTextColor(getResources().getColor(R.color.ui_green_text));
+                name.setTextColor(getResources().getColor(R.color.ui_text));
                 view.setBackgroundResource(R.drawable.bg_row_add);
                 view.setOnClickListener(v -> createAccount());
                 return;
@@ -440,11 +454,16 @@ public class AccountSpinner extends AppCompatSpinner implements LoginListener, A
             setAvatar(avatar, account);
             name.setText(account.username);
             name.setTextColor(getResources().getColor(R.color.ui_text));
-            dot.setVisibility(View.VISIBLE);
-            dot.setBackgroundResource(selected ? R.drawable.bg_circle_green : R.drawable.bg_circle_grey);
+            dot.setVisibility(View.GONE);
+            badge.setVisibility(View.VISIBLE);
+            if (account.authType == AuthType.MICROSOFT) {
+                badge.setText(R.string.account_type_microsoft);
+            } else if (account.authType == AuthType.ELY_BY) {
+                badge.setText(R.string.account_type_elyby);
+            } else {
+                badge.setText(R.string.account_type_local);
+            }
             check.setVisibility(selected ? View.VISIBLE : View.GONE);
-            deleteButton.setVisibility(View.VISIBLE);
-            deleteButton.setOnClickListener((v) -> showDeleteDialog(v.getContext(), position));
             view.setOnClickListener(null);
             view.setBackgroundResource(selected ? R.drawable.bg_row_selected : 0);
         }

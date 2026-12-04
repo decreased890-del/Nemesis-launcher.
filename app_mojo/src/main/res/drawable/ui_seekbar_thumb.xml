@@ -1,15 +1,2 @@
 <?xml version="1.0" encoding="utf-8"?>
-<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <item>
-        <shape android:shape="oval">
-            <solid android:color="@color/nt_cfebd3" />
-            <size android:width="14dp" android:height="14dp" />
-        </shape>
-    </item>
-    <item android:left="2dp" android:top="2dp" android:right="2dp" android:bottom="2dp">
-        <shape android:shape="oval">
-            <solid android:color="@color/ui_green" />
-            <size android:width="10dp" android:height="10dp" />
-        </shape>
-    </item>
-</layer-list>
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android"><item><shape android:shape="oval"><solid android:color="#F5A524"/><size android:width="12dp" android:height="12dp"/></shape></item></layer-list>

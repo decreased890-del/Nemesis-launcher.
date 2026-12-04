@@ -1,59 +1,90 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Dark theme. -->
-    <color name="nemesis_green">#2BA93B</color>
-    <color name="nemesis_green_light">#43C453</color>
-    <color name="nemesis_green_dark">#1B7F2B</color>
-    <color name="nemesis_green_faint">#3324A338</color>
-    <color name="nemesis_green_soft">#1E3A25</color>
-    <color name="nemesis_danger">#E5484D</color>
-    <color name="nemesis_warning">#E0A43A</color>
-    <color name="nemesis_teal">#3FA7A0</color>
-    <color name="background_app">#141210</color>
-    <color name="background_status_bar">#141210</color>
-    <color name="background_bottom_bar">#F21C1B19</color>
+    <!-- Nemesis cinematic palette: frosted dark glass over the Minecraft artwork, amber accents. -->
+    <color name="nemesis_amber">#F5A524</color>
+    <color name="nemesis_amber_light">#FFC45E</color>
+    <color name="nemesis_amber_dark">#D9860F</color>
+    <color name="nemesis_amber_faint">#33F5A524</color>
+    <color name="nemesis_amber_soft">#40F5A524</color>
+    <color name="nemesis_danger">#FF5A5F</color>
+    <color name="nemesis_warning">#FFC45E</color>
+    <color name="nemesis_teal">#34C759</color>
+
+    <!-- Surfaces -->
+    <color name="background_app">#0C0E10</color>
+    <color name="background_status_bar">#00000000</color>
+    <color name="background_bottom_bar">#66000000</color>
     <color name="background_overlay">#99000000</color>
-    <color name="surface_base">#1A1816</color>
-    <color name="surface_card">#1C1B19</color>
-    <color name="surface_card_solid">#1C1B19</color>
-    <color name="surface_card_raised">#242220</color>
-    <color name="surface_card_stroke">#33302C</color>
-    <color name="surface_input">#262421</color>
+    <color name="surface_base">#80141619</color>
+    <color name="surface_card">#1FFFFFFF</color>
+    <color name="surface_card_solid">#F2141619</color>
+    <color name="surface_card_raised">#26FFFFFF</color>
+    <color name="surface_card_stroke">#26FFFFFF</color>
+    <color name="surface_input">#1AFFFFFF</color>
     <color name="scrim">#99000000</color>
-    <color name="primary_text">#F2EEE8</color>
-    <color name="secondary_text">#B8B2AA</color>
-    <color name="hint_text">#8A847C</color>
-    <color name="minebutton_secondary">#2B2926</color>
-    <color name="divider">#2B2926</color>
-    <color name="icon_outline_color">#E6E1DA</color>
-    <color name="control_button_color">#66E6E1DA</color>
-    <color name="control_button_pressed_color">#33FFFFFF</color>
-    <color name="control_highlight">#33FFFFFF</color>
-    <color name="nemesis_sidebar_start">#171513</color>
-    <color name="nemesis_sidebar_end">#2A2118</color>
-    <color name="nemesis_nav_active">#3A2A1C</color>
-    <color name="nemesis_nav_label">#D5CEC6</color>
-    <color name="nemesis_nav_label_active">#FFF3E6</color>
-    <color name="nemesis_logo_text">#EDE8E1</color>
-    <color name="nemesis_logo_sub">#6E6862</color>
-    <color name="nemesis_tag_bg">#2B2926</color>
-    <color name="nemesis_tag_text">#B8B2AA</color>
-    <color name="nemesis_hero_title">#F7F3ED</color>
-    <color name="nemesis_hero_subtitle">#C4BEB6</color>
-    <color name="nemesis_badge_bg">#1E3A25</color>
-    <color name="nemesis_badge_text">#8FD873</color>
-    <color name="nemesis_recent_badge_bg">#1E3A25</color>
-    <color name="nemesis_recent_badge_text">#8FD873</color>
-    <color name="nemesis_recent_card">#1C1B19</color>
-    <color name="nemesis_plus_tile">#242220</color>
-    <color name="nemesis_recent_title">#F7F3ED</color>
-    <color name="nemesis_recent_name">#F7F3ED</color>
-    <color name="nemesis_recent_meta">#A39D94</color>
-    <color name="nemesis_view_all">#A39D94</color>
-    <color name="nemesis_stat_text">#B8B2AA</color>
-    <color name="nemesis_stat_dot">#5A5652</color>
-    <color name="nemesis_footer_text">#8A847C</color>
-    <color name="nemesis_footer_link">#8A847C</color>
-    <color name="nemesis_footer_underline">#5A5652</color>
-    <color name="nemesis_avatar_placeholder">#5A5652</color>
+    <color name="glass_panel">#A6141619</color>
+    <color name="glass_panel_light">#80141619</color>
+    <color name="glass_card">#1FFFFFFF</color>
+    <color name="glass_card_soft">#14FFFFFF</color>
+    <color name="glass_field">#1AFFFFFF</color>
+    <color name="glass_stroke">#26FFFFFF</color>
+    <color name="glass_stroke_strong">#4DFFFFFF</color>
+    <color name="glass_track">#33FFFFFF</color>
+    <color name="glass_selected">#40F5A524</color>
+    <color name="glass_selected_strong">#66F5A524</color>
+
+    <!-- Text -->
+    <color name="primary_text">#FFFFFFFF</color>
+    <color name="secondary_text">#B8FFFFFF</color>
+    <color name="hint_text">#80FFFFFF</color>
+    <color name="on_green">#1A1205</color>
+    <color name="on_amber">#1A1205</color>
+    <color name="text_on_amber">#1A1205</color>
+    <color name="text_disabled">#4DFFFFFF</color>
+
+    <!-- Legacy aliases keep every layout/drawable on the glass theme. -->
+    <color name="nemesis_green">@color/nemesis_amber</color>
+    <color name="nemesis_green_light">@color/nemesis_amber_light</color>
+    <color name="nemesis_green_dark">@color/nemesis_amber_dark</color>
+    <color name="nemesis_green_faint">@color/nemesis_amber_faint</color>
+    <color name="nemesis_green_soft">@color/nemesis_amber_soft</color>
+    <color name="minebutton_color">@color/nemesis_amber</color>
+    <color name="minebutton_secondary">#33FFFFFF</color>
+    <color name="divider">#1FFFFFFF</color>
+    <color name="icon_outline_color">#E6FFFFFF</color>
+    <color name="control_button_color">#40FFFFFF</color>
+    <color name="control_highlight">#33F5A524</color>
+    <color name="control_button_pressed_color">#66FFFFFF</color>
+
+    <!-- Launcher home -->
+    <color name="nemesis_sidebar_start">#73101214</color>
+    <color name="nemesis_sidebar_end">#73101214</color>
+    <color name="nemesis_nav_active">#F5A524</color>
+    <color name="nemesis_nav_label">#B8FFFFFF</color>
+    <color name="nemesis_nav_label_active">#1A1205</color>
+    <color name="nemesis_logo_text">#FFFFFFFF</color>
+    <color name="nemesis_logo_sub">#80FFFFFF</color>
+    <color name="nemesis_tag_bg">#26FFFFFF</color>
+    <color name="nemesis_tag_text">#E6FFFFFF</color>
+    <color name="nemesis_hero_title">#FFFFFFFF</color>
+    <color name="nemesis_hero_subtitle">#CCFFFFFF</color>
+    <color name="nemesis_badge_bg">#33F5A524</color>
+    <color name="nemesis_badge_text">#FFC45E</color>
+    <color name="nemesis_recent_badge_bg">#33F5A524</color>
+    <color name="nemesis_recent_badge_text">#FFC45E</color>
+    <color name="nemesis_play_top">#FFC45E</color>
+    <color name="nemesis_play_mid">#F5A524</color>
+    <color name="nemesis_play_bottom">#E88E12</color>
+    <color name="nemesis_recent_card">#66000000</color>
+    <color name="nemesis_plus_tile">#26FFFFFF</color>
+    <color name="nemesis_recent_title">#FFFFFFFF</color>
+    <color name="nemesis_recent_name">#FFFFFFFF</color>
+    <color name="nemesis_recent_meta">#B8FFFFFF</color>
+    <color name="nemesis_view_all">#B8FFFFFF</color>
+    <color name="nemesis_stat_text">#B8FFFFFF</color>
+    <color name="nemesis_stat_dot">#80FFFFFF</color>
+    <color name="nemesis_footer_text">#B8FFFFFF</color>
+    <color name="nemesis_footer_link">#B8FFFFFF</color>
+    <color name="nemesis_footer_underline">#80FFFFFF</color>
+    <color name="nemesis_avatar_placeholder">#33FFFFFF</color>
 </resources>

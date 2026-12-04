@@ -1,19 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Drop-down row of the account spinner. The collapsed row uses item_account_chip. -->
+<!-- Row of the account menu: avatar, name, account type badge and the check mark of the selected account. -->
 <LinearLayout
     xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
-    android:layout_height="38dp"
+    android:layout_height="34dp"
     android:gravity="center_vertical"
     android:orientation="horizontal"
-    android:paddingStart="12dp"
-    android:paddingEnd="12dp">
+    android:paddingStart="8dp"
+    android:paddingEnd="8dp">
 
     <ImageView
         android:id="@+id/account_avatar"
-        android:layout_width="26dp"
-        android:layout_height="26dp"
+        android:layout_width="24dp"
+        android:layout_height="24dp"
         android:background="@drawable/bg_circle_grey"
         android:contentDescription="@null"
         android:scaleType="centerCrop"
@@ -24,7 +24,8 @@
         android:layout_width="6dp"
         android:layout_height="6dp"
         android:layout_marginStart="8dp"
-        android:background="@drawable/bg_circle_grey" />
+        android:background="@drawable/bg_circle_grey"
+        android:visibility="gone" />
 
     <TextView
         android:id="@+id/account_item"
@@ -37,15 +38,32 @@
         android:includeFontPadding="false"
         android:maxLines="1"
         android:textColor="@color/ui_text"
-        android:textSize="10.5sp"
-        tools:text="Player" />
+        android:textSize="10sp"
+        tools:text="Steve" />
+
+    <TextView
+        android:id="@+id/account_badge"
+        android:layout_width="wrap_content"
+        android:layout_height="16dp"
+        android:layout_marginStart="6dp"
+        android:background="@drawable/bg_badge_grey"
+        android:gravity="center"
+        android:includeFontPadding="false"
+        android:paddingStart="6dp"
+        android:paddingEnd="6dp"
+        android:textColor="@color/ui_text_secondary"
+        android:textSize="8sp"
+        android:visibility="gone"
+        tools:text="Microsoft" />
 
     <ImageView
         android:id="@+id/account_check"
         android:layout_width="12dp"
         android:layout_height="12dp"
+        android:layout_marginStart="6dp"
         android:contentDescription="@null"
         android:src="@drawable/ic_ui_check"
+        android:tint="@color/ui_green"
         android:visibility="gone"
         tools:visibility="visible" />
 
@@ -53,7 +71,7 @@
         android:id="@+id/delete_account_button"
         android:layout_width="16dp"
         android:layout_height="16dp"
-        android:background="?attr/selectableItemBackgroundBorderless"
         android:contentDescription="@string/global_delete"
-        android:src="@drawable/ic_ui_trash_red" />
+        android:src="@drawable/ic_ui_trash_red"
+        android:visibility="gone" />
 </LinearLayout>
