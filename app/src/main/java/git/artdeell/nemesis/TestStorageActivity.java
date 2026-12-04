@@ -174,8 +174,14 @@ public class TestStorageActivity extends AppCompatActivity {
         AsyncAssetManager.unpackComponents(this);
         AsyncAssetManager.unpackSingleFiles(this);
 
-        Intent intent = new Intent(this, LauncherActivity.class);
-        startActivity(intent);
+        boolean introSeen = getSharedPreferences("launcher_intro", MODE_PRIVATE)
+                .getBoolean("played", false);
+        if (!introSeen) {
+            getSharedPreferences("launcher_intro", MODE_PRIVATE).edit().putBoolean("played", true).apply();
+            startActivity(new Intent(this, IntroActivity.class));
+        } else {
+            startActivity(new Intent(this, LauncherActivity.class));
+        }
         finish();
     }
 }

@@ -76,6 +76,12 @@
             </intent-filter>
         </activity>
         <activity
+            android:name=".IntroActivity"
+            android:exported="false"
+            android:screenOrientation="sensorLandscape"
+            android:configChanges="keyboardHidden|orientation|screenSize|smallestScreenSize|screenLayout|keyboard|navigation|uiMode"
+            android:theme="@style/Nemesis.AppTheme" />
+        <activity
             android:name=".LauncherActivity"
             android:label="@string/app_short_name"
             android:screenOrientation="sensorLandscape"

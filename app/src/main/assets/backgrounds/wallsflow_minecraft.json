@@ -1,15 +1,122 @@
 [
-  {"id":"1977","title":"Misty Minecraft Lagoon Spire","category":"games/minecraft","slug":"misty-minecraft-lagoon-spire","month":"2026-12","hash":"f0094a0a36","file":"photon-shader-minecraft-montains-wallsflow-com"},
-  {"id":"1889","title":"Autumn Bliss","category":"games/minecraft","slug":"autumn-bliss","month":"2026-11","hash":"952986d4b5","file":"autumn-bliss-wallsflow-com"},
-  {"id":"1835","title":"Minecraft Autumn Cafe by the Window","category":"games/minecraft","slug":"minecraft-autumn-cafe-by-the-window","month":"2026-11","hash":"cd3e0dfe86","file":"minecraft-video-wallsflow-com"},
-  {"id":"1822","title":"Minecraft Winter Campfire Gathering","category":"games/minecraft","slug":"minecraft-winter-campfire-gathering","month":"2026-11","hash":"879d51a2b7","file":"holidaycraft-s2-wallsflow-com"},
-  {"id":"1707","title":"Minecraft Campfire in the Cherry Grove","category":"games/minecraft","slug":"minecraft-campfire-in-the-cherry-grove","month":"2026-11","hash":"b87e7304d5","file":"minecraft-mc-wallsflow-com"},
-  {"id":"1640","title":"Minecraft Bedroom with a Gramophone","category":"games/minecraft","slug":"minecraft-bedroom-with-a-gramophone","month":"2026-11","hash":"ad3cf4f38d","file":"minecraft-wallsflow-com"},
-  {"id":"1495","title":"Cat by a Frozen Lake Campfire","category":"games/minecraft","slug":"cat-by-a-frozen-lake-campfire","month":"2026-11","hash":"91502e6e3c","file":"minecraft-cat-wallsflow-com"},
-  {"id":"1494","title":"Minecraft Lantern Pond at Dusk","category":"games/minecraft","slug":"minecraft-lantern-pond-at-dusk","month":"2026-11","hash":"8d7ae05e44","file":"minecraft-wallsflow-com"},
-  {"id":"1490","title":"Sakura Forest in Minecraft","category":"games/minecraft","slug":"sakura-forest-in-mincraft","month":"2026-11","hash":"f7e83b05ca","file":"sakura-forest-in-mincraft-wallsflow-com"},
-  {"id":"1478","title":"Minecraft Cherry Grove Sunset Lake","category":"games/minecraft","slug":"minecraft-cherry-grove-sunset-lake","month":"2026-10","hash":"1dab2c16a3","file":"minecraft-sakura-spring-wallsflow-com"},
-  {"id":"1415","title":"Porsche 911 in a Minecraft Forest","category":"games/minecraft","slug":"porsche-911-in-a-minecraft-forest","month":"2026-10","hash":"8a4b663022","file":"porche-minecraft-wallsflow-com"},
-  {"id":"1131","title":"Mitsubishi Eclipse X Minecraft","category":"games/minecraft","slug":"mitsubishi-eclipse-x-minecraft-live-wallpaper","month":"2026-09","hash":"a947345ab9","file":"mitsubishi-eclipse-x-minecraft-live-wallpaper-wallsflow-com"},
-  {"id":"1129","title":"Minecraft Lantern Garden at Night","category":"games/minecraft","slug":"minecraft-lantern-garden-night-live-wallpaper","month":"2026-09","hash":"eede1917c8","file":"minecraft-lantern-garden-night-live-wallpaper-wallsflow-com"}
+  {
+    "id": "1977",
+    "title": "Misty Minecraft Lagoon Spire",
+    "category": "games/minecraft",
+    "slug": "misty-minecraft-lagoon-spire",
+    "month": "2026-12",
+    "hash": "f0094a0a36",
+    "file": "photon-shader-minecraft-montains-wallsflow-com"
+  },
+  {
+    "id": "1889",
+    "title": "Autumn Bliss",
+    "category": "games/minecraft",
+    "slug": "autumn-bliss",
+    "month": "2026-11",
+    "hash": "952986d4b5",
+    "file": "autumn-bliss-wallsflow-com",
+    "localVideo": "backgrounds/videos/autumn_bliss.mp4"
+  },
+  {
+    "id": "1835",
+    "title": "Minecraft Autumn Cafe by the Window",
+    "category": "games/minecraft",
+    "slug": "minecraft-autumn-cafe-by-the-window",
+    "month": "2026-11",
+    "hash": "cd3e0dfe86",
+    "file": "minecraft-video-wallsflow-com",
+    "localVideo": "backgrounds/videos/autumn_cafe.mp4"
+  },
+  {
+    "id": "1822",
+    "title": "Minecraft Winter Campfire Gathering",
+    "category": "games/minecraft",
+    "slug": "minecraft-winter-campfire-gathering",
+    "month": "2026-11",
+    "hash": "879d51a2b7",
+    "file": "holidaycraft-s2-wallsflow-com"
+  },
+  {
+    "id": "1707",
+    "title": "Minecraft Campfire in the Cherry Grove",
+    "category": "games/minecraft",
+    "slug": "minecraft-campfire-in-the-cherry-grove",
+    "month": "2026-11",
+    "hash": "b87e7304d5",
+    "file": "minecraft-mc-wallsflow-com"
+  },
+  {
+    "id": "1640",
+    "title": "Minecraft Bedroom with a Gramophone",
+    "category": "games/minecraft",
+    "slug": "minecraft-bedroom-with-a-gramophone",
+    "month": "2026-11",
+    "hash": "ad3cf4f38d",
+    "file": "minecraft-wallsflow-com"
+  },
+  {
+    "id": "1495",
+    "title": "Cat by a Frozen Lake Campfire",
+    "category": "games/minecraft",
+    "slug": "cat-by-a-frozen-lake-campfire",
+    "month": "2026-11",
+    "hash": "91502e6e3c",
+    "file": "minecraft-cat-wallsflow-com"
+  },
+  {
+    "id": "1494",
+    "title": "Minecraft Lantern Pond at Dusk",
+    "category": "games/minecraft",
+    "slug": "minecraft-lantern-pond-at-dusk",
+    "month": "2026-11",
+    "hash": "8d7ae05e44",
+    "file": "minecraft-wallsflow-com"
+  },
+  {
+    "id": "1490",
+    "title": "Sakura Forest in Minecraft",
+    "category": "games/minecraft",
+    "slug": "sakura-forest-in-mincraft",
+    "month": "2026-11",
+    "hash": "f7e83b05ca",
+    "file": "sakura-forest-in-mincraft-wallsflow-com"
+  },
+  {
+    "id": "1478",
+    "title": "Minecraft Cherry Grove Sunset Lake",
+    "category": "games/minecraft",
+    "slug": "minecraft-cherry-grove-sunset-lake",
+    "month": "2026-10",
+    "hash": "1dab2c16a3",
+    "file": "minecraft-sakura-spring-wallsflow-com"
+  },
+  {
+    "id": "1415",
+    "title": "Porsche 911 in a Minecraft Forest",
+    "category": "games/minecraft",
+    "slug": "porsche-911-in-a-minecraft-forest",
+    "month": "2026-10",
+    "hash": "8a4b663022",
+    "file": "porche-minecraft-wallsflow-com",
+    "localVideo": "backgrounds/videos/porsche_minecraft.mp4"
+  },
+  {
+    "id": "1131",
+    "title": "Mitsubishi Eclipse X Minecraft",
+    "category": "games/minecraft",
+    "slug": "mitsubishi-eclipse-x-minecraft-live-wallpaper",
+    "month": "2026-09",
+    "hash": "a947345ab9",
+    "file": "mitsubishi-eclipse-x-minecraft-live-wallpaper-wallsflow-com"
+  },
+  {
+    "id": "1129",
+    "title": "Minecraft Lantern Garden at Night",
+    "category": "games/minecraft",
+    "slug": "minecraft-lantern-garden-night-live-wallpaper",
+    "month": "2026-09",
+    "hash": "eede1917c8",
+    "file": "minecraft-lantern-garden-night-live-wallpaper-wallsflow-com"
+  }
 ]

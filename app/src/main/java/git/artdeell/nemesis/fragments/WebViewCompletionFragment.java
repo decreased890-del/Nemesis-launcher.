@@ -30,6 +30,8 @@ public abstract class WebViewCompletionFragment extends Fragment {
     // Technically the client is blank (or there is none) when the fragment is initialized
     private boolean mBlankClient = true;
     private boolean mIsCompleted = false;
+    /** Avoid leaving Ely.by's informational landing page as an extra manual step. */
+    private boolean mAutoSignInTriggered = false;
 
     protected WebViewCompletionFragment(String mTrackedUrl, String mAuthUrl) {
         this.mTrackedUrl = mTrackedUrl;
@@ -131,7 +133,33 @@ public abstract class WebViewCompletionFragment extends Fragment {
         public void onPageFinished(WebView view, String url) {
             if(url.startsWith(mTrackedUrl)) {
                 internalSignalCompletion(url);
+                return;
             }
+            openElyBySignInForm(view, url);
+        }
+
+        /**
+         * Ely.by can first show its public authorization-service landing page, with a Sign in
+         * link, before it enters the OAuth login flow. Follow that link automatically so the user
+         * lands directly on Ely.by's own email/password form. This never reads or fills credentials
+         * and only runs on Ely.by's host; the actual form and OAuth redirect remain Ely.by-owned.
+         */
+        private void openElyBySignInForm(WebView view, String url) {
+            if (mAutoSignInTriggered || !"account.ely.by".equals(android.net.Uri.parse(url).getHost())) return;
+            mAutoSignInTriggered = true;
+            String script = "(function(){"
+                    + "var inputs=document.querySelectorAll('input');"
+                    + "for(var i=0;i<inputs.length;i++){"
+                    + "var t=(inputs[i].type||'').toLowerCase();"
+                    + "if(t==='password'||t==='email'||t==='text')return;"
+                    + "}"
+                    + "var nodes=document.querySelectorAll('a,button,[role=button]');"
+                    + "for(var j=0;j<nodes.length;j++){"
+                    + "var text=(nodes[j].innerText||nodes[j].textContent||'').trim().replace(/\s+/g,' ').toLowerCase();"
+                    + "if(text==='sign in'||text==='log in'){nodes[j].click();return;}"
+                    + "}"
+                    + "})();";
+            view.evaluateJavascript(script, null);
         }
     }
 
