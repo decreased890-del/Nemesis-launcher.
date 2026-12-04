@@ -63,8 +63,22 @@ public class SkinTexture {
         if (cape) {
             // A cape frame is twice as wide as it is tall.
             frameHeight = frameWidth / 2;
-        } else if (frameHeight != frameWidth && frameHeight != frameWidth / 2) {
-            return null;
+        } else {
+            // A skin is one image: 64x64 for a modern skin, 64x32 for the old layout. It is never
+            // a stack, so the whole file is the single frame and nothing is cut apart.
+            if (frameHeight != frameWidth && frameHeight != frameWidth / 2) {
+                // 64x64 is square, 64x32 is half; anything else that is not cape-shaped is not a skin.
+                if (frameHeight != 2 * frameWidth) return null;
+            }
+            Bitmap single;
+            try {
+                single = BitmapFactory.decodeByteArray(bytes, 0, bytes.length);
+            } catch (RuntimeException | OutOfMemoryError e) {
+                return null;
+            }
+            if (single == null) return null;
+            return new Frames(single.getWidth(), single.getHeight(),
+                    new Bitmap[]{single}, 0, false);
         }
         if (frameHeight <= 0 || bounds.outHeight % frameHeight != 0) return null;
         int frames = bounds.outHeight / frameHeight;

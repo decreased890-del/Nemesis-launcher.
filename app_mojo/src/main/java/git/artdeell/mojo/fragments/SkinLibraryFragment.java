@@ -719,27 +719,41 @@ public class SkinLibraryFragment extends Fragment {
                 }
             }
 
-            /** Cape textures are downloaded with the page, so the card can play them right away. */
+            /**
+             * Cape textures are downloaded with the page, so the card can play them right away.
+             * A skin is different: its file is the flat texture, which has to be rendered into a
+             * little character first. Showing the raw texture gives the grid a jumble of pixels.
+             */
             private void bindBytes(SkinItem item, byte[] bytes) {
                 final Object tag = new Object();
                 mImage.setTag(tag);
                 final boolean cape = item.cape;
+                final int height = dp(cape ? CAPE_IMAGE_HEIGHT_DP : SKIN_IMAGE_HEIGHT_DP);
                 MojoApplication.sExecutorService.execute(() -> {
                     SkinTexture.Frames frames = null;
+                    Bitmap rendered = null;
                     try {
-                        frames = SkinTexture.decode(bytes, cape);
+                        if (cape) {
+                            frames = SkinTexture.decode(bytes, true);
+                        } else {
+                            Bitmap texture = BitmapFactory.decodeByteArray(bytes, 0, bytes.length);
+                            if (texture != null) {
+                                rendered = SkinRenderer.renderFront(texture, height * 2);
+                                texture.recycle();
+                            }
+                        }
                     } catch (RuntimeException e) {
                         e.printStackTrace();
                     }
                     final SkinTexture.Frames result = frames;
+                    final Bitmap still = rendered;
                     Tools.runOnUiThread(() -> {
-                        if (result == null || mImage.getTag() != tag) return;
-                        if (cape) {
-                            mImage.setFrames(result.bitmaps, result.frameMillis);
-                        } else {
-                            Bitmap bitmap = result.first();
-                            if (bitmap != null) mImage.setImageBitmap(bitmap);
+                        if (mImage.getTag() != tag) {
+                            if (still != null) still.recycle();
+                            return;
                         }
+                        if (result != null) mImage.setFrames(result.bitmaps, result.frameMillis);
+                        else if (still != null) mImage.setImageBitmap(still);
                     });
                 });
             }

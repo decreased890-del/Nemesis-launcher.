@@ -30,8 +30,12 @@ public class KLauncherCapeProvider implements SkinProvider {
             "href=\"(?:https?://klauncher\\.gg)?/en/capes/(\\d+)\"[^>]*>"
                     + "(?:(?!</a>).)*?<img[^>]*?src=\"([^\"]*?/([0-9a-f]{32})\\.png)\"",
             Pattern.DOTALL);
+    /** The rarity badge of a card, when the page renders one */
     private static final Pattern RARITY = Pattern.compile(
             "href=\"(?:https?://klauncher\\.gg)?/en/capes/(\\d+)\"[^>]*title=\"([^\"]+)\"");
+    /** The caption under a card: "#39235" plus the rarity of the cape */
+    private static final Pattern CAPTION = Pattern.compile(
+            "aria-label=\"Open cape #(\\d+)\"[^>]*>(.*?)</a>", Pattern.DOTALL);
 
     private final int mCategory;
 
@@ -63,14 +67,31 @@ public class KLauncherCapeProvider implements SkinProvider {
         if (html == null) html = readCache(cache);
         if (html == null) throw new IOException("klauncher.gg did not answer");
         List<SkinItem> items = parse(html);
-        // Fetch the texture of the first card of a page right away, so a tap has something to show.
+        // Only the first few cards are resolved here: a cape sheet is a large file and a page can
+        // hold dozens of them. The rest are fetched when their card is actually tapped.
+        int resolved = 0;
         for (SkinItem item : items) {
-            if (item.cape) {
-                byte[] texture = SkinHttp.getTexture(item.textureUrls, true);
-                if (texture != null) item.textureBytes = texture;
+            if (!item.cape || resolved >= 8) continue;
+            byte[] texture = SkinHttp.getTexture(item.textureUrls, true);
+            if (texture != null) {
+                item.textureBytes = texture;
+                resolved++;
             }
         }
         return items;
+    }
+
+    /** Strips the tags of a caption and keeps its text. */
+    private static String clean(String html) {
+        if (html == null) return null;
+        String text = html.replaceAll("<[^>]*>", " ")
+                .replace("&amp;", "&")
+                .replace("&quot;", "\"")
+                .replace("&#039;", "'")
+                .replace("&nbsp;", " ")
+                .replaceAll("\\s+", " ")
+                .trim();
+        return text.isEmpty() ? null : text;
     }
 
     private static String readCache(File file) {
@@ -109,6 +130,12 @@ public class KLauncherCapeProvider implements SkinProvider {
             String title = rarityMatcher.group(2);
             if (!"Pin to stage".equals(title)) rarity.put(rarityMatcher.group(1), title);
         }
+        Map<String, String> captions = new LinkedHashMap<>();
+        Matcher captionMatcher = CAPTION.matcher(html);
+        while (captionMatcher.find()) {
+            String text = clean(captionMatcher.group(2));
+            if (text != null && !text.isEmpty()) captions.put(captionMatcher.group(1), text);
+        }
         List<SkinItem> items = new ArrayList<>();
         Map<String, Boolean> seen = new LinkedHashMap<>();
         Matcher matcher = CARD.matcher(html);
@@ -117,13 +144,16 @@ public class KLauncherCapeProvider implements SkinProvider {
             if (seen.containsKey(id)) continue;
             seen.put(id, true);
             String hash = matcher.group(3);
-            String texture = STORAGE + "/" + hash + ".png";
-            // The preview of the site is a downscaled animated sheet, so it is only a fallback.
-            String preview = STORAGE + "/anim_flat/" + hash + ".png";
-            SkinItem item = new SkinItem(id, "#" + id, preview, BASE + "/en/capes/" + id, true,
+            // anim_flat holds the real sheet: 256x1792, i.e. 14 frames of an animated cape.
+            // The plain path next to it is a 200x320 website thumbnail, not a usable cape texture.
+            String texture = STORAGE + "/anim_flat/" + hash + ".png";
+            String plain = STORAGE + "/" + hash + ".png";
+            SkinItem item = new SkinItem(id, "#" + id, texture, BASE + "/en/capes/" + id, true,
                     SkinItem.SOURCE_KLAUNCHER,
-                    new String[]{texture, preview});
-            item.meta = rarity.get(id);
+                    new String[]{texture, plain});
+            String meta = rarity.get(id);
+            if (meta == null) meta = captions.get(id);
+            item.meta = meta;
             items.add(item);
         }
         return items;

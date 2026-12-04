@@ -67,13 +67,16 @@ public class SkinMcProvider implements SkinProvider {
         }
         if (html == null) throw new IOException("skinmc.net did not return a listing");
         List<SkinItem> items = parse(html);
-        // Resolve the textures of the page up front: the grid then shows real skins immediately and
-        // a card that is tapped does not have to wait for its own download.
+        // Resolve the textures of the page up front, so a card that is tapped does not have to wait
+        // for its own download. The preview stays the rendered image of the site: the flat texture
+        // is not something the grid can show, it is only applied.
+        int resolved = 0;
         for (SkinItem item : items) {
+            if (resolved >= 12) break;
             byte[] texture = SkinHttp.getTexture(item.textureUrls, false);
             if (texture != null) {
                 item.textureBytes = texture;
-                item.previewBytes = texture;
+                resolved++;
             }
         }
         return items;
