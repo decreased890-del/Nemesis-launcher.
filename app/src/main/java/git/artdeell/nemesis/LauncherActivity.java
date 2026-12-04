@@ -21,7 +21,6 @@ import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AlertDialog;
-import androidx.appcompat.widget.SwitchCompat;
 import androidx.constraintlayout.widget.ConstraintLayout;
 import androidx.constraintlayout.widget.ConstraintSet;
 import androidx.core.app.ActivityCompat;
@@ -109,7 +108,7 @@ public class LauncherActivity extends BaseActivity {
     private Bitmap mCustomBackground;
     private String mCustomBackgroundFile;
     private View mSidebar, mWordmark, mSettingsButton, mBackgroundDim, mAccountChipTap;
-    private SwitchCompat mRustModeSwitch;
+    private View mEditionToggle, mEditionJava, mEditionRust;
     private LiveBackgroundView mBackgroundArt;
     private ImageView mBackgroundBlur;
     private View mBackgroundScrim;
@@ -551,7 +550,10 @@ public class LauncherActivity extends BaseActivity {
                 || fragment instanceof InstanceListFragment;
         int homeVisibility = isHome || modal ? View.VISIBLE : View.GONE;
         mWordmark.setVisibility(homeVisibility);
-        if(mRustModeSwitch != null) mRustModeSwitch.setVisibility(homeVisibility);
+        if(mEditionToggle != null) {
+            mEditionToggle.setVisibility(homeVisibility);
+            updateEditionToggle();
+        }
         mAccountSpinner.setVisibility(homeVisibility);
         if(mAccountChipTap != null) mAccountChipTap.setVisibility(homeVisibility);
         mSettingsButton.setVisibility(homeVisibility);
@@ -708,11 +710,11 @@ public class LauncherActivity extends BaseActivity {
             params.topMargin = dp(17) + cutout.top;
             wordmark.setLayoutParams(params);
         }
-        View rustSwitch = findViewById(R.id.shell_rust_mode);
-        if (rustSwitch != null) {
-            ViewGroup.MarginLayoutParams params = (ViewGroup.MarginLayoutParams) rustSwitch.getLayoutParams();
+        View editionToggle = findViewById(R.id.shell_edition_toggle);
+        if (editionToggle != null) {
+            ViewGroup.MarginLayoutParams params = (ViewGroup.MarginLayoutParams) editionToggle.getLayoutParams();
             params.topMargin = dp(10) + cutout.top;
-            rustSwitch.setLayoutParams(params);
+            editionToggle.setLayoutParams(params);
         }
         View settings = findViewById(R.id.shell_settings_button);
         if (settings != null) {
@@ -749,16 +751,13 @@ public class LauncherActivity extends BaseActivity {
         }
         mSidebar = findViewById(R.id.sidebar);
         mWordmark = findViewById(R.id.nav_wordmark);
-        mRustModeSwitch = findViewById(R.id.shell_rust_mode);
-        if(mRustModeSwitch != null) {
-            mRustModeSwitch.setChecked(RustClientManager.isRustMode(this));
-            mRustModeSwitch.setOnCheckedChangeListener((buttonView, isChecked) -> {
-                RustClientManager.setRustMode(this, isChecked);
-                Fragment current = getCurrentFragment();
-                if(current instanceof MainMenuFragment) {
-                    ((MainMenuFragment) current).refreshMode();
-                }
-            });
+        mEditionToggle = findViewById(R.id.shell_edition_toggle);
+        mEditionJava = findViewById(R.id.edition_java);
+        mEditionRust = findViewById(R.id.edition_rust);
+        if (mEditionJava != null && mEditionRust != null) {
+            mEditionJava.setOnClickListener(v -> selectEdition(false));
+            mEditionRust.setOnClickListener(v -> selectEdition(true));
+            updateEditionToggle();
         }
         mSettingsButton = findViewById(R.id.shell_settings_button);
         mBackgroundArt = findViewById(R.id.background_art);
@@ -786,5 +785,21 @@ public class LauncherActivity extends BaseActivity {
                 return true;
             });
         }
+    }
+
+    private void selectEdition(boolean rustMode) {
+        if (RustClientManager.isRustMode(this) == rustMode) return;
+        RustClientManager.setRustMode(this, rustMode);
+        updateEditionToggle();
+        Fragment current = getCurrentFragment();
+        if (current instanceof MainMenuFragment) {
+            ((MainMenuFragment) current).refreshMode();
+        }
+    }
+
+    private void updateEditionToggle() {
+        boolean rustMode = RustClientManager.isRustMode(this);
+        if (mEditionJava != null) mEditionJava.setSelected(!rustMode);
+        if (mEditionRust != null) mEditionRust.setSelected(rustMode);
     }
 }

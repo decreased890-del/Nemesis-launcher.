@@ -23,6 +23,9 @@
     <string name="main_menu_skins">Skins</string>
     <string name="main_menu_backgrounds">Backgrounds</string>
     <string name="rust_mode_switch">Launch on Rust</string>
+    <string name="edition_java">Java</string>
+    <string name="edition_rust">Rust</string>
+    <string name="rust_settings_button">Rust Settings</string>
     <string name="rust_update_launcher">Update Launcher</string>
     <string name="rust_update_client">Update Rust</string>
     <string name="rust_install_button">Install Rust</string>
@@ -30,7 +33,7 @@
     <string name="rust_mode_unavailable">Install Rust to launch it from here.</string>
     <string name="rust_mods_managed_in_client">Rust\'s mod catalog and installed mods are managed by the Rust client.</string>
     <string name="rust_settings_tab">Rust</string>
-    <string name="rust_home_title">Rust</string>
+    <string name="rust_home_title">Rust Edition</string>
     <string name="rust_home_subtitle_installed">Rust client v%1$s installed</string>
     <string name="rust_home_subtitle_missing">Not installed — tap Play to install</string>
     <string name="rust_home_engine">Horizon Rust Engine</string>

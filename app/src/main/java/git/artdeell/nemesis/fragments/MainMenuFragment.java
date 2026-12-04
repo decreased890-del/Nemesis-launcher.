@@ -40,7 +40,7 @@ public class MainMenuFragment extends Fragment {
     public static final String TAG = "MainMenuFragment";
 
     private mcVersionSpinner mVersionSpinner;
-    private View mInstanceButton;
+    private TextView mInstanceButton;
     private View mEditButton;
     private View mPlayButton;
     private TextView mName, mMeta, mLastPlayed, mAccountName;
@@ -88,7 +88,8 @@ public class MainMenuFragment extends Fragment {
 
         mPlayButton.setOnClickListener(v -> onPlayClicked());
         mInstanceButton.setOnClickListener(v -> {
-            if (!isRustMode()) openInstanceList();
+            if (isRustMode()) openRustSettings();
+            else openInstanceList();
         });
         mName.setOnClickListener(v -> {
             if (isRustMode()) openRustSettings();
@@ -132,7 +133,9 @@ public class MainMenuFragment extends Fragment {
         if (isRustMode()) {
             mBindToken++;
             mVersionSpinner.setVisibility(View.GONE);
-            mInstanceButton.setVisibility(View.GONE);
+            mInstanceButton.setVisibility(View.VISIBLE);
+            mInstanceButton.setText(R.string.rust_settings_button);
+            mInstanceButton.setCompoundDrawablesRelativeWithIntrinsicBounds(0, 0, 0, 0);
             mEditButton.setVisibility(View.VISIBLE);
             mName.setText(R.string.rust_home_title);
             String installedVersion = RustClientManager.getInstalledVersion(requireContext());
@@ -151,6 +154,9 @@ public class MainMenuFragment extends Fragment {
         } else {
             mVersionSpinner.setVisibility(View.VISIBLE);
             mInstanceButton.setVisibility(View.VISIBLE);
+            mInstanceButton.setText(R.string.home_version_button);
+            mInstanceButton.setCompoundDrawablesRelativeWithIntrinsicBounds(
+                    0, 0, R.drawable.ic_ui_chevron_down, 0);
             mEditButton.setVisibility(View.VISIBLE);
             if (mLastSelection != null) {
                 bind(mLastSelection);
@@ -163,8 +169,10 @@ public class MainMenuFragment extends Fragment {
     }
 
     private void openRustSettings() {
+        Bundle args = new Bundle();
+        args.putInt(LauncherPreferenceFragment.ARG_INITIAL_TAB, LauncherPreferenceFragment.TAB_RUST);
         Tools.swapFragment(requireActivity(), LauncherPreferenceFragment.class,
-                LauncherPreferenceFragment.TAG, null);
+                LauncherPreferenceFragment.TAG, args);
     }
 
     private void bind(Object selection) {

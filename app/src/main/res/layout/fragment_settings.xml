@@ -36,36 +36,55 @@
                 android:text="@string/ui_settings_title" />
         </LinearLayout>
 
-        <TextView
-            android:id="@+id/settings_tab_video"
-            style="@style/Nemesis.SettingsTab"
-            android:layout_marginTop="12dp"
-            android:drawableStart="@drawable/ic_px_image_renderer"
-            android:text="@string/ui_settings_tab_video" />
+        <ScrollView
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_marginTop="10dp"
+            android:layout_weight="1"
+            android:scrollbars="none">
 
-        <TextView
-            android:id="@+id/settings_tab_controls"
-            style="@style/Nemesis.SettingsTab"
-            android:drawableStart="@drawable/ic_px_gamepad"
-            android:text="@string/ui_settings_tab_controls" />
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
 
-        <TextView
-            android:id="@+id/settings_tab_java"
-            style="@style/Nemesis.SettingsTab"
-            android:drawableStart="@drawable/ic_px_java"
-            android:text="@string/ui_settings_tab_java" />
+                <TextView
+                    android:id="@+id/settings_tab_video"
+                    style="@style/Nemesis.SettingsTab"
+                    android:drawableStart="@drawable/ic_px_image_renderer"
+                    android:text="@string/ui_settings_tab_video" />
 
-        <TextView
-            android:id="@+id/settings_tab_misc"
-            style="@style/Nemesis.SettingsTab"
-            android:drawableStart="@drawable/ic_px_sliders"
-            android:text="@string/ui_settings_tab_misc" />
+                <TextView
+                    android:id="@+id/settings_tab_controls"
+                    style="@style/Nemesis.SettingsTab"
+                    android:drawableStart="@drawable/ic_px_gamepad"
+                    android:text="@string/ui_settings_tab_controls" />
 
-        <TextView
-            android:id="@+id/settings_tab_experimental"
-            style="@style/Nemesis.SettingsTab"
-            android:drawableStart="@drawable/ic_px_experiment"
-            android:text="@string/ui_settings_experimental" />
+                <TextView
+                    android:id="@+id/settings_tab_java"
+                    style="@style/Nemesis.SettingsTab"
+                    android:drawableStart="@drawable/ic_px_java"
+                    android:text="@string/ui_settings_tab_java" />
+
+                <TextView
+                    android:id="@+id/settings_tab_rust"
+                    style="@style/Nemesis.SettingsTab"
+                    android:drawableStart="@drawable/ic_px_zap"
+                    android:text="@string/rust_settings_tab" />
+
+                <TextView
+                    android:id="@+id/settings_tab_misc"
+                    style="@style/Nemesis.SettingsTab"
+                    android:drawableStart="@drawable/ic_px_sliders"
+                    android:text="@string/ui_settings_tab_misc" />
+
+                <TextView
+                    android:id="@+id/settings_tab_experimental"
+                    style="@style/Nemesis.SettingsTab"
+                    android:drawableStart="@drawable/ic_px_experiment"
+                    android:text="@string/ui_settings_experimental" />
+            </LinearLayout>
+        </ScrollView>
     </LinearLayout>
 
     <FrameLayout

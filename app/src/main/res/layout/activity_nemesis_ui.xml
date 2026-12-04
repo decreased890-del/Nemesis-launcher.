@@ -188,18 +188,54 @@
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toTopOf="parent" />
 
-    <androidx.appcompat.widget.SwitchCompat
-        android:id="@+id/shell_rust_mode"
+    <LinearLayout
+        android:id="@+id/shell_edition_toggle"
         android:layout_width="wrap_content"
-        android:layout_height="30dp"
+        android:layout_height="32dp"
+        android:layout_marginStart="14dp"
         android:layout_marginTop="10dp"
-        android:fontFamily="@font/inter_semibold"
-        android:text="@string/rust_mode_switch"
-        android:textColor="@color/ui_text"
-        android:textSize="10sp"
+        android:background="@drawable/bg_account_chip"
+        android:elevation="3dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:padding="3dp"
         app:layout_constraintEnd_toStartOf="@id/account_spinner"
+        app:layout_constraintHorizontal_bias="0"
         app:layout_constraintStart_toEndOf="@id/nav_wordmark"
-        app:layout_constraintTop_toTopOf="parent" />
+        app:layout_constraintTop_toTopOf="parent">
+
+        <TextView
+            android:id="@+id/edition_java"
+            android:layout_width="wrap_content"
+            android:layout_height="match_parent"
+            android:background="@drawable/bg_edition_segment"
+            android:clickable="true"
+            android:focusable="true"
+            android:fontFamily="@font/inter_semibold"
+            android:gravity="center"
+            android:includeFontPadding="false"
+            android:paddingStart="11dp"
+            android:paddingEnd="11dp"
+            android:text="@string/edition_java"
+            android:textColor="@color/ui_edition_segment_text"
+            android:textSize="10sp" />
+
+        <TextView
+            android:id="@+id/edition_rust"
+            android:layout_width="wrap_content"
+            android:layout_height="match_parent"
+            android:background="@drawable/bg_edition_segment"
+            android:clickable="true"
+            android:focusable="true"
+            android:fontFamily="@font/inter_semibold"
+            android:gravity="center"
+            android:includeFontPadding="false"
+            android:paddingStart="11dp"
+            android:paddingEnd="11dp"
+            android:text="@string/edition_rust"
+            android:textColor="@color/ui_edition_segment_text"
+            android:textSize="10sp" />
+    </LinearLayout>
 
     <ImageButton
         android:id="@+id/shell_settings_button"
