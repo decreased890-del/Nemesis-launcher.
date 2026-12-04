@@ -10,63 +10,38 @@ jobs:
     runs-on: ubuntu-22.04
     steps:
       - name: Probe skin and wallpaper sources
-        env:
-          CF_KEY: ${{ secrets.CURSEFORGE_API_KEY }}
         run: |
           UA="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36"
           R=""
           add() { R="$R$1%0A"; }
+          st() { curl -sSL -A "$UA" -o /tmp/o.bin -w "%{http_code} %{size_download}" "$1"; }
 
-          add "===== SKINMC LISTING ====="
-          code=$(curl -sS -A "$UA" -o /tmp/skins.html -w "%{http_code}" "https://skinmc.net/skins?page=1")
-          add "status=$code size=$(wc -c </tmp/skins.html)"
-          add "skins-hrefs: $(grep -oE 'href="[^"]*/skins/[^"]*"' /tmp/skins.html | head -10 | tr '\n' ' ')"
-          add "renders: $(grep -oE 'https?://[^"]*renders/skins/[^"]*' /tmp/skins.html | head -5 | tr '\n' ' ')"
-
-          add "===== SKINMC TEXTURE ====="
-          for u in \
-            "https://skinmc.net/api/v1/skins/72c92963-4c3a-46cc-bf4b-be16a8a7931d" \
-            "https://skinmc.net/api/v1/skins/uuid/72c92963-4c3a-46cc-bf4b-be16a8a7931d" \
-            "https://skinmc.net/api/v1/renders/skins/72c92963-4c3a-46cc-bf4b-be16a8a7931d/skin" \
-            "https://skinmc.net/api/v1/renders/skins/72c92963-4c3a-46cc-bf4b-be16a8a7931d/full"; do
-            c=$(curl -sSL -A "$UA" -o /tmp/tex.bin -w "%{http_code}" "$u")
-            add "$(basename $u) -> $c $(wc -c </tmp/tex.bin)B $(identify -format '%m %wx%h' /tmp/tex.bin 2>/dev/null)"
-            add "magic=$(xxd -p -l 8 /tmp/tex.bin)"
+          add "== SKINMC ALT =="
+          for u in "https://skinmc.net/skins?page=1" "https://skinmc.net/en/skins?page=1" "https://skinmc.net/api/v1/skins?page=1" "https://skinmc.net/api/v1/skins" "https://skinmc.net/api/v1/skins/popular?page=1"; do
+            add "$u -> $(st "$u") head=$(head -c 80 /tmp/o.bin | tr -d '\n')"
           done
 
-          add "===== KLAUNCHER CAPES ====="
-          for h in 15fe214af90a4a589bf3d37864e66cf4 984acace15634ae29b78211729b0e411; do
-            for k in anim_flat ""; do
-              u="https://skin.klaun.ch/storage/capes/$k/$h.png"
-              c=$(curl -sSL -A "$UA" -o /tmp/cape.bin -w "%{http_code}" "$u")
-              add "$u -> $c $(wc -c </tmp/cape.bin)B magic=$(xxd -p -l 12 /tmp/cape.bin) $(identify -format '%m %wx%h' /tmp/cape.bin 2>/dev/null; echo)"
-            done
-          done
-          add "detail-links: $(curl -sSL -A "$UA" 'https://klauncher.gg/en/capes/39235' | grep -oE 'https://[^"]*storage/capes/[^"]*' | sort -u | head -6 | tr '\n' ' ')"
-
-          add "===== WALLSFLOW ====="
-          curl -sSL -A "$UA" -o /tmp/wfd.html "https://wallsflow.com/live-wallpapers/games/minecraft/1977-misty-minecraft-lagoon-spire.html"
-          add "detail size=$(wc -c </tmp/wfd.html)"
-          add "download-href: $(grep -oE '/download/[0-9]+\.html' /tmp/wfd.html | head -2 | tr '\n' ' ')"
-          add "media: $(grep -oE 'https://cloud\.wallsflow\.com/[^"]*\.(mp4|webm|webp)' /tmp/wfd.html | sort -u | head -8 | tr '\n' ' ')"
-          d=$(grep -oE '/download/[0-9]+\.html' /tmp/wfd.html | head -1 | tr -d '"')
-          if [ -n "$d" ]; then
-            curl -sSL -A "$UA" -o /tmp/wfdl.html -w "dlpage=%{http_code} %{size_download}\n" "https://wallsflow.com$d" >/dev/null
-            add "dl-page media: $(grep -oE 'https://[^"'"'"' ]*\.(mp4|webm)[^"'"'"' ]*' /tmp/wfdl.html | sort -u | head -5 | tr '\n' ' ')"
-            add "dl-page source: $(grep -oE '<(video|source)[^>]*>' /tmp/wfdl.html | head -3 | tr '\n' ' ')"
-          fi
-          base="https://cloud.wallsflow.com/posts/2026-12/f0094a0a36_photon-shader-minecraft-montains-wallsflow-com"
-          for u in "$base.mp4" "$base.webm" "https://cloud.wallsflow.com/posts/2026-12/thumbs/f0094a0a36_photon-shader-minecraft-montains-wallsflow-com.webp"; do
-            c=$(curl -sSL -A "$UA" -r 0-64 -o /tmp/wfv.bin -w "%{http_code}" "$u")
-            add "$u -> $c magic=$(xxd -p -l 12 /tmp/wfv.bin)"
+          add "== LABY =="
+          for u in "https://laby.net/api/v3/search/skins?limit=5" "https://laby.net/api/v3/skins?limit=5" "https://laby.net/api/v3/render/cape/5b37a01fde6a3e075f3bc5694c18e667.png?height=35&width=35" "https://laby.net/api/v3/cape/5b37a01fde6a3e075f3bc5694c18e667.png"; do
+            add "$u -> $(st "$u") $(identify -format '%m %wx%h' /tmp/o.bin 2>/dev/null)"
           done
 
-          add "===== CURSEFORGE ====="
-          add "key-length=${#CF_KEY}"
-          if [ -n "$CF_KEY" ]; then
-            c=$(curl -sS -o /tmp/cf.json -w "%{http_code}" -H "x-api-key: $CF_KEY" -H "Accept: application/json" "https://api.curseforge.com/v1/mods/search?gameId=432&searchFilter=jei&pageSize=1")
-            add "cf=$c body=$(head -c 200 /tmp/cf.json)"
-          fi
+          add "== MCSKINS =="
+          for u in "https://www.minecraftskins.com/popular/?page=1" "https://www.minecraftskins.com/uploads/skins/2024/12/01/x.png" "https://minecraftskins.net/" "https://www.skinsmc.net/"; do
+            add "$u -> $(st "$u") head=$(head -c 60 /tmp/o.bin | tr -d '\n')"
+          done
+
+          add "== WALLSFLOW LIST =="
+          add "tags: $(st 'https://wallsflow.com/tags/minecraft/')"
+          add "hrefs: $(grep -oE '/live-wallpapers/games/minecraft/[0-9]+-[a-z0-9-]+\.html' /tmp/o.bin | head -5 | tr '\n' ' ')"
+          add "thumbs: $(grep -oE 'https://cloud\.wallsflow\.com/posts/[0-9-]+/thumbs/[a-z0-9_]+\.webp' /tmp/o.bin | head -3 | tr '\n' ' ')"
+          add "fullwebp: $(st 'https://cloud.wallsflow.com/posts/2026-12/f0094a0a36_photon-shader-minecraft-montains-wallsflow-com.webp') $(identify -format '%m %wx%h' /tmp/o.bin 2>/dev/null)"
+          add "thumb: $(st 'https://cloud.wallsflow.com/posts/2026-12/thumbs/f0094a0a36_photon-shader-minecraft-montains-wallsflow-com.webp') $(identify -format '%m %wx%h' /tmp/o.bin 2>/dev/null)"
+
+          add "== KLAUN CAPES DIMS =="
+          for h in 15fe214af90a4a589bf3d37864e66cf4 ff22e9c520c94d979b4c168d736be22f 984acace15634ae29b78211729b0e411 50622670baa14b6793162843bdbe56bc 8123073ed710464ca77d1f8d48c61734; do
+            add "$h -> $(st "https://skin.klaun.ch/storage/capes/$h.png") $(identify -format '%m %wx%h' /tmp/o.bin 2>/dev/null)"
+          done
 
           echo "REPORT:$R"
           echo "::error title=PROBE::$R"
