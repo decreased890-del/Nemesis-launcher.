@@ -13,6 +13,7 @@ jobs:
         env:
           CF_KEY: ${{ secrets.CURSEFORGE_API_KEY }}
         run: |
+          exec > >(tee /tmp/probe-report.txt) 2>&1
           UA="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36"
           echo "===== SKINMC LISTING ====="
           code=$(curl -sS -A "$UA" -o /tmp/skins.html -w "%{http_code}" "https://skinmc.net/skins?page=1")
@@ -88,3 +89,10 @@ jobs:
           else
             echo "no secret"
           fi
+
+      - name: Upload probe report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: probe-report
+          path: /tmp/probe-report.txt
