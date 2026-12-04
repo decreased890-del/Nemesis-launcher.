@@ -147,6 +147,9 @@ public class AccountSpinner extends AppCompatSpinner implements LoginListener, A
         mLoginBarPaint.setStrokeWidth(getResources().getDimensionPixelOffset(R.dimen._2sdp));
         mLoginStepAnimator.addUpdateListener(this);
         mLoginStep = mMaxSteps;
+        // The chip is the row view of this spinner. Touch events go to that row, never to the
+        // spinner itself, so the row is hooked here to open the account sheet.
+        mAdapter.setChipClickListener(view -> performClick());
 
         ExtraCore.addExtraListener(ExtraConstants.MOJANG_LOGIN_TODO, mMojangLoginListener);
         ExtraCore.addExtraListener(ExtraConstants.MICROSOFT_LOGIN_TODO, mMicrosoftLoginListener);
@@ -401,6 +404,7 @@ public class AccountSpinner extends AppCompatSpinner implements LoginListener, A
     private class Adapter extends ArrayAdapter<Account> {
         private final HashMap<Integer, BitmapDrawable> mSkinHeadCache = new HashMap<>();
         private final LayoutInflater mInflater;
+        private OnClickListener mChipClickListener;
         /* Position (within this adapter) of the account that is currently selected */
         private int mSelectedPosition = 0;
 
@@ -411,6 +415,10 @@ public class AccountSpinner extends AppCompatSpinner implements LoginListener, A
             mInflater = LayoutInflater.from(context);
         }
 
+        void setChipClickListener(OnClickListener listener) {
+            mChipClickListener = listener;
+        }
+
         @NonNull
         @Override
         public View getView(int position, @Nullable View convertView, @NonNull ViewGroup parent) {
@@ -418,6 +426,9 @@ public class AccountSpinner extends AppCompatSpinner implements LoginListener, A
                 convertView = mInflater.inflate(R.layout.item_account_chip, parent, false);
             }
             populateChip(convertView, position);
+            // The chip is the row the tap lands on: it opens the account sheet itself instead of
+            // waiting for the spinner to fire a selection.
+            if(mChipClickListener != null) convertView.setOnClickListener(mChipClickListener);
             return convertView;
         }
 
@@ -446,7 +457,6 @@ public class AccountSpinner extends AppCompatSpinner implements LoginListener, A
                 return;
             }
 
-            view.setOnClickListener(null);
             Account account = Objects.requireNonNull(getItem(position));
             setAvatar(avatar, account);
             name.setText(account.username);

@@ -696,6 +696,15 @@ public class LauncherActivity extends BaseActivity {
     private void bindViews(){
         mFragmentView = findViewById(R.id.container_fragment);
         mAccountSpinner = findViewById(R.id.account_spinner);
+        // Second way into the account sheet: even if the spinner swallowed the gesture, a tap on
+        // the chip area outside the spinner still opens it.
+        View account = findViewById(R.id.account_spinner);
+        if(account != null) {
+            account.setOnLongClickListener(v -> {
+                mAccountSpinner.showAccountMenu();
+                return true;
+            });
+        }
         mSidebar = findViewById(R.id.sidebar);
         mWordmark = findViewById(R.id.nav_wordmark);
         mSettingsButton = findViewById(R.id.shell_settings_button);
@@ -711,10 +720,18 @@ public class LauncherActivity extends BaseActivity {
             showQuickActions();
             return true;
         });
-        // Hidden shortcut to the gamepad remapper.
+        // Hidden shortcuts: long press the wordmark for the gamepad remapper, the settings button of
+        // the rail for the backgrounds library.
         mWordmark.setOnLongClickListener(v -> {
             Tools.swapFragment(this, GamepadMapperFragment.class, GamepadMapperFragment.TAG, null);
             return true;
         });
+        View navSettings = findViewById(R.id.nav_settings_button);
+        if(navSettings != null) {
+            navSettings.setOnLongClickListener(v -> {
+                swapNavFragment(BackgroundsFragment.class, BackgroundsFragment.TAG, null);
+                return true;
+            });
+        }
     }
 }
