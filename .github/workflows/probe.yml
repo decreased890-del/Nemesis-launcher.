@@ -15,33 +15,34 @@ jobs:
           R=""
           add() { R="$R$1%0A"; }
           st() { curl -sSL -A "$UA" -o /tmp/o.bin -w "%{http_code} %{size_download}" "$1"; }
+          cut200() { head -c 2000 | tr '\n' ' '; }
 
-          add "== SKINMC ALT =="
-          for u in "https://skinmc.net/skins?page=1" "https://skinmc.net/en/skins?page=1" "https://skinmc.net/api/v1/skins?page=1" "https://skinmc.net/api/v1/skins" "https://skinmc.net/api/v1/skins/popular?page=1"; do
-            add "$u -> $(st "$u") head=$(head -c 80 /tmp/o.bin | tr -d '\n')"
-          done
+          add "== SKINMC CARDS =="
+          curl -sSL -A "$UA" -o /tmp/s.html "https://skinmc.net/skins?page=1"
+          add "size=$(wc -c </tmp/s.html)"
+          add "count-links=$(grep -oE '/skins/[0-9a-f]{8}-[0-9a-f-]{27}' /tmp/s.html | sort -u | wc -l)"
+          add "first-ids=$(grep -oE '/skins/[0-9a-f]{8}-[0-9a-f-]{27}' /tmp/s.html | sort -u | head -4 | tr '\n' ' ')"
+          id=$(grep -oE '/skins/[0-9a-f]{8}-[0-9a-f-]{27}' /tmp/s.html | sort -u | head -1)
+          add "CARD1: $(grep -oE ".{300}${id}.{700}" /tmp/s.html | head -1 | cut200)"
+          add "CARD2: $(grep -oE ".{200}renders/skins/[0-9a-f-]{36}/(full|face).{600}" /tmp/s.html | head -1 | cut200)"
+          add "page2=$(st 'https://skinmc.net/skins?page=2')"
+          add "search=$(st 'https://skinmc.net/skins?page=1&search=hero')"
+          add "sortprofiles=$(st 'https://skinmc.net/skins?page=1&profiles=1')"
+          add "sortlatest=$(st 'https://skinmc.net/skins?page=1&latest=1')"
 
-          add "== LABY =="
-          for u in "https://laby.net/api/v3/search/skins?limit=5" "https://laby.net/api/v3/skins?limit=5" "https://laby.net/api/v3/render/cape/5b37a01fde6a3e075f3bc5694c18e667.png?height=35&width=35" "https://laby.net/api/v3/cape/5b37a01fde6a3e075f3bc5694c18e667.png"; do
-            add "$u -> $(st "$u") $(identify -format '%m %wx%h' /tmp/o.bin 2>/dev/null)"
-          done
+          add "== WALLSFLOW HEADERS =="
+          c=$(curl -sSL -A "$UA" -H "Accept: text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8" -H "Accept-Language: en-US,en;q=0.9" -H "Referer: https://wallsflow.com/" -o /tmp/w.html -w "%{http_code} %{size_download}" "https://wallsflow.com/tags/minecraft/")
+          add "tags-browserheders -> $c"
+          add "ids: $(grep -oE '/live-wallpapers/games/minecraft/[0-9]+-[a-z0-9-]+\.html' /tmp/w.html | sort -u | head -8 | tr '\n' ' ')"
+          add "detail: $(curl -sSL -A "$UA" -H 'Accept: text/html' -o /tmp/wd.html -w '%{http_code} %{size_download}' 'https://wallsflow.com/live-wallpapers/games/minecraft/1977-misty-minecraft-lagoon-spire.html')"
+          add "dlhref: $(grep -oE '/download/[0-9]+\.html' /tmp/wd.html | head -2 | tr '\n' ' ')"
+          add "media: $(grep -oE 'https://cloud\.wallsflow\.com/[^"]*\.(mp4|webm|webp)' /tmp/wd.html | sort -u | head -6 | tr '\n' ' ')"
+          add "sitemap=$(st 'https://wallsflow.com/sitemap.xml')"
 
-          add "== MCSKINS =="
-          for u in "https://www.minecraftskins.com/popular/?page=1" "https://www.minecraftskins.com/uploads/skins/2024/12/01/x.png" "https://minecraftskins.net/" "https://www.skinsmc.net/"; do
-            add "$u -> $(st "$u") head=$(head -c 60 /tmp/o.bin | tr -d '\n')"
-          done
-
-          add "== WALLSFLOW LIST =="
-          add "tags: $(st 'https://wallsflow.com/tags/minecraft/')"
-          add "hrefs: $(grep -oE '/live-wallpapers/games/minecraft/[0-9]+-[a-z0-9-]+\.html' /tmp/o.bin | head -5 | tr '\n' ' ')"
-          add "thumbs: $(grep -oE 'https://cloud\.wallsflow\.com/posts/[0-9-]+/thumbs/[a-z0-9_]+\.webp' /tmp/o.bin | head -3 | tr '\n' ' ')"
-          add "fullwebp: $(st 'https://cloud.wallsflow.com/posts/2026-12/f0094a0a36_photon-shader-minecraft-montains-wallsflow-com.webp') $(identify -format '%m %wx%h' /tmp/o.bin 2>/dev/null)"
-          add "thumb: $(st 'https://cloud.wallsflow.com/posts/2026-12/thumbs/f0094a0a36_photon-shader-minecraft-montains-wallsflow-com.webp') $(identify -format '%m %wx%h' /tmp/o.bin 2>/dev/null)"
-
-          add "== KLAUN CAPES DIMS =="
-          for h in 15fe214af90a4a589bf3d37864e66cf4 ff22e9c520c94d979b4c168d736be22f 984acace15634ae29b78211729b0e411 50622670baa14b6793162843bdbe56bc 8123073ed710464ca77d1f8d48c61734; do
-            add "$h -> $(st "https://skin.klaun.ch/storage/capes/$h.png") $(identify -format '%m %wx%h' /tmp/o.bin 2>/dev/null)"
-          done
+          add "== CURSEFORGE =="
+          K='$2a$10$bL4bIL5pUWqfcO7KQtnMReakwtfHbNKh6v1uTpKlzhwoueEJQnPnm'
+          c=$(curl -sS -o /tmp/cf.json -w "%{http_code}" -H "x-api-key: $K" -H "Accept: application/json" "https://api.curseforge.com/v1/mods/search?gameId=432&searchFilter=jei&pageSize=1")
+          add "cf=$c body=$(head -c 220 /tmp/cf.json | tr '\n' ' ')"
 
           echo "REPORT:$R"
           echo "::error title=PROBE::$R"
