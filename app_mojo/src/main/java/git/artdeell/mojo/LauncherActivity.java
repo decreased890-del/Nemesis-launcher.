@@ -7,6 +7,7 @@ import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
+import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.system.Os;
@@ -37,6 +38,7 @@ import com.kdt.mcgui.ProgressLayout;
 
 import git.artdeell.mojo.authenticator.accounts.Accounts;
 import git.artdeell.mojo.backgrounds.BackgroundStore;
+import git.artdeell.mojo.backgrounds.LiveBackgroundView;
 import git.artdeell.mojo.fragments.BackgroundsFragment;
 import git.artdeell.mojo.extra.ExtraConstants;
 import git.artdeell.mojo.extra.ExtraCore;
@@ -105,7 +107,8 @@ public class LauncherActivity extends BaseActivity {
     private Bitmap mCustomBackground;
     private String mCustomBackgroundFile;
     private View mSidebar, mWordmark, mSettingsButton, mBackgroundDim, mAccountChipTap;
-    private ImageView mBackgroundArt, mBackgroundBlur;
+    private LiveBackgroundView mBackgroundArt;
+    private ImageView mBackgroundBlur;
     private View mBackgroundScrim;
     private ProgressLayout mProgressLayout;
     private ProgressServiceKeeper mProgressServiceKeeper;
@@ -552,8 +555,8 @@ public class LauncherActivity extends BaseActivity {
         mBackgroundScrim.setVisibility(isHome ? View.VISIBLE : View.GONE);
         mBackgroundDim.setVisibility(modal ? View.VISIBLE : View.GONE);
         if(!showCustomBackground()) {
-            mBackgroundArt.setImageResource(art);
-            mBackgroundArt.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            mBackgroundArt.setStillResource(art);
+            mBackgroundArt.setStillScaleType(ImageView.ScaleType.CENTER_CROP);
             mBackgroundBlur.setImageResource(blurFor(art));
             mBackgroundBlur.setVisibility(isHome || modal ? View.GONE : View.VISIBLE);
         }
@@ -585,12 +588,21 @@ public class LauncherActivity extends BaseActivity {
         // Decoding a 4K image is not free: do it once and keep the result.
         if(mCustomBackgroundFile != null && mCustomBackgroundFile.equals(file.getAbsolutePath())
                 && mCustomBackground != null && !mCustomBackground.isRecycled()) {
-            mBackgroundArt.setScaleType(ImageView.ScaleType.CENTER_CROP);
-            mBackgroundArt.setImageBitmap(mCustomBackground);
+            mBackgroundArt.setStillScaleType(ImageView.ScaleType.CENTER_CROP);
+            mBackgroundArt.setStill(mCustomBackground);
             mBackgroundBlur.setVisibility(View.GONE);
             return true;
         }
         final String path = file.getAbsolutePath();
+        if(isVideo(path)) {
+            // A live wallpaper keeps its file and plays it; there is nothing to decode.
+            mCustomBackgroundFile = path;
+            mBackgroundArt.playVideo(Uri.fromFile(file));
+            mBackgroundBlur.setVisibility(View.GONE);
+            return true;
+        }
+        // A video cannot be decoded into a bitmap: once one is applied the cache is dropped.
+        mBackgroundArt.stopVideo();
         MojoApplication.sExecutorService.execute(() -> {
             Bitmap bitmap = BitmapFactory.decodeFile(path);
             if(bitmap == null) return;
@@ -601,8 +613,8 @@ public class LauncherActivity extends BaseActivity {
                 if(current != null) updateChrome(current);
             });
         });
-        mBackgroundArt.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        mBackgroundArt.setImageResource(R.color.background_app);
+        mBackgroundArt.setStillScaleType(ImageView.ScaleType.CENTER_CROP);
+        mBackgroundArt.setStillResource(R.color.background_app);
         mBackgroundBlur.setVisibility(View.GONE);
         return true;
     }
@@ -613,11 +625,18 @@ public class LauncherActivity extends BaseActivity {
         public void onReceive(Context context, Intent intent) {
             mCustomBackground = null;
             mCustomBackgroundFile = null;
+            mBackgroundArt.stopVideo();
             Fragment current = getCurrentFragment();
             if(current != null) updateChrome(current);
         }
     };
     private boolean mBackgroundReceiverRegistered;
+
+    /** @return true when the file is a video rather than a picture */
+    private static boolean isVideo(String path) {
+        String lower = path.toLowerCase(java.util.Locale.ROOT);
+        return lower.endsWith(".mp4") || lower.endsWith(".webm") || lower.endsWith(".m4v");
+    }
 
     private int dp(int value) {
         return (int) (value * getResources().getDisplayMetrics().density + 0.5f);

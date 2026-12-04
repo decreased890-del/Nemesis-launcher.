@@ -1,0 +1,21 @@
+name: Probe
+on: workflow_dispatch
+jobs:
+  probe:
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Reachability
+        run: |
+          probe() {
+            code=$(curl -s -o /tmp/body -w '%{http_code}' --max-time 25 \
+              -A "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36" \
+              "$1" || echo "ERR")
+            size=$(wc -c < /tmp/body 2>/dev/null || echo 0)
+            echo "$1 -> http=$code size=$size"
+            if [ "$size" -gt 0 ] && [ "$size" -lt 400 ]; then echo "  body: $(head -c 200 /tmp/body | tr '\n' ' ')"; fi
+          }
+          probe "https://skinmc.net/skins?page=1"
+          probe "https://klauncher.gg/en/capes?category=4&page=1"
+          probe "https://skin.klaun.ch/storage/capes/anim_flat/00000000000000000000000000000000.png"
+          probe "https://wallsflow.com/tags/minecraft/"
+          probe "https://cloud.wallsflow.com/posts/2026-12/f0094a0a36_photon-shader-minecraft-montains-wallsflow-com.webp"

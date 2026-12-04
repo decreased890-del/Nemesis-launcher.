@@ -71,6 +71,8 @@ public class SkinLibraryFragment extends Fragment {
     private static final int MAX_AUTO_PAGES = 5;
     /** Pages always loaded, so the grid is never a single lonely row */
     private static final int MIN_AUTO_PAGES = 2;
+    /** Tries of the opening page: the source throttles bursts of requests */
+    private static final int FIRST_PAGE_ATTEMPTS = 3;
 
     /** Shared by every instance so its download threads are not leaked */
     private static final ModIconCache ICON_CACHE = new ModIconCache();
@@ -327,12 +329,27 @@ public class SkinLibraryFragment extends Fragment {
         if (token != mRequestToken) return null;
         SkinProvider provider = createProvider();
         if (provider == null) return null;
-        try {
-            return provider.load(page, mQuery, mSort);
-        } catch (Exception e) {
-            e.printStackTrace();
-            return null;
+        // skinmc.net answers "this page is busy" to whole bursts of requests, so the opening page
+        // is asked again a couple of times before the grid settles for an error.
+        int attempts = page == 1 ? FIRST_PAGE_ATTEMPTS : 1;
+        for (int attempt = 1; attempt <= attempts; attempt++) {
+            if (token != mRequestToken || Thread.currentThread().isInterrupted()) return null;
+            try {
+                List<SkinItem> loaded = provider.load(page, mQuery, mSort);
+                if (loaded != null && !loaded.isEmpty()) return loaded;
+                if (attempt == attempts) return loaded;
+            } catch (Exception e) {
+                e.printStackTrace();
+                if (attempt == attempts) return null;
+            }
+            try {
+                Thread.sleep(900L * attempt);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return null;
+            }
         }
+        return null;
     }
 
     private SkinProvider createProvider() {
@@ -378,6 +395,9 @@ public class SkinLibraryFragment extends Fragment {
         mStatus.setText(message);
         mStatus.setTextColor(getResources().getColor(error ? R.color.ui_danger : R.color.ui_text_secondary));
         mStatus.setVisibility(View.VISIBLE);
+        // A failed page must not be a dead end: tapping the message asks the source again.
+        mStatus.setClickable(error);
+        mStatus.setOnClickListener(error ? v -> reload() : null);
     }
 
     private void select(SkinItem item) {

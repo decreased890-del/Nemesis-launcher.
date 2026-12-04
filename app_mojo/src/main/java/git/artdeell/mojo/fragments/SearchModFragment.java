@@ -555,9 +555,13 @@ public class SearchModFragment extends Fragment implements ModItemAdapter.Search
                     metrics.heightPixels - height - dp(4)));
             window.setGravity(android.view.Gravity.TOP | android.view.Gravity.START);
             window.setLayout(width, height);
-            window.getAttributes().x = x;
-            window.getAttributes().y = y;
-            window.getAttributes().gravity = android.view.Gravity.TOP | android.view.Gravity.START;
+            // getAttributes() hands out a copy: editing it in place does nothing, the window keeps
+            // gravity CENTER of its default and opens in the top left corner of the screen.
+            android.view.WindowManager.LayoutParams attributes = window.getAttributes();
+            attributes.gravity = android.view.Gravity.TOP | android.view.Gravity.START;
+            attributes.x = x;
+            attributes.y = y;
+            window.setAttributes(attributes);
         }
     }
 

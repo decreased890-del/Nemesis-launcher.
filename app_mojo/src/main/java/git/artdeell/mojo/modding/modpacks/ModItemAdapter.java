@@ -26,6 +26,7 @@ import git.artdeell.mojo.MojoApplication;
 import git.artdeell.mojo.R;
 import git.artdeell.mojo.Tools;
 import git.artdeell.mojo.modding.modpacks.api.ModpackApi;
+import git.artdeell.mojo.modding.modpacks.imagecache.AnimatedIconLoader;
 import git.artdeell.mojo.modding.modpacks.imagecache.ImageReceiver;
 import git.artdeell.mojo.modding.modpacks.imagecache.ModIconCache;
 import git.artdeell.mojo.modding.modpacks.models.Constants;
@@ -180,9 +181,15 @@ public class ModItemAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
                 mImageReceiver = null;
             }
             mIconView.setImageDrawable(null);
+            mIconView.setTag(item.getIconCacheTag());
+            // Mod logos are often animated gifs or webps. BitmapFactory only hands out the first
+            // frame, so an animated cached file is played as a drawable instead of a still bitmap.
+            AnimatedIconLoader.play(mIconView, item.getIconCacheTag());
             mImageReceiver = bm -> {
                 mImageReceiver = null;
                 if(bm == null) return;
+                // The animated path replaced this drawable already, do not overwrite it.
+                if(mIconView.getDrawable() instanceof android.graphics.drawable.AnimatedImageDrawable) return;
                 RoundedBitmapDrawable drawable = RoundedBitmapDrawableFactory.create(mIconView.getResources(), bm);
                 drawable.setCornerRadius(mCornerRadius);
                 mIconView.setImageDrawable(drawable);

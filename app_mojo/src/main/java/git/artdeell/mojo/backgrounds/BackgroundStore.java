@@ -61,11 +61,21 @@ public class BackgroundStore {
      * @param stillUrl the full size image of the wallpaper
      */
     public static void download(String stillUrl, String id, Callback callback) {
+        download(stillUrl, id, ".jpg", callback);
+    }
+
+    /**
+     * Downloads the media of a wallpaper, a picture or the video of a live wallpaper.
+     * @param url full size image or video of the wallpaper
+     * @param extension extension of the file, so the player knows what it is reading
+     */
+    public static void download(String url, String id, String extension, Callback callback) {
+        final String suffix = extension == null || extension.isEmpty() ? ".jpg" : extension;
         MojoApplication.sExecutorService.execute(() -> {
-            File target = new File(getDirectory(), sanitize(id) + ".jpg");
+            File target = new File(getDirectory(), sanitize(id) + suffix);
             boolean success = false;
             try {
-                downloadWithProgress(stillUrl, target, percent ->
+                downloadWithProgress(url, target, percent ->
                         Tools.runOnUiThread(() -> callback.onProgress(percent)));
                 success = target.length() > 0;
             } catch (Exception e) {
@@ -115,8 +125,10 @@ public class BackgroundStore {
     }
 
     /**
-     * Applies the downloaded background: the launcher draws it behind the home dashboard and the
-     * device wallpaper is set to the very same image, at the largest size the screen supports.
+     * Applies the downloaded background: the launcher draws it behind every screen.
+     *
+     * <p>This changes the launcher only. It deliberately does not touch the system wallpaper: a
+     * background picked inside the app is not a request to repaint the whole device.</p>
      */
     public static void apply(Context context, File file, String title) {
         apply(context, file, title, file == null ? null : file.getName().replaceAll("\\.[^.]+$", ""));
@@ -127,7 +139,6 @@ public class BackgroundStore {
         MojoApplication.sExecutorService.execute(() -> {
             setCurrent(context, file, title, sourceId);
             Tools.runOnUiThread(() -> notifyChanged(context));
-            setDeviceWallpaper(context, file);
         });
     }
 

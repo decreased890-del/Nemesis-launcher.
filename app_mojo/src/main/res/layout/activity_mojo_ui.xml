@@ -8,13 +8,10 @@
     android:layout_height="match_parent"
     android:background="@color/background_app">
 
-    <ImageView
+    <git.artdeell.mojo.backgrounds.LiveBackgroundView
         android:id="@+id/background_art"
         android:layout_width="0dp"
         android:layout_height="0dp"
-        android:contentDescription="@null"
-        android:scaleType="centerCrop"
-        android:src="@drawable/bg_home_hero"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"

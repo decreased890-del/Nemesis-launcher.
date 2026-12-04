@@ -45,7 +45,10 @@ public class BackgroundsFragment extends Fragment {
 
     /** 176dp image + 2 * 5dp padding + 2 * 4dp margin */
     private static final int CARD_WIDTH_DP = 194;
-    private static final int MAX_PAGES = 4;
+    /** Pages requested when the grid is first opened, so a full screen is filled at once */
+    private static final int AUTO_FILL_PAGES = 3;
+    /** Safety valve only: paging really stops when a page comes back empty */
+    private static final int MAX_PAGES = 40;
     private static final ModIconCache ICON_CACHE = new ModIconCache();
 
     private final List<Wallpaper> mItems = new ArrayList<>();
@@ -139,6 +142,14 @@ public class BackgroundsFragment extends Fragment {
         showCurrentBackground();
     }
 
+    private boolean containsId(String id) {
+        if (id == null) return false;
+        for (Wallpaper wallpaper : mItems) {
+            if (id.equals(wallpaper.id)) return true;
+        }
+        return false;
+    }
+
     private int dp(int value) {
         return (int) (value * getResources().getDisplayMetrics().density + 0.5f);
     }
@@ -209,7 +220,7 @@ public class BackgroundsFragment extends Fragment {
         final int token = mRequestToken;
         mLoadFuture = MojoApplication.sExecutorService.submit(() -> {
             int next = page;
-            for (int loaded = 0; loaded < MAX_PAGES; loaded++) {
+            for (int loaded = 0; loaded < AUTO_FILL_PAGES; loaded++) {
                 if (Thread.currentThread().isInterrupted() || token != mRequestToken) return;
                 final List<Wallpaper> wallpapers = fetch(next);
                 if (wallpapers == null || wallpapers.isEmpty()) {
@@ -238,7 +249,9 @@ public class BackgroundsFragment extends Fragment {
                     mPage = loadedPage;
                     mStatus.setVisibility(View.GONE);
                     mProgress.setVisibility(View.GONE);
-                    mItems.addAll(wallpapers);
+                    for (Wallpaper wallpaper : wallpapers) {
+                        if (!containsId(wallpaper.id)) mItems.add(wallpaper);
+                    }
                     mAdapter.notifyDataSetChanged();
                 });
                 next++;
@@ -270,8 +283,16 @@ public class BackgroundsFragment extends Fragment {
                     mLastPage = true;
                     return;
                 }
+                // A page may repeat cards that are already in the grid; only new ones are added.
+                int before = mItems.size();
+                for (Wallpaper wallpaper : loaded) {
+                    if (!containsId(wallpaper.id)) mItems.add(wallpaper);
+                }
+                if (mItems.size() == before) {
+                    mLastPage = true;
+                    return;
+                }
                 mPage = page;
-                mItems.addAll(loaded);
                 mAdapter.notifyDataSetChanged();
             });
         });
@@ -353,7 +374,12 @@ public class BackgroundsFragment extends Fragment {
     private void download() {
         final Wallpaper wallpaper = mSelected;
         if (wallpaper == null || mDownloading) return;
-        String url = wallpaper.stillUrl != null ? wallpaper.stillUrl : wallpaper.thumbUrl;
+        // A live wallpaper is downloaded as its video: the still would lose the very thing that
+        // makes it live. Anything else is the full size picture.
+        final boolean live = wallpaper.videoUrl != null;
+        String url = live ? wallpaper.videoUrl
+                : wallpaper.stillUrl != null ? wallpaper.stillUrl : wallpaper.thumbUrl;
+        final String extension = live ? videoExtension(wallpaper.videoUrl) : ".jpg";
         if (url == null) {
             toast(getString(R.string.backgrounds_download_failed));
             return;
@@ -367,7 +393,7 @@ public class BackgroundsFragment extends Fragment {
         mDownloadStatus.setText(R.string.backgrounds_downloading);
         mDownloadProgress.setProgress(0);
         mDownloadProgress.setVisibility(View.VISIBLE);
-        BackgroundStore.download(url, wallpaper.id, new BackgroundStore.Callback() {
+        BackgroundStore.download(url, wallpaper.id, extension, new BackgroundStore.Callback() {
             @Override
             public void onProgress(int percent) {
                 if (!isAdded()) return;
@@ -401,8 +427,21 @@ public class BackgroundsFragment extends Fragment {
         });
     }
 
+    /** @return the extension of a video url, defaulting to mp4 */
+    private static String videoExtension(String url) {
+        String lower = url == null ? "" : url.toLowerCase(java.util.Locale.ROOT);
+        if (lower.contains(".webm")) return ".webm";
+        if (lower.contains(".m4v")) return ".m4v";
+        return ".mp4";
+    }
+
     /** Shows the downloaded file exactly as it is, so the preview is the applied background. */
     private void showPreview(File file) {
+        if (file.getName().endsWith(".mp4") || file.getName().endsWith(".webm")
+                || file.getName().endsWith(".m4v")) {
+            // The card badge already says it is live; a still cannot show a playing video.
+            return;
+        }
         MojoApplication.sExecutorService.execute(() -> {
             Bitmap bitmap = BitmapFactory.decodeFile(file.getAbsolutePath());
             if (bitmap == null) return;

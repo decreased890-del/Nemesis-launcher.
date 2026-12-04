@@ -64,7 +64,7 @@ public class LoginSuccessDialogFragment extends DialogFragment {
             }
         }
 
-        ViewGroup continueButton = dialog.findViewById(R.id.login_success_continue);
+        View continueButton = dialog.findViewById(R.id.login_success_continue);
         if (continueButton != null) continueButton.setOnClickListener(v -> dismiss());
         View addAnother = dialog.findViewById(R.id.login_success_add_another);
         if (addAnother != null) {
