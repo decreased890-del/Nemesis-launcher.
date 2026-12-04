@@ -539,7 +539,7 @@ public class SkinLibraryFragment extends Fragment {
 
     private void apply() {
         final SkinItem item = mSelected;
-        final byte[] texture = mSelectedTexture;
+        final byte[] texture = mSelectedTexture != null ? mSelectedTexture : (item == null ? null : item.textureBytes);
         if (item == null || texture == null) return;
         mApplyButton.setEnabled(false);
         SkinApplier.apply(requireContext(), texture, mSlim, item.cape, (success, message, accountName) -> {
@@ -687,7 +687,9 @@ public class SkinLibraryFragment extends Fragment {
                         });
                     });
                 } else if (item.previewBytes != null) {
-                    bindBytes(item);
+                    bindBytes(item, item.previewBytes);
+                } else if (item.textureBytes != null) {
+                    bindBytes(item, item.textureBytes);
                 } else if (item.previewUrl != null) {
                     mReceiver = bitmap -> {
                         mReceiver = null;
@@ -698,14 +700,14 @@ public class SkinLibraryFragment extends Fragment {
             }
 
             /** Cape textures are downloaded with the page, so the card can play them right away. */
-            private void bindBytes(SkinItem item) {
+            private void bindBytes(SkinItem item, byte[] bytes) {
                 final Object tag = new Object();
                 mImage.setTag(tag);
                 final boolean cape = item.cape;
                 MojoApplication.sExecutorService.execute(() -> {
                     SkinTexture.Frames frames = null;
                     try {
-                        frames = SkinTexture.decode(item.previewBytes, cape);
+                        frames = SkinTexture.decode(bytes, cape);
                     } catch (RuntimeException e) {
                         e.printStackTrace();
                     }

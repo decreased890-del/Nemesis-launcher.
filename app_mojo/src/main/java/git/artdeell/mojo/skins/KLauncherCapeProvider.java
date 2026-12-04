@@ -1,6 +1,9 @@
 package git.artdeell.mojo.skins;
 
+import java.io.File;
+import java.io.FileOutputStream;
 import java.io.IOException;
+import java.io.RandomAccessFile;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -30,9 +33,59 @@ public class KLauncherCapeProvider implements SkinProvider {
     @Override
     public List<SkinItem> load(int page, String query, int sort) throws IOException {
         String url = BASE + "/en/capes?category=" + mCategory + "&page=" + Math.max(1, page);
-        String html = SkinHttp.getString(url);
+        File cache = new File(git.artdeell.mojo.Tools.DIR_CACHE,
+                "klauncher_capes/" + mCategory + "_" + Math.max(1, page) + ".html");
+        String html = null;
+        for (int attempt = 0; attempt < 3 && html == null; attempt++) {
+            if (attempt > 0) {
+                try {
+                    Thread.sleep(500L * attempt);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    break;
+                }
+            }
+            String body = SkinHttp.getString(url);
+            if (body != null && body.contains("/en/capes/")) {
+                html = body;
+                writeCache(cache, body);
+            }
+        }
+        if (html == null) html = readCache(cache);
         if (html == null) throw new IOException("klauncher.gg did not answer");
-        return parse(html);
+        List<SkinItem> items = parse(html);
+        // Fetch the texture of the first card of a page right away, so a tap has something to show.
+        for (SkinItem item : items) {
+            if (item.cape) {
+                byte[] texture = SkinHttp.getTexture(item.textureUrls, true);
+                if (texture != null) item.textureBytes = texture;
+            }
+        }
+        return items;
+    }
+
+    private static String readCache(File file) {
+        if (!file.canRead()) return null;
+        try (RandomAccessFile access = new RandomAccessFile(file, "r")) {
+            byte[] bytes = new byte[(int) Math.min(Integer.MAX_VALUE, access.length())];
+            access.readFully(bytes);
+            return new String(bytes, "UTF-8");
+        } catch (IOException | RuntimeException e) {
+            return null;
+        }
+    }
+
+    private static void writeCache(File file, String body) {
+        try {
+            File directory = file.getParentFile();
+            if (directory != null && !directory.exists()) //noinspection ResultOfMethodCallIgnored
+                directory.mkdirs();
+            try (FileOutputStream outputStream = new FileOutputStream(file)) {
+                outputStream.write(body.getBytes("UTF-8"));
+            }
+        } catch (IOException | RuntimeException e) {
+            // not fatal: the live page was read anyway
+        }
     }
 
     /**
