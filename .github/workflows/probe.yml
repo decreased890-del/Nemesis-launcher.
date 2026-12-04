@@ -8,16 +8,24 @@ jobs:
         run: |
           UA="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36"
           H=15fe214af90a4a589bf3d37864e66cf4
-          for u in "https://skin.klaun.ch/storage/capes/$H.png" "https://skin.klaun.ch/storage/capes/anim_flat/$H.png"; do
-            code=$(curl -sS -o /tmp/i -w '%{http_code}' --max-time 25 -A "$UA" "$u" || echo ERR)
-            sig=$(head -c 4 /tmp/i | od -An -tx1 | tr -d ' \n')
-            # PNG IHDR width/height at byte 16..24
-            wh=$(python3 -c "
-import struct,sys
-d=open('/tmp/i','rb').read()
-print('%dx%d'%(struct.unpack('>I',d[16:20])[0],struct.unpack('>I',d[20:24])[0]) if d[:8]==b'\x89PNG\r\n\x1a\n' and len(d)>24 else 'not-png-'+str(len(d)))
-")
-            echo "::error title=tex::$(basename $(dirname $u))/$(basename $u) http=$code sig=$sig $wh"
-          done
-          # also the favicon-like thumbs used as preview
-          curl -sS -o /tmp/t -w "thumb http=%{http_code} size=%{size_download}\n" --max-time 25 -A "$UA" "https://skin.klaun.ch/storage/capes/anim_flat/$H.png" || true
+          python3 - "$H" <<'PY'
+          import sys, urllib.request
+          h = sys.argv[1]
+          ua = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36"
+          for label, url in [
+              ("full", "https://skin.klaun.ch/storage/capes/%s.png" % h),
+              ("anim_flat", "https://skin.klaun.ch/storage/capes/anim_flat/%s.png" % h),
+          ]:
+              try:
+                  req = urllib.request.Request(url, headers={"User-Agent": ua})
+                  data = urllib.request.urlopen(req, timeout=25).read()
+                  if data[:8] == b"\x89PNG\r\n\x1a\n" and len(data) > 24:
+                      import struct
+                      w, hh = struct.unpack(">I", data[16:20])[0], struct.unpack(">I", data[20:24])[0]
+                      info = "png %dx%d bytes=%d" % (w, hh, len(data))
+                  else:
+                      info = "not-png bytes=%d head=%s" % (len(data), data[:16])
+              except Exception as e:
+                  info = "ERR %s" % e
+              print("::error title=%s::%s" % (label, info))
+          PY
