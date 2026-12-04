@@ -18,6 +18,7 @@ public class DriverConfigDialog extends PackageSelector {
     }
 
     protected int getTitleRes() { return R.string.driver_config_title; }
+    protected int getSectionRes() { return R.string.driver_config_section; }
     protected int getPositiveButtonText() { return R.string.driver_config_import;}
     protected int getNeutralButtonText() { return R.string.driver_config_delete; }
 

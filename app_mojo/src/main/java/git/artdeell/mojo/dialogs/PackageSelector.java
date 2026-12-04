@@ -3,6 +3,7 @@ package git.artdeell.mojo.dialogs;
 import android.annotation.SuppressLint;
 import android.app.Dialog;
 import android.content.Context;
+import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
 import android.widget.TextView;
@@ -54,14 +55,12 @@ public abstract class PackageSelector {
         positiveButton.setText(getPositiveButtonText());
         positiveButton.setOnClickListener(v -> onPositive(context, launcher));
 
-        // The neutral button switches the list between its normal and its delete mode.
-        AppCompatButton neutralButton = mDialog.findViewById(R.id.selector_neutral);
-        neutralButton.setText(getNeutralButtonText());
-        neutralButton.setOnClickListener(v -> {
-            boolean isEditing = !mAdapter.isEditing();
-            mAdapter.setEditing(isEditing);
-            neutralButton.setText(isEditing ? getEditingButtonLabel() : getNeutralButtonText());
-        });
+        int sectionRes = getSectionRes();
+        TextView section = mDialog.findViewById(R.id.selector_section);
+        if (sectionRes != 0) {
+            section.setText(sectionRes);
+            section.setVisibility(View.VISIBLE);
+        }
 
         updateListHeight();
     }
@@ -88,6 +87,8 @@ public abstract class PackageSelector {
         updateListHeight();
     }
 
+    /** Label above the list, 0 to leave it out. */
+    protected int getSectionRes() { return 0; }
     protected abstract int getTitleRes();
     protected abstract int getPositiveButtonText();
     protected abstract int getNeutralButtonText();

@@ -31,42 +31,34 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginStart="10dp"
-            tools:text="Runtime Packages" />
+            tools:text="Multiple Runtimes" />
     </LinearLayout>
+
+    <TextView
+        android:id="@+id/selector_section"
+        style="@style/Nemesis.Ui.SectionLabel"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="10dp"
+        android:visibility="gone"
+        tools:text="Installed runtimes"
+        tools:visibility="visible" />
 
     <androidx.recyclerview.widget.RecyclerView
         android:id="@+id/selector_list"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
+        android:layout_marginTop="6dp"
         android:scrollbarSize="3dp"
         android:scrollbarThumbVertical="@color/ui_track"
         android:scrollbars="vertical" />
 
-    <LinearLayout
+    <androidx.appcompat.widget.AppCompatButton
+        android:id="@+id/selector_positive"
+        style="@style/Nemesis.Ui.Button"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
+        android:layout_height="30dp"
         android:layout_marginTop="10dp"
-        android:gravity="center_vertical"
-        android:orientation="horizontal">
-
-        <androidx.appcompat.widget.AppCompatButton
-            android:id="@+id/selector_neutral"
-            style="@style/Nemesis.Ui.Button.Outline"
-            android:layout_width="wrap_content"
-            android:layout_height="28dp"
-            tools:text="Delete runtime" />
-
-        <View
-            android:layout_width="0dp"
-            android:layout_height="1dp"
-            android:layout_weight="1" />
-
-        <androidx.appcompat.widget.AppCompatButton
-            android:id="@+id/selector_positive"
-            style="@style/Nemesis.Ui.Button"
-            android:layout_width="wrap_content"
-            android:layout_height="28dp"
-            tools:text="Add new" />
-    </LinearLayout>
+        android:textSize="10.5sp"
+        tools:text="Import runtime from file" />
 </LinearLayout>

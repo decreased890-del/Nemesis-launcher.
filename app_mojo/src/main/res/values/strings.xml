@@ -407,7 +407,7 @@
     <string name="multirt_runtime_corrupt">Corrupted Java Runtime</string>
     <string name="multirt_runtime_incompatiblearch">Incompatible architecture: %s</string>
     <string name="multirt_config_title">Java Runtimes</string>
-    <string name="multirt_config_add">Add new</string>
+    <string name="multirt_config_add">Import runtime from file</string>
     <string name="multirt_title">Runtime Manager</string>
     <string name="multirt_subtitle">Manage installed Java Runtimes.</string>
     <string name="multirt_progress_caching">Caching...</string>
@@ -813,10 +813,10 @@
     <string name="pref_blocklist_disable_description">Prevent the MC server blocklist from loading. This allows you to play on blocked servers (like 6b6t.org)</string>
     <string name="driver_default_name">Built-in driver</string>
     <string name="driver_default_extra_name">Nemesis</string>
-    <string name="driver_config_title">Installed Drivers</string>
+    <string name="driver_config_title">Vulkan Drivers</string>
     <string name="driver_config_pref_title">Vulkan Driver</string>
     <string name="driver_config_pref_subtitle">Manage installed AdrenoTools Vulkan drivers and install new</string>
-    <string name="driver_config_import">Add</string>
+    <string name="driver_config_import">Import from storage</string>
     <string name="driver_config_delete">Remove</string>
     <string name="driver_config_use">Use</string>
     <string name="driver_config_already_used">In use</string>
@@ -1040,8 +1040,11 @@
     <string name="ui_crop_lock_vertical">Vertical Lock</string>
     <string name="ui_crop_save">Save</string>
     <string name="ui_crop_cancel">Cancel</string>
-    <string name="ui_runtime_title">Runtime Packages</string>
+    <string name="ui_runtime_title">Multiple Runtimes</string>
     <string name="ui_runtime_installed">Installed</string>
+    <string name="ui_runtime_section">Installed runtimes</string>
+    <string name="ui_runtime_default">Default</string>
+    <string name="driver_config_section">Installed drivers</string>
     <string name="ui_theme_toggle">Switch between the light and the dark theme</string>
     <string name="ui_accounts_title">Accounts</string>
 </resources>
