@@ -221,7 +221,7 @@ public class InstanceManageFragment extends Fragment {
         mSubtitleView.setText((ver != null ? ver : "Unknown") + " · " + mDetectedLoader);
 
         mIconView.setImageDrawable(
-                git.artdeell.nemesis.instances.InstanceIconProvider.fetchInstanceIcon(getResources(), mInstance));
+                git.artdeell.nemesis.instances.InstanceIconProvider.fetchIcon(getResources(), mInstance));
 
         String key = mInstance.getInstanceRoot() != null ? mInstance.getInstanceRoot().getName() : "default";
         long ms = GameBoosterEngine.getPlaytimeMs(requireContext(), key);

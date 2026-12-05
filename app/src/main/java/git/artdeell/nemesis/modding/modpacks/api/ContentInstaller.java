@@ -243,7 +243,7 @@ public class ContentInstaller {
     public static String install(ModDetail detail, int versionIndex) throws IOException {
         Instance instance = Instances.loadSelectedInstance();
         if (instance == null) throw new NoInstanceException();
-        return installIntoTarget(NemesisApplication.sApplication, instance, detail, versionIndex);
+        return installIntoTarget(NemesisApplication.getAppContext(), instance, detail, versionIndex);
     }
 
     public static int pickVersionIndex(ModDetail detail) {
