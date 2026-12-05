@@ -44,10 +44,12 @@ public class ProgressLayout extends ConstraintLayout implements TaskCountListene
     public static final String INSTANCE_INSTALL = "instance_install";
     public static final String DATA_MIGRATION = "data_migration";
     public static final String DRIVER_INSTALL = "driver_install";
+    public static final String RUST_PREPARE = "rust_prepare";
 
     private static final String[] PRIMARY_ORDER = {
-            DOWNLOAD_GAME, INSTALL_MODPACK, INSTANCE_INSTALL, UNPACK_RUNTIME, DOWNLOAD_VERSION_LIST,
-            EXTRACT_COMPONENTS, EXTRACT_SINGLE_FILES, DATA_MIGRATION, DRIVER_INSTALL, AUTHENTICATE
+            RUST_PREPARE, DOWNLOAD_GAME, INSTALL_MODPACK, INSTANCE_INSTALL, UNPACK_RUNTIME,
+            DOWNLOAD_VERSION_LIST, EXTRACT_COMPONENTS, EXTRACT_SINGLE_FILES, DATA_MIGRATION,
+            DRIVER_INSTALL, AUTHENTICATE
     };
 
     private static final int STATE_PENDING = 0;

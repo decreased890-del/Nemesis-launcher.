@@ -1,5 +1,6 @@
 package git.artdeell.nemesis.modding.modpacks.api;
 
+import android.os.Build;
 import android.util.Log;
 
 import org.json.JSONArray;
@@ -257,8 +258,10 @@ public class RustModCatalogApi implements ModpackApi {
             String query = searchFilters.name == null ? "" : searchFilters.name.trim().toLowerCase(Locale.ROOT);
             String[] words = query.isEmpty() ? new String[0] : query.split("\\s+");
 
+            boolean allowNative = supportsNativeMods();
             List<CachedProject> matched = new ArrayList<>();
             for (CachedProject p : all) {
+                if (!allowNative && "native-mod".equals(p.kind)) continue;
                 if (!matchesType(p.kind, searchFilters.contentType)) continue;
                 if (!matchesWords(p, words)) continue;
                 if (!matchesCategories(p, searchFilters.categories)) continue;
@@ -307,6 +310,14 @@ public class RustModCatalogApi implements ModpackApi {
             Log.w(TAG, "Failed to query Horizon registry", e);
             return null;
         }
+    }
+
+    private static boolean supportsNativeMods() {
+        if (Build.SUPPORTED_64_BIT_ABIS == null) return false;
+        for (String abi : Build.SUPPORTED_64_BIT_ABIS) {
+            if ("arm64-v8a".equals(abi)) return true;
+        }
+        return false;
     }
 
     private static boolean matchesType(String kind, int contentType) {

@@ -332,6 +332,23 @@ public class SearchModFragment extends Fragment implements ModItemAdapter.Search
         return (int) (value * getResources().getDisplayMetrics().density + 0.5f);
     }
 
+    /** Refreshes Discover tabs and results when Launch with Rust is toggled while browsing. */
+    public void refreshMode() {
+        if (!isAdded() || getView() == null) return;
+        boolean rustMode = RustClientManager.isRustMode(requireContext());
+        if (mSearchFilters.rustMode == rustMode) return;
+        mSearchFilters.rustMode = rustMode;
+        View modpackTab = requireView().findViewById(R.id.search_mod_tab_modpack);
+        if (modpackTab != null) {
+            modpackTab.setVisibility(rustMode ? View.GONE : View.VISIBLE);
+        }
+        int nextType = mSearchFilters.contentType;
+        if (rustMode && nextType == SearchFilters.CONTENT_MODPACK) {
+            nextType = SearchFilters.CONTENT_MOD;
+        }
+        selectContentType(nextType, true);
+    }
+
     /** @return true when this fragment browses modpacks, false when it browses mods */
     public boolean isModpack() {
         return mSearchFilters.isModpack;

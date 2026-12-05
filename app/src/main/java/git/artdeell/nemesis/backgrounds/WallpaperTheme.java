@@ -8,6 +8,7 @@ import android.graphics.BitmapFactory;
 import android.graphics.Color;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.StateListDrawable;
 import android.media.MediaMetadataRetriever;
 import android.view.View;
 import android.view.ViewGroup;
@@ -347,8 +348,6 @@ public final class WallpaperTheme {
 
         if (id == R.id.play_button
                 || id == R.id.backgrounds_download
-                || id == R.id.rust_settings_open
-                || id == R.id.rust_update_client
                 || id == R.id.settings_java_manage) {
             float radius = id == R.id.play_button ? 10f : 7f;
             root.setBackground(makePrimaryButtonDrawable(context, palette, radius));
@@ -356,32 +355,26 @@ public final class WallpaperTheme {
                 ((TextView) root).setTextColor(palette.onAccent);
             }
         } else if (id == R.id.home_instance_button
-                || id == R.id.rust_update_launcher
                 || id == R.id.settings_controls_edit) {
             root.setBackground(makeOutlineButtonDrawable(context, palette, 7f));
             if (root instanceof TextView) {
                 ((TextView) root).setTextColor(0xFFFFFFFF);
             }
-        } else if (id == R.id.shell_edition_toggle) {
+        } else if (id == R.id.launch_with_rust_pill) {
             root.setBackground(makeBoxDrawable(context, palette, 100f));
-        } else if (id == R.id.edition_java || id == R.id.edition_rust) {
-            if (root instanceof TextView) {
-                TextView tv = (TextView) root;
-                if (tv.isSelected()) {
-                    tv.setBackground(makePrimaryButtonDrawable(context, palette, 100f));
-                    tv.setTextColor(palette.onAccent);
-                } else {
-                    tv.setBackground(null);
-                    tv.setTextColor(0xFFCCCCCC);
-                }
-            }
+        } else if (id == R.id.account_chip_pill) {
+            root.setBackground(makeBoxDrawable(context, palette, 16f));
+        } else if (id == R.id.nav_home_button
+                || id == R.id.nav_discover_button
+                || id == R.id.nav_worlds_button
+                || id == R.id.nav_skins_button
+                || id == R.id.nav_backgrounds_button
+                || id == R.id.nav_settings_button) {
+            root.setBackground(makeNavPillDrawable(context, palette));
         } else if (id == R.id.sidebar
-                || id == R.id.account_spinner
                 || id == R.id.home_info_card
-                || id == R.id.settings_tabs_box
-                || id == R.id.rust_box_engine
-                || id == R.id.rust_box_updates) {
-            float radius = (id == R.id.sidebar || id == R.id.account_spinner) ? 14f : 10f;
+                || id == R.id.settings_tabs_box) {
+            float radius = (id == R.id.sidebar) ? 14f : 10f;
             root.setBackground(makeBoxDrawable(context, palette, radius));
         } else if (id == R.id.shell_settings_button) {
             root.setBackground(makeBoxDrawable(context, palette, 100f));
@@ -408,9 +401,13 @@ public final class WallpaperTheme {
         } else if (id == R.id.settings_tab_video
                 || id == R.id.settings_tab_controls
                 || id == R.id.settings_tab_java
-                || id == R.id.settings_tab_rust
                 || id == R.id.settings_tab_misc
-                || id == R.id.settings_tab_experimental) {
+                || id == R.id.settings_tab_experimental
+                || id == R.id.settings_rust_tab_video
+                || id == R.id.settings_rust_tab_controls
+                || id == R.id.settings_rust_tab_launcher
+                || id == R.id.settings_rust_tab_experimental
+                || id == R.id.settings_rust_tab_diagnostics) {
             if (root instanceof TextView) {
                 TextView tv = (TextView) root;
                 if (tv.isSelected()) {
@@ -458,6 +455,25 @@ public final class WallpaperTheme {
                 applyToViewTree(group.getChildAt(i), palette);
             }
         }
+    }
+
+    /** Creates a dynamic nav-rail pill drawable using the active wallpaper accent. */
+    private static Drawable makeNavPillDrawable(Context context, Palette palette) {
+        float radius = 8f * context.getResources().getDisplayMetrics().density;
+        GradientDrawable selected = new GradientDrawable();
+        selected.setShape(GradientDrawable.RECTANGLE);
+        selected.setColor(palette.accent);
+        selected.setCornerRadius(radius);
+
+        GradientDrawable idle = new GradientDrawable();
+        idle.setShape(GradientDrawable.RECTANGLE);
+        idle.setColor(Color.TRANSPARENT);
+        idle.setCornerRadius(radius);
+
+        StateListDrawable sld = new StateListDrawable();
+        sld.addState(new int[]{android.R.attr.state_selected}, selected);
+        sld.addState(new int[]{}, idle);
+        return sld;
     }
 
     /** Creates an atmospheric scrim matching the active wallpaper palette. */

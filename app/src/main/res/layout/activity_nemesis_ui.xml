@@ -189,52 +189,44 @@
         app:layout_constraintTop_toTopOf="parent" />
 
     <LinearLayout
-        android:id="@+id/shell_edition_toggle"
+        android:id="@+id/launch_with_rust_pill"
         android:layout_width="wrap_content"
         android:layout_height="32dp"
-        android:layout_marginStart="14dp"
+        android:layout_marginStart="12dp"
         android:layout_marginTop="10dp"
+        android:layout_marginEnd="8dp"
         android:background="@drawable/bg_account_chip"
+        android:clickable="true"
         android:elevation="3dp"
+        android:focusable="true"
         android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:padding="3dp"
+        android:paddingStart="11dp"
+        android:paddingEnd="7dp"
         app:layout_constraintEnd_toStartOf="@id/account_spinner"
-        app:layout_constraintHorizontal_bias="0"
+        app:layout_constraintHorizontal_bias="1"
         app:layout_constraintStart_toEndOf="@id/nav_wordmark"
         app:layout_constraintTop_toTopOf="parent">
 
         <TextView
-            android:id="@+id/edition_java"
+            android:id="@+id/launch_with_rust_label"
             android:layout_width="wrap_content"
-            android:layout_height="match_parent"
-            android:background="@drawable/bg_edition_segment"
-            android:clickable="true"
-            android:focusable="true"
+            android:layout_height="wrap_content"
+            android:layout_marginEnd="6dp"
             android:fontFamily="@font/inter_semibold"
-            android:gravity="center"
             android:includeFontPadding="false"
-            android:paddingStart="11dp"
-            android:paddingEnd="11dp"
-            android:text="@string/edition_java"
-            android:textColor="@color/ui_edition_segment_text"
-            android:textSize="10sp" />
+            android:maxLines="1"
+            android:text="@string/launch_with_rust"
+            android:textColor="@color/ui_text"
+            android:textSize="10.5sp" />
 
-        <TextView
-            android:id="@+id/edition_rust"
+        <androidx.appcompat.widget.SwitchCompat
+            android:id="@+id/switch_launch_with_rust"
+            style="@style/Nemesis.Ui.Toggle"
             android:layout_width="wrap_content"
-            android:layout_height="match_parent"
-            android:background="@drawable/bg_edition_segment"
-            android:clickable="true"
-            android:focusable="true"
-            android:fontFamily="@font/inter_semibold"
-            android:gravity="center"
-            android:includeFontPadding="false"
-            android:paddingStart="11dp"
-            android:paddingEnd="11dp"
-            android:text="@string/edition_rust"
-            android:textColor="@color/ui_edition_segment_text"
-            android:textSize="10sp" />
+            android:layout_height="wrap_content"
+            android:minWidth="0dp"
+            android:minHeight="0dp" />
     </LinearLayout>
 
     <ImageButton

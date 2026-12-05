@@ -43,7 +43,7 @@ public class MainMenuFragment extends Fragment {
     private mcVersionSpinner mVersionSpinner;
     private TextView mInstanceButton;
     private View mEditButton;
-    private View mPlayButton;
+    private TextView mPlayButton;
     private TextView mName, mMeta, mLastPlayed, mAccountName;
     private TextView mChipLoader, mChipMods, mChipWorlds, mChipPacks;
     private ImageView mAvatar;
@@ -125,16 +125,26 @@ public class MainMenuFragment extends Fragment {
             mVersionSpinner.setVisibility(View.GONE);
             mInstanceButton.setVisibility(View.GONE);
             mEditButton.setVisibility(View.VISIBLE);
+            mPlayButton.setText(R.string.play_rust);
             mName.setText(R.string.rust_home_title);
-            mMeta.setText(RustClientManager.isResourcesPrepared(requireContext())
-                    ? R.string.rust_home_ready
-                    : R.string.rust_home_download_play);
+            if (RustClientManager.isPreparing()) {
+                String msg = RustClientManager.getPrepareMessage();
+                int pct = RustClientManager.getPreparePercent();
+                mMeta.setText(msg.isEmpty()
+                        ? getString(R.string.rust_home_downloading)
+                        : (msg + (pct > 0 ? (" (" + pct + "%)") : "")));
+            } else {
+                mMeta.setText(RustClientManager.isResourcesPrepared(requireContext())
+                        ? R.string.rust_home_ready
+                        : R.string.rust_home_download_play);
+            }
             mLastPlayed.setText(R.string.rust_home_engine);
             setChip(mChipLoader, getString(R.string.rust_home_chip_engine));
             setChip(mChipMods, null);
             setChip(mChipWorlds, null);
             setChip(mChipPacks, null);
         } else {
+            mPlayButton.setText(R.string.main_play);
             mVersionSpinner.setVisibility(View.VISIBLE);
             mInstanceButton.setVisibility(View.VISIBLE);
             mInstanceButton.setText(R.string.home_version_button);
@@ -154,7 +164,8 @@ public class MainMenuFragment extends Fragment {
 
     private void openRustSettings() {
         Bundle args = new Bundle();
-        args.putInt(LauncherPreferenceFragment.ARG_INITIAL_TAB, LauncherPreferenceFragment.TAB_RUST);
+        args.putInt(LauncherPreferenceFragment.ARG_INITIAL_TAB,
+                LauncherPreferenceFragment.TAB_RUST_VIDEO);
         Tools.swapFragment(requireActivity(), LauncherPreferenceFragment.class,
                 LauncherPreferenceFragment.TAG, args);
     }
@@ -299,6 +310,7 @@ public class MainMenuFragment extends Fragment {
     public void onStart() {
         super.onStart();
         IntentFilter filter = new IntentFilter(RustClientManager.ACTION_RUST_STATE_CHANGED);
+        filter.addAction(io.github.juanluci.starling.RustPrepareService.ACTION_PROGRESS);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             requireContext().registerReceiver(mRustStateReceiver, filter, Context.RECEIVER_NOT_EXPORTED);
         } else {

@@ -1123,4 +1123,18 @@
     <string name="backgrounds_apply_saved">Apply saved</string>
     <string name="backgrounds_saved_badge">Saved</string>
     <string name="backgrounds_applied_badge">Applied</string>
+    <string name="launch_with_rust">Launch with Rust</string>
+    <string name="play_rust">PLAY RUST</string>
+    <string name="directory_choose_title">Open Directory</string>
+    <string name="directory_option_java">Java</string>
+    <string name="directory_option_rust">Rust</string>
+    <string name="rust_directory_label">Rust</string>
+    <string name="rust_settings_tab_launcher">Launcher</string>
+    <string name="rust_preparing_title">Preparing Rust</string>
+    <string name="rust_preparing_starting">Starting Rust download…</string>
+    <string name="rust_preparing_failed">Rust preparation failed: %1$s</string>
+    <string name="rust_home_downloading">Downloading Rust game files…</string>
+    <string name="rust_ota_checking">Checking for Rust updates…</string>
+    <string name="rust_ota_up_to_date">Rust engine is up to date.</string>
+    <string name="rust_ota_updated">Rust engine updated! Restart the game to use the new version.</string>
 </resources>

@@ -216,6 +216,12 @@
             android:exported="false"
             android:foregroundServiceType="dataSync" />
 
+        <service
+            android:name="io.github.juanluci.starling.RustPrepareService"
+            android:process=":rustprep"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
+
         <provider
             android:name="io.github.juanluci.starling.UpdateProvider"
             android:authorities="${applicationId}.updates"

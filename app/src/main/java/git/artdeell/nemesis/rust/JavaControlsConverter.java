@@ -94,18 +94,25 @@ public final class JavaControlsConverter {
 
             if (customButtons.length() == 0) return 0;
 
+            RustConfigStore store = new RustConfigStore(context);
             JSONObject root = new JSONObject();
-            root.put("input_selection", "auto");
+            root.put("input_selection", store.getInputHost());
             root.put("mode", "crosshair");
-            root.put("split_controls", true);
-            root.put("virtual_mouse_enabled", true);
+            root.put("split_controls", store.isSplitControls());
+            root.put("virtual_mouse_enabled", store.isVirtualMouseEnabled());
+            root.put("virtual_mouse_hidden", !store.isVirtualMouseEnabled());
             root.put("keyboard_button", true);
+            root.put("sensitivity", store.getTouchSensitivity());
+            root.put("virtual_mouse_sensitivity", store.getTouchSensitivity());
+            root.put("button_scale", store.getButtonScale());
+            root.put("gyroscope", store.isGyroEnabled());
+            root.put("gyro_sensitivity", store.getGyroSensitivity());
             root.put("control_style", "goy-control");
             root.put("active_profile", "default");
             root.put("default_profile", "default");
             root.put("preset_id", "default");
             root.put("preset_name", "Java Controls");
-            root.put("preset_description", "Synced from Nemesis Java launcher controls");
+            root.put("preset_description", "Synced from Nemesis Java controls");
             root.put("active_goy_preset", "default");
 
             JSONArray visibility = new JSONArray();
@@ -122,9 +129,9 @@ public final class JavaControlsConverter {
             File shared = sharedRustFolder(context);
             if (shared != null) {
                 wrote |= writeTarget(new File(shared, "horizon-touch.json"), jsonBytes);
-                File defaultProfile = new File(shared, "profiles/profile-0");
-                if (defaultProfile.isDirectory()) {
-                    wrote |= writeTarget(new File(defaultProfile, "horizon-touch.json"), jsonBytes);
+                File activeDir = store.activeGameDir();
+                if (!activeDir.equals(shared) && !activeDir.equals(context.getFilesDir())) {
+                    wrote |= writeTarget(new File(activeDir, "horizon-touch.json"), jsonBytes);
                 }
             }
             return wrote ? customButtons.length() : 0;

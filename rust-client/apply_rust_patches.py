@@ -486,6 +486,353 @@ def patch_direct_game_mode(root: Path) -> None:
         '        let _ = call_restart(&horizon_client::lang::get_or(',
     )
 
+    # 4. Completely remove Starling's built-in touch controls, Goy HUD, and floating control hub
+    #    when NEMESIS_DIRECT_GAME=1 so ONLY Nemesis Java custom controls are rendered and used.
+    android_controls_rs = root / "crates/horizon-client-render/src/android_controls.rs"
+    replace_exact(
+        android_controls_rs,
+        '    pub fn visible_for_state(&self, c: Control, in_menu: bool) -> bool {\n'
+        '        if !self.visible(c) {\n'
+        '            return false;\n'
+        '        }',
+        '    pub fn visible_for_state(&self, c: Control, in_menu: bool) -> bool {\n'
+        '        if std::env::var_os("NEMESIS_DIRECT_GAME").is_some() {\n'
+        '            return false;\n'
+        '        }\n'
+        '        if !self.visible(c) {\n'
+        '            return false;\n'
+        '        }',
+    )
+
+    mc_rs = root / "crates/horizon-client/src/game/starling/mobile_controls/mod.rs"
+    replace_exact(
+        mc_rs,
+        '            ui::draw_goy_hud(\n'
+        '                tc,\n'
+        '                b,\n'
+        '                &self.gui.atlas,\n'
+        '                self.pad_in_menu(),\n'
+        '                self.mobile.ui.virtual_mouse,\n'
+        '            );\n'
+        '            let insets = self.button_safe_insets(b);\n'
+        '            let area = hud_room::HudArea::begin(b, insets);\n'
+        '            note_hub_layout(\n'
+        '                "draw",\n'
+        '                b.scale,\n'
+        '                insets,\n'
+        '                b.width,\n'
+        '                self.mobile.ui.utility_offset_y,\n'
+        '            );\n'
+        '            self.mobile.ui.draw(b, &self.gui.atlas, self.pad_in_menu());\n'
+        '            self.mobile\n'
+        '                .ui\n'
+        '                .draw_floating_menu(b, &self.gui.atlas, &tc.settings);\n'
+        '            area.finish(b);',
+        '            if std::env::var_os("NEMESIS_DIRECT_GAME").is_none() {\n'
+        '                ui::draw_goy_hud(\n'
+        '                    tc,\n'
+        '                    b,\n'
+        '                    &self.gui.atlas,\n'
+        '                    self.pad_in_menu(),\n'
+        '                    self.mobile.ui.virtual_mouse,\n'
+        '                );\n'
+        '                let insets = self.button_safe_insets(b);\n'
+        '                let area = hud_room::HudArea::begin(b, insets);\n'
+        '                note_hub_layout(\n'
+        '                    "draw",\n'
+        '                    b.scale,\n'
+        '                    insets,\n'
+        '                    b.width,\n'
+        '                    self.mobile.ui.utility_offset_y,\n'
+        '                );\n'
+        '                self.mobile.ui.draw(b, &self.gui.atlas, self.pad_in_menu());\n'
+        '                self.mobile\n'
+        '                    .ui\n'
+        '                    .draw_floating_menu(b, &self.gui.atlas, &tc.settings);\n'
+        '                area.finish(b);\n'
+        '            }',
+    )
+    replace_exact(
+        mc_rs,
+        '        match self.android_aux_touch(t, events, id) {\n'
+        '            Ok(true) => {\n'
+        '                self.mobile_click_feedback();\n'
+        '                return;\n'
+        '            }\n'
+        '            Err(e) => {\n'
+        '                log::warn!("Touch: {e}");\n'
+        '                return;\n'
+        '            }\n'
+        '            _ => {}\n'
+        '        }',
+        '        if std::env::var_os("NEMESIS_DIRECT_GAME").is_none() {\n'
+        '            match self.android_aux_touch(t, events, id) {\n'
+        '                Ok(true) => {\n'
+        '                    self.mobile_click_feedback();\n'
+        '                    return;\n'
+        '                }\n'
+        '                Err(e) => {\n'
+        '                    log::warn!("Touch: {e}");\n'
+        '                    return;\n'
+        '                }\n'
+        '                _ => {}\n'
+        '            }\n'
+        '        }',
+    )
+
+
+def patch_headless_preparer(root: Path) -> None:
+    # 1. Allow platform::library_dir() to work outside NativeActivity using HORIZON_NATIVE_LIB_DIR.
+    platform_rs = root / "crates/horizon-client/src/platform.rs"
+    replace_exact(
+        platform_rs,
+        'pub fn library_dir() -> Option<PathBuf> {\n'
+        '    HOOKS.get().and_then(|h| (h.library_dir)())\n'
+        '}',
+        'pub fn library_dir() -> Option<PathBuf> {\n'
+        '    HOOKS\n'
+        '        .get()\n'
+        '        .and_then(|h| (h.library_dir)())\n'
+        '        .or_else(|| {\n'
+        '            std::env::var_os("HORIZON_NATIVE_LIB_DIR")\n'
+        '                .filter(|s| !s.is_empty())\n'
+        '                .map(PathBuf::from)\n'
+        '        })\n'
+        '}',
+    )
+
+    # 2. Allow preparer::unpack_kit() to read prepare-kit.zip from disk when running in RustPrepareService,
+    #    and replace any remaining "Starling" wording in preparer errors with "Rust".
+    preparer_rs = root / "crates/horizon-client/src/preparer.rs"
+    replace_exact(
+        preparer_rs,
+        '    let library = crate::platform::library_dir().ok_or("Starling cannot find its own files.")?;',
+        '    let library = crate::platform::library_dir().ok_or("Rust cannot find its own files.")?;',
+    )
+    replace_exact(
+        preparer_rs,
+        'fn unpack_kit(dir: &Path) -> Result<(), String> {\n'
+        '    let bytes = crate::platform::asset("prepare-kit.zip")\n'
+        '        .ok_or("Starling\'s preparer is missing from the app: install it again.")?;',
+        'fn unpack_kit(dir: &Path) -> Result<(), String> {\n'
+        '    let bytes = crate::platform::asset("prepare-kit.zip")\n'
+        '        .or_else(|| std::fs::read(home().join("prepare-kit.zip")).ok())\n'
+        '        .ok_or("Rust preparer bundle is missing from the app: reinstall the launcher.")?;',
+    )
+
+    # 3. Add headless downloader/preparer coordinator in android.rs + JNI bindings in android_lib.rs.
+    android_rs = root / "crates/horizon-client/src/android.rs"
+    replace_exact(
+        android_rs,
+        'pub fn open_recovery() {\n'
+        '    with_activity(|env, activity| {\n'
+        '        env.call_method(activity, "openDiagnostics", "()V", &[])\n'
+        '            .map(drop)\n'
+        '    });\n'
+        '}',
+        'pub fn open_recovery() {\n'
+        '    with_activity(|env, activity| {\n'
+        '        env.call_method(activity, "openDiagnostics", "()V", &[])\n'
+        '            .map(drop)\n'
+        '    });\n'
+        '}\n'
+        '\n'
+        'static HEADLESS_STATE: std::sync::Mutex<Option<(String, i32, String)>> =\n'
+        '    std::sync::Mutex::new(None);\n'
+        'static HEADLESS_RUNNING: std::sync::atomic::AtomicBool =\n'
+        '    std::sync::atomic::AtomicBool::new(false);\n'
+        'static HEADLESS_CANCEL: std::sync::atomic::AtomicBool =\n'
+        '    std::sync::atomic::AtomicBool::new(false);\n'
+        '\n'
+        'fn set_headless_state(stage: &str, pct: i32, message: &str) {\n'
+        '    if let Ok(mut g) = HEADLESS_STATE.lock() {\n'
+        '        *g = Some((stage.to_owned(), pct.clamp(0, 100), message.to_owned()));\n'
+        '    }\n'
+        '}\n'
+        '\n'
+        'pub fn start_headless_prepare(private_dir: PathBuf, native_lib_dir: PathBuf, resources_dir: PathBuf) {\n'
+        '    let _ = std::fs::create_dir_all(&private_dir);\n'
+        '    unsafe {\n'
+        '        std::env::set_var("HORIZON_PRIVATE", &private_dir);\n'
+        '        std::env::set_var("HORIZON_NATIVE_LIB_DIR", &native_lib_dir);\n'
+        '        std::env::set_var("HORIZON_TELEMETRY_URL", "off");\n'
+        '        std::env::set_var("HORIZON_NO_DISCORD", "1");\n'
+        '    }\n'
+        '    logging::set_console(logcat);\n'
+        '    HEADLESS_CANCEL.store(false, std::sync::atomic::Ordering::SeqCst);\n'
+        '    if resources_dir.join("horizon-resources.json").is_file() {\n'
+        '        set_headless_state("done", 100, "Rust game files ready");\n'
+        '        return;\n'
+        '    }\n'
+        '    if HEADLESS_RUNNING.swap(true, std::sync::atomic::Ordering::SeqCst) {\n'
+        '        return;\n'
+        '    }\n'
+        '    set_headless_state("checking", 2, "Checking Rust game files...");\n'
+        '    std::thread::Builder::new()\n'
+        '        .name("nemesis-rust-prepare".into())\n'
+        '        .spawn(move || {\n'
+        '            use crate::accounts::{self, Files};\n'
+        '            use crate::preparer::{self, Stage};\n'
+        '            if !matches!(accounts::files(), Files::Ready) {\n'
+        '                accounts::download_files();\n'
+        '                loop {\n'
+        '                    if HEADLESS_CANCEL.load(std::sync::atomic::Ordering::SeqCst) {\n'
+        '                        accounts::cancel_download();\n'
+        '                        set_headless_state("cancelled", 0, "Download cancelled");\n'
+        '                        HEADLESS_RUNNING.store(false, std::sync::atomic::Ordering::SeqCst);\n'
+        '                        return;\n'
+        '                    }\n'
+        '                    match accounts::files() {\n'
+        '                        Files::Ready => break,\n'
+        '                        Files::Checking => set_headless_state("checking", 5, "Checking Rust game files..."),\n'
+        '                        Files::Downloading(p) => {\n'
+        '                            let pct = if p.bytes_total > 0 {\n'
+        '                                ((p.bytes as f64 / p.bytes_total as f64) * 60.0).round() as i32\n'
+        '                            } else if p.files_total > 0 {\n'
+        '                                ((p.files as f64 / p.files_total as f64) * 60.0).round() as i32\n'
+        '                            } else {\n'
+        '                                8\n'
+        '                            };\n'
+        '                            let mb_done = p.bytes / 1_000_000;\n'
+        '                            let mb_total = (p.bytes_total / 1_000_000).max(1);\n'
+        '                            set_headless_state(\n'
+        '                                "downloading",\n'
+        '                                pct.clamp(5, 60),\n'
+        '                                &format!("Downloading Rust files ({mb_done} / {mb_total} MB)"),\n'
+        '                            );\n'
+        '                        }\n'
+        '                        Files::Failed(err) => {\n'
+        '                            set_headless_state("failed", 0, &err);\n'
+        '                            HEADLESS_RUNNING.store(false, std::sync::atomic::Ordering::SeqCst);\n'
+        '                            return;\n'
+        '                        }\n'
+        '                        Files::Missing => {\n'
+        '                            set_headless_state("cancelled", 0, "Download cancelled");\n'
+        '                            HEADLESS_RUNNING.store(false, std::sync::atomic::Ordering::SeqCst);\n'
+        '                            return;\n'
+        '                        }\n'
+        '                    }\n'
+        '                    std::thread::sleep(std::time::Duration::from_millis(250));\n'
+        '                }\n'
+        '            }\n'
+        '            if !resources_dir.join("horizon-resources.json").is_file() {\n'
+        '                preparer::start(resources_dir.clone());\n'
+        '                loop {\n'
+        '                    if HEADLESS_CANCEL.load(std::sync::atomic::Ordering::SeqCst) {\n'
+        '                        set_headless_state("cancelled", 0, "Preparation cancelled");\n'
+        '                        HEADLESS_RUNNING.store(false, std::sync::atomic::Ordering::SeqCst);\n'
+        '                        return;\n'
+        '                    }\n'
+        '                    match preparer::stage() {\n'
+        '                        Stage::Done => {\n'
+        '                            preparer::clear();\n'
+        '                            break;\n'
+        '                        }\n'
+        '                        Stage::Java(done, total, _) => {\n'
+        '                            let pct = if total > 0 {\n'
+        '                                60 + ((done as f64 / total as f64) * 15.0).round() as i32\n'
+        '                            } else {\n'
+        '                                62\n'
+        '                            };\n'
+        '                            set_headless_state(\n'
+        '                                "java",\n'
+        '                                pct.clamp(60, 75),\n'
+        '                                &format!("Downloading Rust runtime ({}/{} MB)", done / 1_000_000, (total / 1_000_000).max(1)),\n'
+        '                            );\n'
+        '                        }\n'
+        '                        Stage::Unpacking => set_headless_state("unpacking", 78, "Unpacking Rust runtime..."),\n'
+        '                        Stage::Preparing(line) => {\n'
+        '                            let short: String = line.chars().take(64).collect();\n'
+        '                            set_headless_state("preparing", 88, &format!("Preparing Rust resources: {short}"));\n'
+        '                        }\n'
+        '                        Stage::Failed(err) => {\n'
+        '                            set_headless_state("failed", 0, &err);\n'
+        '                            HEADLESS_RUNNING.store(false, std::sync::atomic::Ordering::SeqCst);\n'
+        '                            return;\n'
+        '                        }\n'
+        '                        Stage::Idle => {\n'
+        '                            if resources_dir.join("horizon-resources.json").is_file() {\n'
+        '                                break;\n'
+        '                            }\n'
+        '                            set_headless_state("preparing", 82, "Preparing Rust resources...");\n'
+        '                        }\n'
+        '                    }\n'
+        '                    std::thread::sleep(std::time::Duration::from_millis(250));\n'
+        '                }\n'
+        '            }\n'
+        '            set_headless_state("done", 100, "Rust ready! Starting game...");\n'
+        '            HEADLESS_RUNNING.store(false, std::sync::atomic::Ordering::SeqCst);\n'
+        '        })\n'
+        '        .ok();\n'
+        '}\n'
+        '\n'
+        'pub fn poll_headless_prepare() -> String {\n'
+        '    if let Ok(g) = HEADLESS_STATE.lock()\n'
+        '        && let Some((stage, pct, msg)) = g.as_ref()\n'
+        '    {\n'
+        '        return format!("{stage}|{pct}|{}", msg.replace(\'|\', " ").replace("\\n", " "));\n'
+        '    }\n'
+        '    "idle|0|Idle".to_owned()\n'
+        '}\n'
+        '\n'
+        'pub fn cancel_headless_prepare() {\n'
+        '    HEADLESS_CANCEL.store(true, std::sync::atomic::Ordering::SeqCst);\n'
+        '    crate::accounts::cancel_download();\n'
+        '}',
+    )
+
+    android_lib_rs = root / "crates/horizon-client/src/android_lib.rs"
+    replace_exact(
+        android_lib_rs,
+        '        Err(error) => {\n'
+        '            let _ = env.throw_new("java/io/IOException", error);\n'
+        '            std::ptr::null_mut()\n'
+        '        }\n'
+        '    }\n'
+        '}',
+        '        Err(error) => {\n'
+        '            let _ = env.throw_new("java/io/IOException", error);\n'
+        '            std::ptr::null_mut()\n'
+        '        }\n'
+        '    }\n'
+        '}\n'
+        '\n'
+        '#[unsafe(no_mangle)]\n'
+        'extern "system" fn Java_io_github_juanluci_starling_RustPrepareService_nativeStartPrepare(\n'
+        '    mut env: jni::JNIEnv,\n'
+        '    _class: jni::objects::JClass,\n'
+        '    private_dir: jni::objects::JString,\n'
+        '    native_lib_dir: jni::objects::JString,\n'
+        '    resources_dir: jni::objects::JString,\n'
+        ') {\n'
+        '    let Ok(p) = env.get_string(&private_dir) else { return; };\n'
+        '    let Ok(l) = env.get_string(&native_lib_dir) else { return; };\n'
+        '    let Ok(r) = env.get_string(&resources_dir) else { return; };\n'
+        '    horizon_client::android::start_headless_prepare(\n'
+        '        String::from(p).into(),\n'
+        '        String::from(l).into(),\n'
+        '        String::from(r).into(),\n'
+        '    );\n'
+        '}\n'
+        '\n'
+        '#[unsafe(no_mangle)]\n'
+        'extern "system" fn Java_io_github_juanluci_starling_RustPrepareService_nativePollPrepare(\n'
+        '    env: jni::JNIEnv,\n'
+        '    _class: jni::objects::JClass,\n'
+        ') -> jni::sys::jstring {\n'
+        '    let status = horizon_client::android::poll_headless_prepare();\n'
+        '    env.new_string(status).map_or(std::ptr::null_mut(), |s| s.into_raw())\n'
+        '}\n'
+        '\n'
+        '#[unsafe(no_mangle)]\n'
+        'extern "system" fn Java_io_github_juanluci_starling_RustPrepareService_nativeCancelPrepare(\n'
+        '    _env: jni::JNIEnv,\n'
+        '    _class: jni::objects::JClass,\n'
+        ') {\n'
+        '    horizon_client::android::cancel_headless_prepare();\n'
+        '}',
+    )
+
 
 def main() -> None:
     parser = argparse.ArgumentParser()
@@ -500,6 +847,7 @@ def main() -> None:
     patch_updates(root)
     patch_touch_controls(root)
     patch_direct_game_mode(root)
+    patch_headless_preparer(root)
     print(f"Successfully patched Starling at {root} -> Rust {args.version} (code {args.version_code})")
 
 

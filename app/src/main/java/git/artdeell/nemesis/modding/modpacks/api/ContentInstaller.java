@@ -122,18 +122,43 @@ public class ContentInstaller {
         String hash = detail.versionHashes != null && versionIndex < detail.versionHashes.length
                 ? detail.versionHashes[versionIndex] : null;
         String fileName = fileNameOf(detail, versionIndex, url);
-        File importDir = new File(context.getCacheDir(), "rust_imports");
-        FileUtils.ensureDirectory(importDir);
-        File target = new File(importDir, fileName);
+        File gameDir = RustClientManager.getActiveGameDir(context);
         byte[] buffer = new byte[8192];
+
+        if (detail.contentType == SearchFilters.CONTENT_WORLD) {
+            File archive = new File(new File(Tools.DIR_CACHE, "worlds"), fileName);
+            try {
+                download(url, hash, archive, buffer);
+                File destination = extractWorld(archive, new File(gameDir, DIR_SAVES), fileName);
+                return DIR_SAVES + "/" + destination.getName();
+            } finally {
+                //noinspection ResultOfMethodCallIgnored
+                archive.delete();
+            }
+        }
+
+        String subDir;
+        if (detail.contentType == SearchFilters.CONTENT_RESOURCEPACK) {
+            subDir = DIR_RESOURCEPACKS;
+        } else if (detail.contentType == SearchFilters.CONTENT_SHADER) {
+            subDir = DIR_SHADERPACKS;
+        } else if ("Native Mod".equals(detail.loader) || fileName.endsWith(".hnmod")) {
+            subDir = "horizon-native-mods";
+        } else {
+            subDir = "horizon-mods";
+        }
+
+        File destination = new File(new File(gameDir, subDir), fileName);
+        FileUtils.ensureParentDirectory(destination);
         if (detail.apiSource == Constants.SOURCE_HORIZON) {
-            DownloadUtils.downloadFileMonitored(url, target, buffer,
+            DownloadUtils.downloadFileMonitored(url, destination, buffer,
                     new DownloaderProgressWrapper(R.string.content_download_downloading,
                             ProgressLayout.INSTALL_MODPACK));
             if (hash != null && !hash.isEmpty()) {
                 try {
-                    if (!hash.equalsIgnoreCase(RustClientManager.sha256(target))) {
-                        target.delete();
+                    if (!hash.equalsIgnoreCase(RustClientManager.sha256(destination))) {
+                        //noinspection ResultOfMethodCallIgnored
+                        destination.delete();
                         throw new IOException("SHA-256 verification failed for " + fileName);
                     }
                 } catch (IOException e) {
@@ -143,12 +168,9 @@ public class ContentInstaller {
                 }
             }
         } else {
-            download(url, hash, target, buffer);
+            download(url, hash, destination, buffer);
         }
-        if (!RustClientManager.sendContentToRust(context, target)) {
-            throw new IOException("Rust client could not receive " + fileName);
-        }
-        return fileName;
+        return subDir + "/" + fileName;
     }
 
     /**

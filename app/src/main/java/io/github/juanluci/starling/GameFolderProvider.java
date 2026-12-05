@@ -50,10 +50,9 @@ public final class GameFolderProvider extends DocumentsProvider {
         return getContext().getPackageName() + ".documents";
     }
 
-    /** The app's name, as the phone lists it: Starling, Starling Preview... */
+    /** The folder label in Android's Files app: always "Rust" (never "Starling"). */
     private String title() {
-        Context context = getContext();
-        return context.getApplicationInfo().loadLabel(context.getPackageManager()).toString();
+        return getContext().getString(git.artdeell.nemesis.R.string.rust_directory_label);
     }
 
     private void changed(String folderId) {

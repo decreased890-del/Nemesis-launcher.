@@ -13,7 +13,7 @@
     android:paddingBottom="10dp">
 
     <LinearLayout
-        android:layout_width="124dp"
+        android:layout_width="148dp"
         android:layout_height="match_parent"
         android:orientation="vertical">
 
@@ -36,10 +36,14 @@
 
             <TextView
                 style="@style/Nemesis.Ui.ScreenTitle"
-                android:layout_width="wrap_content"
+                android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="8dp"
-                android:text="@string/ui_settings_title" />
+                android:layout_weight="1"
+                android:ellipsize="none"
+                android:singleLine="true"
+                android:text="@string/ui_settings_title"
+                android:textSize="11.5sp" />
         </LinearLayout>
 
         <ScrollView
@@ -58,6 +62,7 @@
                 android:layout_height="wrap_content"
                 android:orientation="vertical">
 
+                <!-- Java Edition Settings Tabs -->
                 <TextView
                     android:id="@+id/settings_tab_video"
                     style="@style/Nemesis.SettingsTab"
@@ -77,12 +82,6 @@
                     android:text="@string/ui_settings_tab_java" />
 
                 <TextView
-                    android:id="@+id/settings_tab_rust"
-                    style="@style/Nemesis.SettingsTab"
-                    android:drawableStart="@drawable/ic_px_zap"
-                    android:text="@string/rust_settings_tab" />
-
-                <TextView
                     android:id="@+id/settings_tab_misc"
                     style="@style/Nemesis.SettingsTab"
                     android:drawableStart="@drawable/ic_px_sliders"
@@ -93,6 +92,42 @@
                     style="@style/Nemesis.SettingsTab"
                     android:drawableStart="@drawable/ic_px_experiment"
                     android:text="@string/ui_settings_experimental" />
+
+                <!-- Rust Edition Settings Tabs (all Starling categories + Java/Rust Controls) -->
+                <TextView
+                    android:id="@+id/settings_rust_tab_video"
+                    style="@style/Nemesis.SettingsTab"
+                    android:drawableStart="@drawable/ic_px_image_renderer"
+                    android:text="@string/ui_settings_tab_video"
+                    android:visibility="gone" />
+
+                <TextView
+                    android:id="@+id/settings_rust_tab_controls"
+                    style="@style/Nemesis.SettingsTab"
+                    android:drawableStart="@drawable/ic_px_gamepad"
+                    android:text="@string/ui_settings_tab_controls"
+                    android:visibility="gone" />
+
+                <TextView
+                    android:id="@+id/settings_rust_tab_launcher"
+                    style="@style/Nemesis.SettingsTab"
+                    android:drawableStart="@drawable/ic_px_sliders"
+                    android:text="@string/rust_settings_tab_launcher"
+                    android:visibility="gone" />
+
+                <TextView
+                    android:id="@+id/settings_rust_tab_experimental"
+                    style="@style/Nemesis.SettingsTab"
+                    android:drawableStart="@drawable/ic_px_experiment"
+                    android:text="@string/ui_settings_experimental"
+                    android:visibility="gone" />
+
+                <TextView
+                    android:id="@+id/settings_rust_tab_diagnostics"
+                    style="@style/Nemesis.SettingsTab"
+                    android:drawableStart="@drawable/ic_px_zap"
+                    android:text="@string/diagnostics_title"
+                    android:visibility="gone" />
             </LinearLayout>
         </ScrollView>
     </LinearLayout>

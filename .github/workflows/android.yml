@@ -195,6 +195,27 @@ jobs:
         run: |
           gradle :app:assembleFullPubRelease
           mv app/build/outputs/apk/full/pubRelease/app-full-pubRelease.apk out/NemesisLauncher-release.apk
+      - name: Package Rust OTA bundles
+        run: |
+          python3 - <<'PY'
+          import zipfile
+          from pathlib import Path
+          out = Path("out")
+          out.mkdir(exist_ok=True)
+          kit = Path("app/src/main/assets/prepare-kit.zip")
+          for abi in ("arm64-v8a", "armeabi-v7a", "x86_64"):
+              abi_dir = Path("app/src/main/jniLibs") / abi
+              if not abi_dir.is_dir():
+                  continue
+              zip_path = out / f"rust-ota-{abi}.zip"
+              with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+                  for so in sorted(abi_dir.glob("*.so")):
+                      zf.write(so, f"lib/{abi}/{so.name}")
+                  if kit.is_file():
+                      zf.write(kit, "prepare-kit.zip")
+              print(f"Packaged {zip_path} ({zip_path.stat().st_size} bytes)")
+          PY
+
       - name: Gen md5sums
         run: |
           md5sum out/app-debug-full.apk > out/app-debug-full.md5
@@ -219,7 +240,7 @@ jobs:
         run: |
           set -x
           gh release delete preview --yes --cleanup-tag || true
-          gh release create preview --prerelease --target "${{ github.sha }}" --title "Nemesis Launcher Preview" --notes "Nemesis Launcher build with built-in Java & Rust editions.\nBranch: ${{ github.ref_name }}\nCommit: ${{ github.sha }}" out/app-debug-full.apk out/app-debug-noruntime.apk
+          gh release create preview --prerelease --target "${{ github.sha }}" --title "Nemesis Launcher Preview" --notes "Nemesis Launcher build with built-in Java & Rust editions.\nBranch: ${{ github.ref_name }}\nCommit: ${{ github.sha }}" out/app-debug-full.apk out/app-debug-noruntime.apk out/rust-ota-*.zip
 
       - name: Release Nightly APK
         if: github.repository_owner == 'MojoLauncher' && github.ref_name == 'v3_openjdk'

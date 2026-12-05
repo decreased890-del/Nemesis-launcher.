@@ -123,6 +123,17 @@ public class StarlingActivity extends NativeActivity {
                 // The game then marks no build as made for this install: none loads.
             }
         }
+        File ota = git.artdeell.nemesis.rust.RustClientManager.findOtaHorizonLib(this);
+        if (ota != null && ota.isFile()) {
+            try {
+                Os.setenv(GAME_LIBRARY, ota.getPath(), true);
+                System.load(ota.getPath());
+                modBuild = ota;
+                return true;
+            } catch (UnsatisfiedLinkError | ErrnoException ignored) {
+                try { Os.unsetenv(GAME_LIBRARY); } catch (ErrnoException ignored2) {}
+            }
+        }
         File build = NativeMods.chosen(this, versionName());
         if (build != null) {
             try {

@@ -18,31 +18,57 @@ import git.artdeell.nemesis.R;
 import git.artdeell.nemesis.Tools;
 import git.artdeell.nemesis.backgrounds.WallpaperTheme;
 import git.artdeell.nemesis.rust.RustClientManager;
-import git.artdeell.nemesis.rust.RustSettingsFragment;
+import git.artdeell.nemesis.rust.RustSettingsControlsFragment;
+import git.artdeell.nemesis.rust.RustSettingsDiagnosticsFragment;
+import git.artdeell.nemesis.rust.RustSettingsExperimentalFragment;
+import git.artdeell.nemesis.rust.RustSettingsLauncherFragment;
+import git.artdeell.nemesis.rust.RustSettingsVideoFragment;
 
-/** The settings screen: the section list on the left, the selected section on the right. */
+/**
+ * Settings screen: displays Java settings tabs when Launch with Rust is OFF,
+ * and replaces them with Starling/Rust settings categories + Controls when ON.
+ */
 public class LauncherPreferenceFragment extends Fragment {
     public static final String TAG = "SETTINGS_FRAGMENT";
     public static final String ARG_INITIAL_TAB = "initial_tab";
-    public static final int TAB_RUST = 3;
+    public static final int TAB_RUST_VIDEO = 0;
+    public static final int TAB_RUST_CONTROLS = 1;
 
     private static final String STATE_TAB = "tab";
-    private static final int[] TAB_IDS = {
+    private static final String STATE_RUST = "rust";
+
+    private static final int[] JAVA_TAB_IDS = {
             R.id.settings_tab_video, R.id.settings_tab_controls,
-            R.id.settings_tab_java, R.id.settings_tab_rust,
-            R.id.settings_tab_misc, R.id.settings_tab_experimental
+            R.id.settings_tab_java, R.id.settings_tab_misc,
+            R.id.settings_tab_experimental
     };
-    private static final Class<?>[] TAB_CLASSES = {
+    private static final Class<?>[] JAVA_TAB_CLASSES = {
             LauncherPreferenceVideoFragment.class, LauncherPreferenceControlFragment.class,
-            LauncherPreferenceJavaFragment.class, RustSettingsFragment.class,
-            LauncherPreferenceMiscellaneousFragment.class, LauncherPreferenceExperimentalFragment.class
+            LauncherPreferenceJavaFragment.class, LauncherPreferenceMiscellaneousFragment.class,
+            LauncherPreferenceExperimentalFragment.class
     };
-    private static final String[] TAB_TAGS = {
-            "settings_video", "settings_controls", "settings_java", "settings_rust",
+    private static final String[] JAVA_TAB_TAGS = {
+            "settings_video", "settings_controls", "settings_java",
             "settings_misc", "settings_experimental"
     };
 
+    private static final int[] RUST_TAB_IDS = {
+            R.id.settings_rust_tab_video, R.id.settings_rust_tab_controls,
+            R.id.settings_rust_tab_launcher, R.id.settings_rust_tab_experimental,
+            R.id.settings_rust_tab_diagnostics
+    };
+    private static final Class<?>[] RUST_TAB_CLASSES = {
+            RustSettingsVideoFragment.class, RustSettingsControlsFragment.class,
+            RustSettingsLauncherFragment.class, RustSettingsExperimentalFragment.class,
+            RustSettingsDiagnosticsFragment.class
+    };
+    private static final String[] RUST_TAB_TAGS = {
+            "rust_settings_video", "rust_settings_controls", "rust_settings_launcher",
+            "rust_settings_experimental", "rust_settings_diagnostics"
+    };
+
     private int mTab;
+    private boolean mRustMode;
 
     @Nullable
     @Override
@@ -54,25 +80,34 @@ public class LauncherPreferenceFragment extends Fragment {
     @Override
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
+        mRustMode = RustClientManager.isRustMode(requireContext());
         if (savedInstanceState != null) {
             mTab = savedInstanceState.getInt(STATE_TAB, 0);
+            if (savedInstanceState.getBoolean(STATE_RUST, mRustMode) != mRustMode) {
+                mTab = 0;
+            }
         } else {
             Bundle args = getArguments();
             if (args != null && args.containsKey(ARG_INITIAL_TAB)) {
-                mTab = Math.max(0, Math.min(TAB_IDS.length - 1, args.getInt(ARG_INITIAL_TAB, 0)));
-            } else if (RustClientManager.isRustMode(requireContext())) {
-                mTab = TAB_RUST;
+                mTab = Math.max(0, Math.min(activeIds().length - 1, args.getInt(ARG_INITIAL_TAB, 0)));
             }
         }
 
         view.findViewById(R.id.settings_back).setOnClickListener(
                 v -> Tools.backToMainMenu(requireActivity()));
-        for (int i = 0; i < TAB_IDS.length; i++) {
+
+        for (int i = 0; i < JAVA_TAB_IDS.length; i++) {
             final int tab = i;
-            view.findViewById(TAB_IDS[i]).setOnClickListener(v -> showTab(tab));
+            view.findViewById(JAVA_TAB_IDS[i]).setOnClickListener(v -> showTab(tab));
         }
+        for (int i = 0; i < RUST_TAB_IDS.length; i++) {
+            final int tab = i;
+            view.findViewById(RUST_TAB_IDS[i]).setOnClickListener(v -> showTab(tab));
+        }
+        applyModeVisibility(view);
+
         Fragment restored = getChildFragmentManager().findFragmentById(R.id.settings_content);
-        if (restored == null) {
+        if (restored == null || tabOf(restored) < 0) {
             showTab(mTab);
         } else {
             mTab = tabOf(restored);
@@ -81,26 +116,63 @@ public class LauncherPreferenceFragment extends Fragment {
         WallpaperTheme.applyToViewTree(view, WallpaperTheme.current(requireContext()));
     }
 
-    private static int tabOf(Fragment fragment) {
-        for (int i = 0; i < TAB_CLASSES.length; i++) {
-            if (TAB_CLASSES[i].isInstance(fragment)) return i;
+    /** Switches tabs immediately if Launch with Rust changes while Settings is visible. */
+    public void refreshMode() {
+        if (!isAdded() || getView() == null) return;
+        boolean next = RustClientManager.isRustMode(requireContext());
+        if (next == mRustMode) return;
+        mRustMode = next;
+        mTab = 0;
+        applyModeVisibility(getView());
+        showTab(0);
+    }
+
+    private int[] activeIds() {
+        return mRustMode ? RUST_TAB_IDS : JAVA_TAB_IDS;
+    }
+
+    private Class<?>[] activeClasses() {
+        return mRustMode ? RUST_TAB_CLASSES : JAVA_TAB_CLASSES;
+    }
+
+    private String[] activeTags() {
+        return mRustMode ? RUST_TAB_TAGS : JAVA_TAB_TAGS;
+    }
+
+    private void applyModeVisibility(View view) {
+        for (int id : JAVA_TAB_IDS) {
+            view.findViewById(id).setVisibility(mRustMode ? View.GONE : View.VISIBLE);
         }
-        return 0;
+        for (int id : RUST_TAB_IDS) {
+            view.findViewById(id).setVisibility(mRustMode ? View.VISIBLE : View.GONE);
+        }
+    }
+
+    private int tabOf(Fragment fragment) {
+        Class<?>[] classes = activeClasses();
+        for (int i = 0; i < classes.length; i++) {
+            if (classes[i].isInstance(fragment)) return i;
+        }
+        return -1;
     }
 
     private void showTab(int tab) {
+        int[] ids = activeIds();
+        if (tab < 0 || tab >= ids.length) tab = 0;
         mTab = tab;
         FragmentManager manager = getChildFragmentManager();
         if (manager.isStateSaved()) return;
-        Fragment fragment = manager.findFragmentByTag(TAB_TAGS[tab]);
+        String[] tags = activeTags();
+        Class<?>[] classes = activeClasses();
+        Fragment fragment = manager.findFragmentByTag(tags[tab]);
         if (fragment == null) {
             try {
-                fragment = (Fragment) TAB_CLASSES[tab].newInstance();
+                fragment = (Fragment) classes[tab].newInstance();
             } catch (Exception e) {
                 throw new IllegalStateException("Unable to create the settings tab", e);
             }
         }
-        manager.beginTransaction().replace(R.id.settings_content, fragment, TAB_TAGS[tab]).commit();
+        manager.beginTransaction().replace(R.id.settings_content, fragment, tags[tab]).commit();
         updateTabs(requireView());
         requireView().post(() -> {
             if (isAdded()) {
@@ -112,8 +184,9 @@ public class LauncherPreferenceFragment extends Fragment {
     private void updateTabs(View view) {
         ColorStateList tint = ContextCompat.getColorStateList(
                 view.getContext(), R.color.ui_settings_tab_text);
-        for (int i = 0; i < TAB_IDS.length; i++) {
-            TextView tab = view.findViewById(TAB_IDS[i]);
+        int[] ids = activeIds();
+        for (int i = 0; i < ids.length; i++) {
+            TextView tab = view.findViewById(ids[i]);
             tab.setSelected(i == mTab);
             TextViewCompat.setCompoundDrawableTintList(tab, tint);
         }
@@ -123,5 +196,6 @@ public class LauncherPreferenceFragment extends Fragment {
     public void onSaveInstanceState(@NonNull Bundle outState) {
         super.onSaveInstanceState(outState);
         outState.putInt(STATE_TAB, mTab);
+        outState.putBoolean(STATE_RUST, mRustMode);
     }
 }

@@ -109,7 +109,9 @@ public class LauncherActivity extends BaseActivity {
     private Bitmap mCustomBackground;
     private String mCustomBackgroundFile;
     private View mSidebar, mWordmark, mSettingsButton, mBackgroundDim, mAccountChipTap;
-    private View mEditionToggle, mEditionJava, mEditionRust;
+    private View mLaunchWithRustPill;
+    private androidx.appcompat.widget.SwitchCompat mLaunchWithRustSwitch;
+    private boolean mUpdatingRustSwitch;
     private LiveBackgroundView mBackgroundArt;
     private ImageView mBackgroundBlur;
     private View mBackgroundScrim;
@@ -295,6 +297,7 @@ public class LauncherActivity extends BaseActivity {
         mProgressLayout.observe(ProgressLayout.DOWNLOAD_VERSION_LIST);
         mProgressLayout.observe(ProgressLayout.INSTANCE_INSTALL);
         mProgressLayout.observe(ProgressLayout.DATA_MIGRATION);
+        mProgressLayout.observe(ProgressLayout.RUST_PREPARE);
     }
 
     @Override
@@ -303,6 +306,7 @@ public class LauncherActivity extends BaseActivity {
         if (mBackgroundArt != null) mBackgroundArt.onResume();
         ContextExecutor.setActivity(this);
         InstanceInstaller.postInstallCheck(this);
+        syncRustPrepareProgress();
         // Fragments restored before the lifecycle callback was registered do not report themselves.
         Fragment current = getCurrentFragment();
         if(current != null) {
@@ -322,11 +326,15 @@ public class LauncherActivity extends BaseActivity {
     protected void onStart() {
         super.onStart();
         getSupportFragmentManager().registerFragmentLifecycleCallbacks(mFragmentCallbackListener, true);
+        android.content.IntentFilter bgFilter = new android.content.IntentFilter(BackgroundStore.ACTION_CHANGED);
+        android.content.IntentFilter prepFilter = new android.content.IntentFilter(
+                io.github.juanluci.starling.RustPrepareService.ACTION_PROGRESS);
         if(Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            registerReceiver(mBackgroundReceiver, new android.content.IntentFilter(BackgroundStore.ACTION_CHANGED),
-                    Context.RECEIVER_NOT_EXPORTED);
+            registerReceiver(mBackgroundReceiver, bgFilter, Context.RECEIVER_NOT_EXPORTED);
+            registerReceiver(mRustPrepareReceiver, prepFilter, Context.RECEIVER_NOT_EXPORTED);
         } else {
-            registerReceiver(mBackgroundReceiver, new android.content.IntentFilter(BackgroundStore.ACTION_CHANGED));
+            registerReceiver(mBackgroundReceiver, bgFilter);
+            registerReceiver(mRustPrepareReceiver, prepFilter);
         }
         mBackgroundReceiverRegistered = true;
     }
@@ -336,6 +344,7 @@ public class LauncherActivity extends BaseActivity {
         super.onStop();
         if(mBackgroundReceiverRegistered) {
             unregisterReceiver(mBackgroundReceiver);
+            unregisterReceiver(mRustPrepareReceiver);
             mBackgroundReceiverRegistered = false;
         }
     }
@@ -483,6 +492,28 @@ public class LauncherActivity extends BaseActivity {
     }
 
     private void openGameDirectory() {
+        showDirectoryChooser();
+    }
+
+    /** Lets the user choose between opening the Java Minecraft directory or the Rust directory. */
+    private void showDirectoryChooser() {
+        CharSequence[] options = {
+                getString(R.string.directory_option_java),
+                getString(R.string.directory_option_rust)
+        };
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.directory_choose_title)
+                .setItems(options, (dialog, which) -> {
+                    if (which == 0) {
+                        openJavaGameDirectory();
+                    } else {
+                        RustClientManager.openRustDirectory(this);
+                    }
+                })
+                .show();
+    }
+
+    private void openJavaGameDirectory() {
         Instance instance = Instances.loadSelectedInstance();
         if (instance == null) {
             Toast.makeText(this, R.string.no_instance, Toast.LENGTH_LONG).show();
@@ -504,6 +535,10 @@ public class LauncherActivity extends BaseActivity {
             swapNavFragment(SearchModFragment.class, SearchModFragment.TAG, modpackArguments(true));
         });
         findViewById(R.id.nav_worlds_button).setOnClickListener(v -> {
+            if (RustClientManager.isRustMode(this)) {
+                showDirectoryChooser();
+                return;
+            }
             if(getCurrentFragment() instanceof InstanceListFragment) return;
             swapNavFragment(InstanceListFragment.class, InstanceListFragment.TAG, null);
         });
@@ -552,8 +587,8 @@ public class LauncherActivity extends BaseActivity {
                 || fragment instanceof InstanceListFragment;
         int homeVisibility = isHome || modal ? View.VISIBLE : View.GONE;
         mWordmark.setVisibility(homeVisibility);
-        if(mEditionToggle != null) {
-            mEditionToggle.setVisibility(homeVisibility);
+        if(mLaunchWithRustPill != null) {
+            mLaunchWithRustPill.setVisibility(homeVisibility);
             updateEditionToggle();
         }
         mAccountSpinner.setVisibility(homeVisibility);
@@ -597,7 +632,7 @@ public class LauncherActivity extends BaseActivity {
                 findViewById(R.id.nemesis_root),
                 mBackgroundScrim,
                 mSidebar,
-                mEditionToggle,
+                mLaunchWithRustPill,
                 mSettingsButton,
                 palette);
         if (fragment != null && fragment.getView() != null) {
@@ -670,6 +705,41 @@ public class LauncherActivity extends BaseActivity {
     };
     private boolean mBackgroundReceiverRegistered;
 
+    private final android.content.BroadcastReceiver mRustPrepareReceiver = new android.content.BroadcastReceiver() {
+        @Override
+        public void onReceive(Context context, Intent intent) {
+            String status = intent.getStringExtra(io.github.juanluci.starling.RustPrepareService.EXTRA_STATUS);
+            int pct = intent.getIntExtra(io.github.juanluci.starling.RustPrepareService.EXTRA_PERCENT, 0);
+            String msg = intent.getStringExtra(io.github.juanluci.starling.RustPrepareService.EXTRA_MESSAGE);
+            if ("running".equals(status)) {
+                ProgressLayout.setTitle(ProgressLayout.RUST_PREPARE, getString(R.string.rust_preparing_title));
+                ProgressLayout.setProgress(ProgressLayout.RUST_PREPARE, pct,
+                        msg != null && !msg.isEmpty() ? msg : getString(R.string.rust_preparing_title));
+            } else {
+                ProgressLayout.clearProgress(ProgressLayout.RUST_PREPARE);
+                if ("failed".equals(status) && msg != null && !msg.isEmpty()) {
+                    Toast.makeText(LauncherActivity.this, msg, Toast.LENGTH_LONG).show();
+                }
+            }
+            Fragment current = getCurrentFragment();
+            if (current instanceof MainMenuFragment) {
+                ((MainMenuFragment) current).refreshMode();
+            }
+        }
+    };
+
+    private void syncRustPrepareProgress() {
+        if (RustClientManager.isPreparing()) {
+            String msg = RustClientManager.getPrepareMessage();
+            ProgressLayout.setTitle(ProgressLayout.RUST_PREPARE, getString(R.string.rust_preparing_title));
+            ProgressLayout.setProgress(ProgressLayout.RUST_PREPARE,
+                    RustClientManager.getPreparePercent(),
+                    !msg.isEmpty() ? msg : getString(R.string.rust_preparing_title));
+        } else {
+            ProgressLayout.clearProgress(ProgressLayout.RUST_PREPARE);
+        }
+    }
+
     /** @return true when the file is a video rather than a picture */
     private static boolean isVideo(String path) {
         String lower = path.toLowerCase(java.util.Locale.ROOT);
@@ -719,7 +789,7 @@ public class LauncherActivity extends BaseActivity {
         }
         View worldsBtn = findViewById(R.id.nav_worlds_button);
         if (worldsBtn != null) {
-            worldsBtn.setVisibility(RustClientManager.isRustMode(this) ? View.GONE : View.VISIBLE);
+            worldsBtn.setVisibility(View.VISIBLE);
         }
     }
 
@@ -739,11 +809,11 @@ public class LauncherActivity extends BaseActivity {
             params.topMargin = dp(17) + cutout.top;
             wordmark.setLayoutParams(params);
         }
-        View editionToggle = findViewById(R.id.shell_edition_toggle);
-        if (editionToggle != null) {
-            ViewGroup.MarginLayoutParams params = (ViewGroup.MarginLayoutParams) editionToggle.getLayoutParams();
+        View launchRustPill = findViewById(R.id.launch_with_rust_pill);
+        if (launchRustPill != null) {
+            ViewGroup.MarginLayoutParams params = (ViewGroup.MarginLayoutParams) launchRustPill.getLayoutParams();
             params.topMargin = dp(10) + cutout.top;
-            editionToggle.setLayoutParams(params);
+            launchRustPill.setLayoutParams(params);
         }
         View settings = findViewById(R.id.shell_settings_button);
         if (settings != null) {
@@ -780,13 +850,16 @@ public class LauncherActivity extends BaseActivity {
         }
         mSidebar = findViewById(R.id.sidebar);
         mWordmark = findViewById(R.id.nav_wordmark);
-        mEditionToggle = findViewById(R.id.shell_edition_toggle);
-        mEditionJava = findViewById(R.id.edition_java);
-        mEditionRust = findViewById(R.id.edition_rust);
-        if (mEditionJava != null && mEditionRust != null) {
-            mEditionJava.setOnClickListener(v -> selectEdition(false));
-            mEditionRust.setOnClickListener(v -> selectEdition(true));
+        mLaunchWithRustPill = findViewById(R.id.launch_with_rust_pill);
+        mLaunchWithRustSwitch = findViewById(R.id.switch_launch_with_rust);
+        if (mLaunchWithRustPill != null && mLaunchWithRustSwitch != null) {
             updateEditionToggle();
+            mLaunchWithRustPill.setOnClickListener(v -> mLaunchWithRustSwitch.toggle());
+            mLaunchWithRustSwitch.setOnCheckedChangeListener((buttonView, isChecked) -> {
+                if (!mUpdatingRustSwitch) {
+                    selectEdition(isChecked);
+                }
+            });
         }
         mSettingsButton = findViewById(R.id.shell_settings_button);
         mBackgroundArt = findViewById(R.id.background_art);
@@ -820,10 +893,6 @@ public class LauncherActivity extends BaseActivity {
         if (RustClientManager.isRustMode(this) == rustMode) return;
         RustClientManager.setRustMode(this, rustMode);
         updateEditionToggle();
-        View worldsBtn = findViewById(R.id.nav_worlds_button);
-        if (worldsBtn != null) {
-            worldsBtn.setVisibility(rustMode ? View.GONE : View.VISIBLE);
-        }
         Fragment current = getCurrentFragment();
         if (rustMode && (current instanceof InstanceListFragment
                 || current instanceof ProfileTypeSelectFragment
@@ -833,14 +902,24 @@ public class LauncherActivity extends BaseActivity {
         }
         if (current instanceof MainMenuFragment) {
             ((MainMenuFragment) current).refreshMode();
+        } else if (current instanceof SearchModFragment) {
+            ((SearchModFragment) current).refreshMode();
+        } else if (current instanceof LauncherPreferenceFragment) {
+            ((LauncherPreferenceFragment) current).refreshMode();
         }
         applyWallpaperTheme(current);
     }
 
     private void updateEditionToggle() {
         boolean rustMode = RustClientManager.isRustMode(this);
-        if (mEditionJava != null) mEditionJava.setSelected(!rustMode);
-        if (mEditionRust != null) mEditionRust.setSelected(rustMode);
+        if (mLaunchWithRustSwitch != null && mLaunchWithRustSwitch.isChecked() != rustMode) {
+            mUpdatingRustSwitch = true;
+            mLaunchWithRustSwitch.setChecked(rustMode);
+            mUpdatingRustSwitch = false;
+        }
+        if (mLaunchWithRustPill != null) {
+            mLaunchWithRustPill.setSelected(rustMode);
+        }
         applyWallpaperTheme(getCurrentFragment());
     }
 }
