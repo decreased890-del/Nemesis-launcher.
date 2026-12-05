@@ -1361,6 +1361,9 @@ def patch_unified_horizon_ui(root: Path) -> None:
     ui_rs = render_src / "ui.rs"
     replace_exact(
         ui_rs,
+        '/// Screen.renderMenuBackground: in a world the translucent dark texture,\n'
+        '/// otherwise the dirt-like menu texture, tiled at 32 pixels.\n'
+        '#[horizon_mod_api_macros::replaceable]\n'
         'pub fn menu_background(\n'
         '    batch: &mut HudBatch,\n'
         '    atlas: &HudAtlas,\n'
@@ -1432,6 +1435,9 @@ def patch_unified_horizon_ui(root: Path) -> None:
         '    crate::graphics_style::fill(batch, atlas, rect, bg);\n'
         '    crate::graphics_style::ring(batch, atlas, rect, ring);\n'
         '}\n\n'
+        '/// Screen.renderMenuBackground: in a world the translucent dark texture,\n'
+        '/// otherwise the dirt-like menu texture, tiled at 32 pixels.\n'
+        '#[horizon_mod_api_macros::replaceable]\n'
         'pub fn menu_background(\n'
         '    batch: &mut HudBatch,\n'
         '    atlas: &HudAtlas,\n'
