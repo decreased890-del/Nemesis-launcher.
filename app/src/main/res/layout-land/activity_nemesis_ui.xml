@@ -188,6 +188,47 @@
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toTopOf="parent" />
 
+    <LinearLayout
+        android:id="@+id/launch_with_rust_pill"
+        android:layout_width="wrap_content"
+        android:layout_height="32dp"
+        android:layout_marginStart="12dp"
+        android:layout_marginTop="10dp"
+        android:layout_marginEnd="8dp"
+        android:background="@drawable/bg_account_chip"
+        android:clickable="true"
+        android:elevation="3dp"
+        android:focusable="true"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="11dp"
+        android:paddingEnd="7dp"
+        app:layout_constraintEnd_toStartOf="@id/account_spinner"
+        app:layout_constraintHorizontal_bias="1"
+        app:layout_constraintStart_toEndOf="@id/nav_wordmark"
+        app:layout_constraintTop_toTopOf="parent">
+
+        <TextView
+            android:id="@+id/launch_with_rust_label"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginEnd="6dp"
+            android:fontFamily="@font/inter_semibold"
+            android:includeFontPadding="false"
+            android:maxLines="1"
+            android:text="@string/launch_with_rust"
+            android:textColor="@color/ui_text"
+            android:textSize="10.5sp" />
+
+        <androidx.appcompat.widget.SwitchCompat
+            android:id="@+id/switch_launch_with_rust"
+            style="@style/Nemesis.Ui.Toggle"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:minWidth="0dp"
+            android:minHeight="0dp" />
+    </LinearLayout>
+
     <ImageButton
         android:id="@+id/shell_settings_button"
         android:layout_width="30dp"
