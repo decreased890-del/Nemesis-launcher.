@@ -79,10 +79,23 @@ jobs:
         env:
           RUSTFLAGS: ${{ matrix.abi == 'arm64-v8a' && '-C prefer-dynamic' || '' }}
         run: |
+          set +e
           python3 packaging/android/build_apk.py \
             --abi "${{ matrix.abi }}" \
             --profile quick \
-            --export-embed-dir "${{ github.workspace }}/embed-rust"
+            --export-embed-dir "${{ github.workspace }}/embed-rust" 2>&1 | tee /tmp/rust-build.log
+          rc=${PIPESTATUS[0]}
+          set -e
+          if [ "$rc" -ne 0 ]; then
+            python3 - <<'PY'
+          from pathlib import Path
+          lines = Path("/tmp/rust-build.log").read_text(errors="replace").splitlines()
+          errs = [l for l in lines if l.startswith("error") or " --> " in l or l.startswith("build_apk:")]
+          for line in (errs[:15] if errs else lines[-15:]):
+              print(f"::error::{line}")
+          PY
+            exit "$rc"
+          fi
 
       - name: Upload embedded Rust native libs and assets
         uses: actions/upload-artifact@v4

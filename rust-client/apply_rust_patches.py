@@ -1313,8 +1313,9 @@ def patch_boot_splash(root: Path) -> None:
         '    if logs.is_empty() {\n'
         '        return;\n'
         '    }',
-        'pub fn draw_boot_log(_atlas: &HudAtlas, _batch: &mut HudBatch, _logs: &[String]) {\n'
+        'pub fn draw_boot_log(atlas: &HudAtlas, batch: &mut HudBatch, logs: &[String]) {\n'
         '    if true {\n'
+        '        let _ = (atlas, batch, logs);\n'
         '        return;\n'
         '    }',
     )
@@ -1347,8 +1348,9 @@ def patch_boot_splash(root: Path) -> None:
         '    if logs.is_empty() {\n'
         '        return;\n'
         '    }',
-        'pub fn draw_boot_log(_atlas: &HudAtlas, _batch: &mut HudBatch, _logs: &[String]) {\n'
+        'pub fn draw_boot_log(atlas: &HudAtlas, batch: &mut HudBatch, logs: &[String]) {\n'
         '    if true {\n'
+        '        let _ = (atlas, batch, logs);\n'
         '        return;\n'
         '    }',
     )
