@@ -220,12 +220,8 @@ public class InstanceManageFragment extends Fragment {
         mTitleView.setText(name != null ? name : (ver != null ? ver : "Instance"));
         mSubtitleView.setText((ver != null ? ver : "Unknown") + " · " + mDetectedLoader);
 
-        File iconFile = mInstance.getInstanceIconLocation();
-        if (iconFile != null && iconFile.canRead()) {
-            mIconView.setImageBitmap(BitmapFactory.decodeFile(iconFile.getAbsolutePath()));
-        } else {
-            mIconView.setImageResource(R.drawable.ic_nemesis_mark);
-        }
+        mIconView.setImageDrawable(
+                git.artdeell.nemesis.instances.InstanceIconProvider.fetchInstanceIcon(getResources(), mInstance));
 
         String key = mInstance.getInstanceRoot() != null ? mInstance.getInstanceRoot().getName() : "default";
         long ms = GameBoosterEngine.getPlaytimeMs(requireContext(), key);
@@ -401,10 +397,8 @@ public class InstanceManageFragment extends Fragment {
                 advBtn.setLayoutParams(lp);
                 advBtn.setOnClickListener(v -> {
                     Instances.setSelectedInstance(mInstance);
-                    Bundle b = new Bundle();
-                    b.putBoolean(InstanceEditorFragment.BUNDLE_CREATE_MODE, false);
                     Tools.swapFragment(requireActivity(), InstanceEditorFragment.class,
-                            InstanceEditorFragment.TAG, b);
+                            InstanceEditorFragment.TAG, null);
                 });
                 btnRow.addView(advBtn);
 
@@ -427,10 +421,8 @@ public class InstanceManageFragment extends Fragment {
                 Button editLoaderBtn = makeActionButton("Change Version / Update Modloader", true);
                 editLoaderBtn.setOnClickListener(v -> {
                     Instances.setSelectedInstance(mInstance);
-                    Bundle b = new Bundle();
-                    b.putBoolean(InstanceEditorFragment.BUNDLE_CREATE_MODE, false);
                     Tools.swapFragment(requireActivity(), InstanceEditorFragment.class,
-                            InstanceEditorFragment.TAG, b);
+                            InstanceEditorFragment.TAG, null);
                 });
                 mDetailContainer.addView(editLoaderBtn);
                 break;

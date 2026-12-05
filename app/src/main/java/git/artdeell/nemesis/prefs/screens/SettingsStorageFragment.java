@@ -24,7 +24,7 @@ public class SettingsStorageFragment extends SettingsBaseGlassFragment {
 
         Runnable calc = () -> NemesisApplication.sExecutorService.execute(() -> {
             String s1 = fmt(dirSize(new File(Tools.DIR_GAME_HOME, "instances"), 0));
-            File rDir = RustClientManager.getSharedRustDirectory(requireContext());
+            File rDir = RustClientManager.sharedRustFolder(requireContext());
             String s2 = fmt(dirSize(rDir, 0));
             String s3 = fmt(dirSize(Tools.DIR_CACHE, 0));
             Tools.runOnUiThread(() -> {

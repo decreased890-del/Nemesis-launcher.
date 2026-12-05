@@ -157,10 +157,8 @@ public class SmartInstallDialogFragment extends DialogFragment {
         String authorStr = mItem.author != null && !mItem.author.isEmpty() ? mItem.author : "Content";
         sub.setText(loaderStr + " · " + authorStr);
         if (mItem.imageUrl != null && !mItem.imageUrl.isEmpty()) {
-            mIconCache.getImage(new git.artdeell.nemesis.modding.modpacks.imagecache.ImageReceiver() {
-                @Override public void setImage(android.graphics.Bitmap bitmap) {
-                    if (isAdded() && bitmap != null) icon.setImageBitmap(bitmap);
-                }
+            mIconCache.getImage(bitmap -> {
+                if (isAdded() && bitmap != null) icon.setImageBitmap(bitmap);
             }, "smart-" + mItem.id, mItem.imageUrl);
         }
 

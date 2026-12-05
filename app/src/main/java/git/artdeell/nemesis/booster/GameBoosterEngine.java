@@ -25,7 +25,6 @@ import java.util.Locale;
 import java.util.Map;
 
 import git.artdeell.nemesis.Tools;
-import git.artdeell.nemesis.modding.modpacks.imagecache.ImageReceiver;
 import git.artdeell.nemesis.prefs.LauncherPreferences;
 
 /**
@@ -227,9 +226,6 @@ public final class GameBoosterEngine {
      */
     public static int[] purgeRam(@NonNull Context context) {
         MemoryStats before = readMemoryStats(context);
-        try {
-            ImageReceiver.clearCache();
-        } catch (Throwable ignored) {}
         // Clean stale temp downloads older than 2 hours in cache
         try {
             if (Tools.DIR_CACHE != null && Tools.DIR_CACHE.isDirectory()) {

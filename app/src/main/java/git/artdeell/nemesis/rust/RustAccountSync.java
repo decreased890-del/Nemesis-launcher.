@@ -84,7 +84,7 @@ public final class RustAccountSync {
             }
 
             // Shared Rust game home
-            File rustDir = RustClientManager.getSharedRustDirectory(context);
+            File rustDir = RustClientManager.sharedRustFolder(context);
             if (rustDir != null && (rustDir.exists() || rustDir.mkdirs())) {
                 writeAtomic(new File(rustDir, SYNC_FILE_NAME), payload);
             }

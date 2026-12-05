@@ -236,11 +236,11 @@ public final class JavaControlsConverter {
 
     private static JSONObject buildJoystickPlacement(
             ControlJoystickData joystick, int screenW, int screenH, float buttonScale) {
-        float origW = joystick.width;
-        float origH = joystick.height;
+        float origWPx = joystick.getWidth();
+        float origHPx = joystick.getHeight();
         try {
-            joystick.width = origW * buttonScale;
-            joystick.height = origH * buttonScale;
+            joystick.setWidth(origWPx * buttonScale);
+            joystick.setHeight(origHPx * buttonScale);
             float widthPx = Math.max(36f, joystick.getWidth());
             float heightPx = Math.max(36f, joystick.getHeight());
             float xPx = joystick.dynamicX != null && !joystick.dynamicX.isEmpty()
@@ -265,8 +265,8 @@ public final class JavaControlsConverter {
         } catch (Throwable t) {
             return null;
         } finally {
-            joystick.width = origW;
-            joystick.height = origH;
+            joystick.setWidth(origWPx);
+            joystick.setHeight(origHPx);
         }
     }
 
@@ -295,8 +295,8 @@ public final class JavaControlsConverter {
 
     private static JSONObject convertButton(
             ControlData data, int screenW, int screenH, float buttonScale) {
-        float origW = data.width;
-        float origH = data.height;
+        float origWPx = data.getWidth();
+        float origHPx = data.getHeight();
         try {
             List<String> tokens = new ArrayList<>(3);
             if (data.keycodes != null) {
@@ -311,8 +311,8 @@ public final class JavaControlsConverter {
             if (tokens.isEmpty()) return null;
 
             // Scale width/height BEFORE evaluating insertDynamicPos, matching Java ControlInterface 1:1
-            data.width = origW * buttonScale;
-            data.height = origH * buttonScale;
+            data.setWidth(origWPx * buttonScale);
+            data.setHeight(origHPx * buttonScale);
             float widthPx = Math.max(16f, data.getWidth());
             float heightPx = Math.max(16f, data.getHeight());
             float xPx;
@@ -393,8 +393,8 @@ public final class JavaControlsConverter {
         } catch (Throwable t) {
             return null;
         } finally {
-            data.width = origW;
-            data.height = origH;
+            data.setWidth(origWPx);
+            data.setHeight(origHPx);
         }
     }
 
