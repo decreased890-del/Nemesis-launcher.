@@ -420,8 +420,7 @@ public final class WallpaperTheme {
             if (root instanceof TextView) {
                 ((TextView) root).setTextColor(palette.onAccent);
             }
-        } else if (id == R.id.boost_status_pill
-                || id == R.id.inst_playtime_chip
+        } else if (id == R.id.inst_playtime_chip
                 || "theme_status_pill".equals(tag)) {
             root.setBackground(makeChipDrawable(context, palette, true, 100f));
             if (root instanceof TextView) {
