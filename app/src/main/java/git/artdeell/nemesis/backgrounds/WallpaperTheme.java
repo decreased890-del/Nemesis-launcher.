@@ -411,11 +411,28 @@ public final class WallpaperTheme {
                 || id == R.id.vprof_editor_save_button
                 || id == R.id.mineButton_import_local_modpack
                 || id == R.id.instance_card_play
+                || id == R.id.inst_play_btn
+                || id == R.id.inst_add_btn
+                || id == R.id.onboard_continue_btn
                 || "theme_primary_btn".equals(tag)) {
             float radius = id == R.id.play_button ? 10f : 7f;
             root.setBackground(makePrimaryButtonDrawable(context, palette, radius));
             if (root instanceof TextView) {
                 ((TextView) root).setTextColor(palette.onAccent);
+            }
+        } else if (id == R.id.boost_status_pill
+                || id == R.id.inst_playtime_chip
+                || "theme_status_pill".equals(tag)) {
+            root.setBackground(makeChipDrawable(context, palette, true, 100f));
+            if (root instanceof TextView) {
+                ((TextView) root).setTextColor(palette.accentLight);
+            } else if (root instanceof ViewGroup) {
+                ViewGroup g = (ViewGroup) root;
+                for (int i = 0; i < g.getChildCount(); i++) {
+                    View ch = g.getChildAt(i);
+                    if (ch instanceof TextView) ((TextView) ch).setTextColor(0xFFFFFFFF);
+                    else if (ch instanceof ImageView) ((ImageView) ch).setImageTintList(ColorStateList.valueOf(palette.accentLight));
+                }
             }
         } else if (id == R.id.instance_list_create) {
             root.setBackground(makeCircleAccentDrawable(palette));
@@ -424,6 +441,7 @@ public final class WallpaperTheme {
             }
         } else if (id == R.id.home_instance_button
                 || id == R.id.home_instance_settings_button
+                || id == R.id.inst_back_btn
                 || id == R.id.settings_controls_edit
                 || id == R.id.skins_import
                 || id == R.id.mod_detail_download
@@ -459,6 +477,7 @@ public final class WallpaperTheme {
                 || id == R.id.settings_tabs_box
                 || id == R.id.instance_list_panel
                 || id == R.id.modpack_versions_list
+                || id == R.id.inst_header
                 || "dark_box".equals(tag)) {
             float radius = (id == R.id.sidebar) ? 14f : 10f;
             root.setBackground(makeBoxDrawable(context, palette, radius));
@@ -468,9 +487,14 @@ public final class WallpaperTheme {
             root.setBackground(root.isSelected()
                     ? makeSelectedCardDrawable(context, palette, 10f)
                     : makeBoxDrawable(context, palette, 10f));
+        } else if ("theme_preset_card".equals(tag)) {
+            root.setBackground(root.isSelected()
+                    ? makeSelectedCardDrawable(context, palette, 9f)
+                    : makeBoxDrawable(context, palette, 9f));
         } else if (id == R.id.skins_search
                 || id == R.id.backgrounds_search
                 || id == R.id.modpack_versions_search
+                || id == R.id.inst_search_input
                 || "theme_search".equals(tag)) {
             root.setBackground(makeWellDrawable(context, palette, 8f));
         } else if (id == R.id.search_mod_dropdown_version
@@ -537,6 +561,15 @@ public final class WallpaperTheme {
                 || id == R.id.modpack_versions_segment_release
                 || id == R.id.modpack_versions_segment_beta
                 || id == R.id.modpack_versions_segment_alpha
+                || id == R.id.inst_tab_mods
+                || id == R.id.inst_tab_resourcepacks
+                || id == R.id.inst_tab_shaderpacks
+                || id == R.id.inst_tab_worlds
+                || id == R.id.inst_tab_settings
+                || id == R.id.inst_tab_loader
+                || id == R.id.inst_tab_logs
+                || id == R.id.inst_tab_files
+                || id == R.id.inst_tab_playtime
                 || "theme_tab".equals(tag)) {
             if (root instanceof TextView) {
                 TextView tv = (TextView) root;

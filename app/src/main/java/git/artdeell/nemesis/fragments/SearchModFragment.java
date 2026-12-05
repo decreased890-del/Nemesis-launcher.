@@ -247,7 +247,8 @@ public class SearchModFragment extends Fragment implements ModItemAdapter.Search
             final int type = TAB_TYPES[i];
             View tab = view.findViewById(TAB_IDS[i]);
             tab.setOnClickListener(v -> selectContentType(type, true));
-            if (mSearchFilters.rustMode && type == SearchFilters.CONTENT_MODPACK) {
+            if (mSearchFilters.rustMode
+                    && (type == SearchFilters.CONTENT_MODPACK || type == SearchFilters.CONTENT_WORLD)) {
                 tab.setVisibility(View.GONE);
             }
         }
@@ -322,21 +323,23 @@ public class SearchModFragment extends Fragment implements ModItemAdapter.Search
             if (TAB_TYPES[i] == contentType) hint = TAB_HINTS[i];
         }
         mSearchEditText.setHint(hint);
-        boolean rustResourceOnly = mSearchFilters.rustMode
-                && mSearchFilters.contentType == SearchFilters.CONTENT_RESOURCEPACK;
+        boolean rustHorizonOnly = mSearchFilters.rustMode
+                && (mSearchFilters.contentType == SearchFilters.CONTENT_MOD
+                        || mSearchFilters.contentType == SearchFilters.CONTENT_SHADER
+                        || mSearchFilters.contentType == SearchFilters.CONTENT_RESOURCEPACK);
         if (mChipCurseforge instanceof TextView) {
             ((TextView) mChipCurseforge).setText(
                     mSearchFilters.rustMode ? R.string.search_mod_chip_horizon : R.string.ui_chip_curseforge);
         }
-        mChipAll.setVisibility(rustResourceOnly ? View.GONE : View.VISIBLE);
-        mChipModrinth.setVisibility(rustResourceOnly ? View.GONE : View.VISIBLE);
-        mChipCurseforge.setVisibility(rustResourceOnly ? View.GONE : View.VISIBLE);
-        if (rustResourceOnly) {
+        mChipAll.setVisibility(rustHorizonOnly ? View.GONE : View.VISIBLE);
+        mChipModrinth.setVisibility(rustHorizonOnly ? View.GONE : View.VISIBLE);
+        mChipCurseforge.setVisibility(rustHorizonOnly ? View.GONE : View.VISIBLE);
+        if (rustHorizonOnly) {
             mSource = ModItemAdapter.SOURCE_ALL;
             mModItemAdapter.setSourceFilter(ModItemAdapter.SOURCE_ALL);
         }
-        mVersionDropdown.setVisibility(View.VISIBLE);
-        mLoaderDropdown.setVisibility(mSearchFilters.usesLoader() ? View.VISIBLE : View.GONE);
+        mVersionDropdown.setVisibility(mSearchFilters.rustMode ? View.GONE : View.VISIBLE);
+        mLoaderDropdown.setVisibility(!mSearchFilters.rustMode && mSearchFilters.usesLoader() ? View.VISIBLE : View.GONE);
         updateDropdownLabels();
 
         boolean modrinthAvailable = contentType != SearchFilters.CONTENT_WORLD;
@@ -365,8 +368,12 @@ public class SearchModFragment extends Fragment implements ModItemAdapter.Search
         if (modpackTab != null) {
             modpackTab.setVisibility(rustMode ? View.GONE : View.VISIBLE);
         }
+        View worldTab = requireView().findViewById(R.id.search_mod_tab_world);
+        if (worldTab != null) {
+            worldTab.setVisibility(rustMode ? View.GONE : View.VISIBLE);
+        }
         int nextType = mSearchFilters.contentType;
-        if (rustMode && nextType == SearchFilters.CONTENT_MODPACK) {
+        if (rustMode && (nextType == SearchFilters.CONTENT_MODPACK || nextType == SearchFilters.CONTENT_WORLD)) {
             nextType = SearchFilters.CONTENT_MOD;
         }
         selectContentType(nextType, true);

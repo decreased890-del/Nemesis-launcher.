@@ -107,7 +107,8 @@
             android:background="@drawable/bg_glass_modal"
             android:overScrollMode="never"
             android:padding="7dp"
-            android:scrollbars="none">
+            android:scrollbars="none"
+            android:tag="dark_box">
 
             <LinearLayout
                 android:id="@+id/inst_tabs_container"
@@ -274,7 +275,8 @@
             android:layout_weight="1"
             android:background="@drawable/bg_glass_modal"
             android:orientation="vertical"
-            android:padding="12dp">
+            android:padding="12dp"
+            android:tag="dark_box">
 
             <!-- Toolbar for Mods / Resource Packs / Shader Packs / Worlds -->
             <LinearLayout

@@ -412,6 +412,7 @@ def patch_touch_controls(root: Path) -> None:
         '            control_style: ControlStyle::GoyControl,\n'
         '            mode: Mode::Crosshair,\n'
         '            split_controls: true,\n'
+        '            avoid_cutout: false,\n'
         '            virtual_mouse_enabled: true,\n'
         '            preset_id: default_profile_name(),\n'
         '            active_profile: default_profile_name(),\n'
@@ -500,33 +501,79 @@ def patch_touch_controls(root: Path) -> None:
         '            }\n'
         '        };\n'
         '        vec![\n'
-        '            // Top-left bar: Debug, Chat, Keyboard, Tab, and 3rd under Debug\n'
-        '            make("Debug", "key.keyboard.f3", 0.065, 0.06, 0.075, 2.2, 0.9, false, false, false),\n'
-        '            make("Chat", "key.keyboard.t", 0.165, 0.06, 0.075, 2.2, 0.9, false, false, false),\n'
-        '            make("Key", "mouse.keyboard", 0.265, 0.06, 0.075, 2.2, 0.9, false, false, true),\n'
-        '            make("Tab", "key.keyboard.tab", 0.365, 0.06, 0.075, 2.2, 0.9, false, false, false),\n'
-        '            make("3rd", "key.keyboard.f5", 0.065, 0.15, 0.075, 2.2, 0.9, false, false, false),\n'
+        '            // Top-left bar: Debug, Chat, Keyboard, Tab, and 3rd under Debug (spaced cleanly)\n'
+        '            make("Debug", "key.keyboard.f3", 0.085, 0.065, 0.072, 2.2, 0.9, false, false, false),\n'
+        '            make("Chat", "key.keyboard.t", 0.195, 0.065, 0.072, 2.2, 0.9, false, false, false),\n'
+        '            make("Key", "mouse.keyboard", 0.305, 0.065, 0.072, 2.2, 0.9, false, false, true),\n'
+        '            make("Tab", "key.keyboard.tab", 0.415, 0.065, 0.072, 2.2, 0.9, false, false, false),\n'
+        '            make("3rd", "key.keyboard.f5", 0.085, 0.165, 0.072, 2.2, 0.9, false, false, false),\n'
         '            // Top-right virtual mouse toggle\n'
-        '            make("Mouse", "mouse.virtual.toggle", 0.935, 0.06, 0.075, 2.2, 0.9, false, false, true),\n'
+        '            make("Mouse", "mouse.virtual.toggle", 0.925, 0.065, 0.072, 2.2, 0.9, false, false, true),\n'
         '            // Left-side PRI / SEC above the D-pad\n'
-        '            make("PRI", "key.mouse.left", 0.06, 0.50, 0.125, 1.0, 1.0, true, false, true),\n'
-        '            make("SEC", "key.mouse.right", 0.20, 0.50, 0.125, 1.0, 1.0, true, false, true),\n'
-        '            // Bottom-left D-pad cross (W/A/S/D) + toggle Sneak + ESC (GUI slot) + Inv\n'
-        '            make("W", "key.keyboard.w", 0.13, 0.64, 0.125, 1.0, 1.0, false, false, false),\n'
-        '            make("A", "key.keyboard.a", 0.06, 0.78, 0.125, 1.0, 1.0, false, false, false),\n'
-        '            make("Sneak", "key.keyboard.left.shift", 0.13, 0.78, 0.125, 1.0, 1.0, false, true, false),\n'
-        '            make("D", "key.keyboard.d", 0.20, 0.78, 0.125, 1.0, 1.0, false, false, false),\n'
-        '            make("ESC", "key.keyboard.escape", 0.06, 0.92, 0.125, 1.0, 1.0, false, false, true),\n'
-        '            make("S", "key.keyboard.s", 0.13, 0.92, 0.125, 1.0, 1.0, false, false, false),\n'
-        '            make("Inv", "key.keyboard.e", 0.20, 0.92, 0.125, 1.0, 1.0, false, false, true),\n'
+        '            make("PRI", "key.mouse.left", 0.075, 0.48, 0.115, 1.0, 1.0, true, false, true),\n'
+        '            make("SEC", "key.mouse.right", 0.225, 0.48, 0.115, 1.0, 1.0, true, false, true),\n'
+        '            // Bottom-left D-pad cross (W/A/S/D) + toggle Sneak + ESC + Inv\n'
+        '            make("W", "key.keyboard.w", 0.150, 0.625, 0.115, 1.0, 1.0, false, false, false),\n'
+        '            make("A", "key.keyboard.a", 0.075, 0.770, 0.115, 1.0, 1.0, false, false, false),\n'
+        '            make("Sneak", "key.keyboard.left.shift", 0.150, 0.770, 0.115, 1.0, 1.0, false, true, false),\n'
+        '            make("D", "key.keyboard.d", 0.225, 0.770, 0.115, 1.0, 1.0, false, false, false),\n'
+        '            make("ESC", "key.keyboard.escape", 0.075, 0.915, 0.115, 1.0, 1.0, false, false, true),\n'
+        '            make("S", "key.keyboard.s", 0.150, 0.915, 0.115, 1.0, 1.0, false, false, false),\n'
+        '            make("Inv", "key.keyboard.e", 0.225, 0.915, 0.115, 1.0, 1.0, false, false, true),\n'
         '            // Bottom-right Jump\n'
-        '            make("Jump", "key.keyboard.space", 0.87, 0.78, 0.135, 1.0, 1.0, false, false, false),\n'
+        '            make("Jump", "key.keyboard.space", 0.875, 0.780, 0.130, 1.0, 1.0, false, false, false),\n'
         '        ]\n'
         '    }\n\n'
         '    pub fn default_goy_buttons() -> Vec<super::CustomButton> {',
     )
 
-    # 3. Ensure ha_launcher initializes fresh horizon-touch.json with default_goycontrol()
+    # 3. Never render or enable the virtual mouse cursor during 3D gameplay (!pad_in_menu()).
+    replace_exact(
+        mc_rs,
+        '        if self.mobile.ui.virtual_mouse {\n'
+        '            let [x, y] = self.interface_origin();',
+        '        if self.mobile.ui.virtual_mouse && self.pad_in_menu() {\n'
+        '            let [x, y] = self.interface_origin();',
+    )
+    replace_exact(
+        mc_rs,
+        '                } else {\n'
+        '                    self.mobile.ui.goy_in_game_mouse ^= true;\n'
+        '                    self.mobile.ui.menu_direct_pointer = !self.mobile.ui.goy_in_game_mouse;\n'
+        '                }',
+        '                } else {\n'
+        '                    self.mobile.ui.goy_in_game_mouse = false;\n'
+        '                    self.mobile.ui.menu_direct_pointer = true;\n'
+        '                }',
+    )
+    replace_exact(
+        mc_rs,
+        '    pub(super) fn android_sync_pointer(&mut self) {\n'
+        '        self.mobile.ui.pointer_off = !self.mobile.controls.settings.virtual_mouse_enabled;\n'
+        '        let in_menu = self.pad_in_menu();',
+        '    pub(super) fn android_sync_pointer(&mut self) {\n'
+        '        self.mobile.ui.pointer_off = !self.mobile.controls.settings.virtual_mouse_enabled;\n'
+        '        let in_menu = self.pad_in_menu();\n'
+        '        if !in_menu {\n'
+        '            self.mobile.ui.goy_in_game_mouse = false;\n'
+        '        }',
+    )
+    replace_exact(
+        ctrl_ui_rs,
+        '        if in_menu {\n'
+        '            return true;\n'
+        '        }\n'
+        '        // Gameplay requires an explicit press too. Losing capture or hiding the HUD\n'
+        '        // must never resurrect a menu cursor.\n'
+        '        self.goy_in_game_mouse',
+        '        if !in_menu {\n'
+        '            self.goy_in_game_mouse = false;\n'
+        '            return false;\n'
+        '        }\n'
+        '        true',
+    )
+
+    # 4. Ensure ha_launcher initializes fresh horizon-touch.json with default_goycontrol()
     launcher_rs = root / "crates/horizon-client/src/ha_launcher/launcher.rs"
     replace_exact(
         launcher_rs,
@@ -2248,33 +2295,215 @@ def patch_starling_catalog(root: Path) -> None:
         '                .collect())\n'
         '        }',
         '        Shelf::Mods => {\n'
-        '            // Combine Horizon native/content mods with Modrinth Java mods (auto-ported by Starling).\n'
-        '            let mut reg_query = Query::new(text, Kind::Mod);\n'
-        '            reg_query.limit = usize::MAX;\n'
-        '            let own: Vec<Project> = Registry\n'
-        '                .search(&reg_query)\n'
-        '                .unwrap_or_default()\n'
+        '            // Strictly Starling\'s own Horizon/Rust mod registry (no Modrinth/CurseForge mixing).\n'
+        '            let mut query = Query::new(text, Kind::Mod);\n'
+        '            query.limit = usize::MAX;\n'
+        '            Ok(Registry\n'
+        '                .search(&query)?\n'
         '                .into_iter()\n'
         '                .filter(|p| p.support().installable())\n'
         '                .filter(|p| NATIVE_MODS_BUILD || !is_native_mod(p))\n'
         '                .filter(|p| !hidden_native_mod(p))\n'
-        '                .collect();\n'
-        '            let mut page: Vec<Project> = own.iter().skip(offset).take(limit).cloned().collect();\n'
-        '            if page.len() < limit {\n'
-        '                let rest = limit - page.len();\n'
-        '                let past = offset.saturating_sub(own.len());\n'
-        '                let mut mr_query = Query::new(text, Kind::Mod);\n'
-        '                mr_query.everything = everything;\n'
-        '                mr_query.offset = past;\n'
-        '                mr_query.limit = rest;\n'
-        '                match Modrinth.search(&mr_query) {\n'
-        '                    Ok(mr) => page.extend(mr),\n'
-        '                    Err(e) if own.is_empty() => return Err(e),\n'
-        '                    Err(_) => {}\n'
-        '                }\n'
-        '            }\n'
-        '            Ok(page)\n'
+        '                .skip(offset)\n'
+        '                .take(limit)\n'
+        '                .collect())\n'
         '        }',
+    )
+
+
+def patch_wavy_capes_and_elyby_cape(root: Path) -> None:
+    # 1. Sync in-launcher equipped cape (`nemesis-cape.png`) cleanly into Starling's wardrobe
+    #    for Ely.by, Offline, and Microsoft accounts without forcing an external browser.
+    wardrobe_rs = root / "crates/horizon-client/src/game/starling/own_skin/wardrobe.rs"
+    replace_exact(
+        wardrobe_rs,
+        '        let choice = CapeChoice::load(&Self::player_dir(), key.as_deref()).unwrap_or_default();\n'
+        '        let image = Self::cape_image(&choice).ok().flatten();',
+        '        let mut choice = CapeChoice::load(&Self::player_dir(), key.as_deref()).unwrap_or_default();\n'
+        '        if matches!(choice, CapeChoice::Account)\n'
+        '            && Self::player_dir().join("nemesis-cape.png").is_file()\n'
+        '        {\n'
+        '            choice = CapeChoice::Local("nemesis-cape".to_string());\n'
+        '        }\n'
+        '        let image = Self::cape_image(&choice).ok().flatten();',
+    )
+    replace_exact(
+        wardrobe_rs,
+        '    fn cape_image(choice: &CapeChoice) -> Result<Option<Vec<u8>>, String> {\n'
+        '        let CapeChoice::Local(id) = choice else {\n'
+        '            return Ok(None);\n'
+        '        };\n'
+        '        let path = Library::image(&Self::wardrobe_root(), id)?;\n'
+        '        Self::decode_cape(&path).map(Some)\n'
+        '    }',
+        '    fn cape_image(choice: &CapeChoice) -> Result<Option<Vec<u8>>, String> {\n'
+        '        let CapeChoice::Local(id) = choice else {\n'
+        '            return Ok(None);\n'
+        '        };\n'
+        '        let launcher_cape = Self::player_dir().join("nemesis-cape.png");\n'
+        '        if id == "nemesis-cape" && launcher_cape.is_file() {\n'
+        '            return Self::decode_cape(&launcher_cape).map(Some);\n'
+        '        }\n'
+        '        let path = Library::image(&Self::wardrobe_root(), id)?;\n'
+        '        Self::decode_cape(&path).map(Some)\n'
+        '    }',
+    )
+
+    # 2. Built-in 16-slice Wavy Cape physics mod in mobs/render.rs + config flag synced from launcher.
+    render_rs = root / "crates/horizon-client/src/mobs/render.rs"
+    replace_exact(
+        render_rs,
+        '#[allow(clippy::too_many_arguments)]\n'
+        'pub fn cape(\n'
+        '    m: &Mob,\n'
+        '    alpha: f32,\n'
+        '    base: glam::Mat4,\n'
+        '    uv: [f32; 4],\n'
+        '    light: u32,\n'
+        '    data: &MobData,\n'
+        '    out: &mut Vec<Vertex>,\n'
+        ') {',
+        'pub static WAVY_CAPES_ENABLED: std::sync::atomic::AtomicBool =\n'
+        '    std::sync::atomic::AtomicBool::new(true);\n\n'
+        '#[allow(clippy::too_many_arguments)]\n'
+        'pub fn cape(\n'
+        '    m: &Mob,\n'
+        '    alpha: f32,\n'
+        '    base: glam::Mat4,\n'
+        '    uv: [f32; 4],\n'
+        '    light: u32,\n'
+        '    data: &MobData,\n'
+        '    out: &mut Vec<Vertex>,\n'
+        ') {',
+    )
+    replace_exact(
+        render_rs,
+        '    // RenderTypes.entitySolid with OverlayTexture.NO_OVERLAY.\n'
+        '    draw(model, base, &poses, uv, 0xFFFF_FFFF, light, 0, out);\n'
+        '}',
+        '    // RenderTypes.entitySolid with OverlayTexture.NO_OVERLAY.\n'
+        '    if !WAVY_CAPES_ENABLED.load(std::sync::atomic::Ordering::Relaxed) {\n'
+        '        draw(model, base, &poses, uv, 0xFFFF_FFFF, light, 0, out);\n'
+        '        return;\n'
+        '    }\n'
+        '    draw_wavy_cape(model, base, &poses, uv, light, m.age + alpha, flap + lean * 0.35, out);\n'
+        '}\n\n'
+        'fn draw_wavy_cape(\n'
+        '    model: &Part,\n'
+        '    base: glam::Mat4,\n'
+        '    poses: &Poses,\n'
+        '    uv: [f32; 4],\n'
+        '    light: u32,\n'
+        '    time: f32,\n'
+        '    wind: f32,\n'
+        '    out: &mut Vec<Vertex>,\n'
+        ') {\n'
+        '    let root_p = poses.pose(model);\n'
+        '    let root_m = posed(base, root_p);\n'
+        '    let root_normals = ModelNormals::new(base).part(root_p);\n'
+        '    let cape_part = model.children.iter().find(|c| c.name == "cape").unwrap_or(model);\n'
+        '    let p = poses.pose(cape_part);\n'
+        '    if poses.is_hidden(cape_part) || (p[6] == 0.0 && p[7] == 0.0 && p[8] == 0.0) {\n'
+        '        return;\n'
+        '    }\n'
+        '    let m = if std::ptr::eq(cape_part, model) { root_m } else { posed(root_m, p) };\n'
+        '    let normals = if std::ptr::eq(cape_part, model) { root_normals } else { root_normals.part(p) };\n'
+        '    let (mut y_min, mut y_max) = (f32::INFINITY, f32::NEG_INFINITY);\n'
+        '    for poly in &cape_part.polygons {\n'
+        '        for v in poly.vertices {\n'
+        '            y_min = y_min.min(v[1]);\n'
+        '            y_max = y_max.max(v[1]);\n'
+        '        }\n'
+        '    }\n'
+        '    let height = (y_max - y_min).max(1.0);\n'
+        '    let phase = time * 0.22;\n'
+        '    let amp = 0.55 + (wind.max(0.0).min(36.0)) * 0.045;\n'
+        '    let wave_z = |t: f32| -> f32 {\n'
+        '        let flex = t * t.sqrt();\n'
+        '        flex * ((phase - t * 3.8).sin() * amp + 0.35 * (phase * 1.45 - t * 5.2).sin())\n'
+        '    };\n'
+        '    let wave_y = |t: f32| -> f32 {\n'
+        '        -0.18 * t * t * (phase - t * 3.8).cos().abs()\n'
+        '    };\n'
+        '    let push_v = |v: [f32; 5], normal: [i8; 4], out: &mut Vec<Vertex>| {\n'
+        '        let pos = m.transform_point3(glam::Vec3::new(v[0], v[1], v[2]) / 16.0);\n'
+        '        out.push(Vertex {\n'
+        '            normal,\n'
+        '            pos: pos.to_array(),\n'
+        '            uv: [uv[0] + (uv[2] - uv[0]) * v[3], uv[1] + (uv[3] - uv[1]) * v[4]],\n'
+        '            layer: 0,\n'
+        '            color: 0xFFFF_FFFF,\n'
+        '            light,\n'
+        '            glint_uv: [0.0, 0.0],\n'
+        '        });\n'
+        '    };\n'
+        '    let lerp_v = |a: [f32; 5], b: [f32; 5], t: f32| -> [f32; 5] {\n'
+        '        let mut out_v = [\n'
+        '            a[0] + (b[0] - a[0]) * t,\n'
+        '            a[1] + (b[1] - a[1]) * t,\n'
+        '            a[2] + (b[2] - a[2]) * t,\n'
+        '            a[3] + (b[3] - a[3]) * t,\n'
+        '            a[4] + (b[4] - a[4]) * t,\n'
+        '        ];\n'
+        '        let yt = ((out_v[1] - y_min) / height).clamp(0.0, 1.0);\n'
+        '        out_v[2] += wave_z(yt);\n'
+        '        out_v[1] += wave_y(yt);\n'
+        '        out_v\n'
+        '    };\n'
+        '    const SLICES: usize = 16;\n'
+        '    for poly in &cape_part.polygons {\n'
+        '        let normal = poly.vertex_normal(normals);\n'
+        '        if poly.normal[1].abs() > 0.5 {\n'
+        '            for mut v in poly.vertices {\n'
+        '                let yt = ((v[1] - y_min) / height).clamp(0.0, 1.0);\n'
+        '                v[2] += wave_z(yt);\n'
+        '                v[1] += wave_y(yt);\n'
+        '                push_v(v, normal, out);\n'
+        '            }\n'
+        '            continue;\n'
+        '        }\n'
+        '        let vs = poly.vertices;\n'
+        '        let is_top = |i: usize| (vs[i][1] - y_min).abs() <= (vs[i][1] - y_max).abs();\n'
+        '        let (a, b, c, d) = if is_top(0) && is_top(1) {\n'
+        '            (vs[0], vs[1], vs[2], vs[3])\n'
+        '        } else if is_top(1) && is_top(2) {\n'
+        '            (vs[1], vs[2], vs[3], vs[0])\n'
+        '        } else if is_top(2) && is_top(3) {\n'
+        '            (vs[2], vs[3], vs[0], vs[1])\n'
+        '        } else {\n'
+        '            (vs[3], vs[0], vs[1], vs[2])\n'
+        '        };\n'
+        '        for s in 0..SLICES {\n'
+        '            let t0 = s as f32 / SLICES as f32;\n'
+        '            let t1 = (s + 1) as f32 / SLICES as f32;\n'
+        '            push_v(lerp_v(a, d, t0), normal, out);\n'
+        '            push_v(lerp_v(b, c, t0), normal, out);\n'
+        '            push_v(lerp_v(b, c, t1), normal, out);\n'
+        '            push_v(lerp_v(a, d, t1), normal, out);\n'
+        '        }\n'
+        '    }\n'
+        '}',
+    )
+
+    ha_mod = root / "crates/horizon-client/src/ha_launcher/mod.rs"
+    replace_exact(
+        ha_mod,
+        'pub fn start(private: &Path, home: &Path) -> Start {\n',
+        'pub fn sync_wavy_capes_flag(private: &Path, home: &Path) {\n'
+        '    for candidate in [\n'
+        '        private.join("nemesis-wavy-capes.txt"),\n'
+        '        home.join("nemesis-wavy-capes.txt"),\n'
+        '    ] {\n'
+        '        if let Ok(txt) = std::fs::read_to_string(&candidate) {\n'
+        '            let enabled = !txt.trim().eq_ignore_ascii_case("false");\n'
+        '            crate::mobs::render::WAVY_CAPES_ENABLED\n'
+        '                .store(enabled, std::sync::atomic::Ordering::Relaxed);\n'
+        '            return;\n'
+        '        }\n'
+        '    }\n'
+        '}\n\n'
+        'pub fn start(private: &Path, home: &Path) -> Start {\n'
+        '    sync_wavy_capes_flag(private, home);\n',
     )
 
 
@@ -2293,9 +2522,9 @@ def main() -> None:
     patch_direct_game_mode(root)
     patch_headless_preparer(root)
     patch_boot_splash(root)
-    patch_unified_horizon_ui(root)
     patch_accounts_sync(root)
     patch_starling_catalog(root)
+    patch_wavy_capes_and_elyby_cape(root)
     print(f"Successfully patched Starling at {root} -> Rust {args.version} (code {args.version_code})")
 
 

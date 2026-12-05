@@ -58,11 +58,11 @@ public class CommonApi implements ModpackApi {
         if (searchFilters.rustMode) {
             if (searchFilters.contentType == SearchFilters.CONTENT_MOD
                     || searchFilters.contentType == SearchFilters.CONTENT_SHADER) {
-                apis = new ModpackApi[]{mHorizonApi, mModrinthApi};
+                apis = new ModpackApi[]{mHorizonApi};
             } else if (searchFilters.contentType == SearchFilters.CONTENT_RESOURCEPACK) {
                 apis = new ModpackApi[]{mModrinthApi};
             } else {
-                apis = mModpackApis;
+                apis = new ModpackApi[]{mHorizonApi};
             }
         } else {
             apis = mModpackApis;

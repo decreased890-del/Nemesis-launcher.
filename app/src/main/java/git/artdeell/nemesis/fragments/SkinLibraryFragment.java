@@ -17,6 +17,7 @@ import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.appcompat.widget.SwitchCompat;
 import androidx.fragment.app.Fragment;
 import androidx.recyclerview.widget.GridLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
@@ -35,11 +36,13 @@ import java.util.concurrent.Future;
 import git.artdeell.nemesis.NemesisApplication;
 import git.artdeell.nemesis.R;
 import git.artdeell.nemesis.Tools;
+import git.artdeell.nemesis.authenticator.AuthType;
 import git.artdeell.nemesis.authenticator.accounts.Account;
 import git.artdeell.nemesis.authenticator.accounts.Accounts;
 import git.artdeell.nemesis.backgrounds.WallpaperTheme;
 import git.artdeell.nemesis.modding.modpacks.imagecache.ImageReceiver;
 import git.artdeell.nemesis.modding.modpacks.imagecache.ModIconCache;
+import git.artdeell.nemesis.rust.RustConfigStore;
 import git.artdeell.nemesis.skins.CapePreviewView;
 import git.artdeell.nemesis.skins.KLauncherCapeProvider;
 import git.artdeell.nemesis.skins.SkinApplier;
@@ -110,6 +113,7 @@ public class SkinLibraryFragment extends Fragment {
     private TextView mModelSlim;
     private View mApplyButton;
     private View mOpenPageButton;
+    private SwitchCompat mWavyCapeSwitch;
     private TextView mNote;
 
     private final ActivityResultLauncher<String> mImportLauncher = registerForActivityResult(
@@ -135,7 +139,15 @@ public class SkinLibraryFragment extends Fragment {
         mModelSlim = view.findViewById(R.id.skins_model_slim);
         mApplyButton = view.findViewById(R.id.skins_apply);
         mOpenPageButton = view.findViewById(R.id.skins_open_page);
+        mWavyCapeSwitch = view.findViewById(R.id.skins_wavy_cape_switch);
         mNote = view.findViewById(R.id.skins_note);
+
+        if (mWavyCapeSwitch != null) {
+            RustConfigStore configStore = new RustConfigStore(requireContext());
+            mWavyCapeSwitch.setChecked(configStore.isWavyCapesEnabled());
+            mWavyCapeSwitch.setOnCheckedChangeListener((btn, checked) ->
+                    new RustConfigStore(requireContext()).setWavyCapesEnabled(checked));
+        }
 
         mAdapter = new SkinAdapter();
         mList.setLayoutManager(new GridLayoutManager(requireContext(), mSpanCount));
@@ -204,9 +216,13 @@ public class SkinLibraryFragment extends Fragment {
         NemesisApplication.sExecutorService.execute(() -> {
             Account account = Accounts.getCurrent();
             final String note;
-            note = account == null
-                    ? getString(R.string.skins_no_account)
-                    : getString(R.string.skins_applying_to, account.username);
+            if (account == null) {
+                note = getString(R.string.skins_no_account);
+            } else if (account.authType == AuthType.ELY_BY) {
+                note = getString(R.string.skins_applying_to, account.username) + " (Ely.by · in-launcher)";
+            } else {
+                note = getString(R.string.skins_applying_to, account.username);
+            }
             Tools.runOnUiThread(() -> {
                 if (!isAdded()) return;
                 mNote.setText(note);
@@ -221,6 +237,9 @@ public class SkinLibraryFragment extends Fragment {
         boolean skins = tab == TAB_SKINS;
         mSearch.setVisibility(skins ? View.VISIBLE : View.GONE);
         mImportButton.setVisibility(skins ? View.VISIBLE : View.GONE);
+        if (mWavyCapeSwitch != null) {
+            mWavyCapeSwitch.setVisibility(skins ? View.GONE : View.VISIBLE);
+        }
         if (!skins) mQuery = "";
         mSort = SkinProvider.SORT_DEFAULT;
         updateSortChips();

@@ -131,10 +131,14 @@ public class BackgroundsFragment extends Fragment {
     }
 
     private void reset() {
+        WallpaperTheme.clear(requireContext());
         BackgroundStore.setCurrent(requireContext(), null, null, null);
         mSelected = null;
         toast(getString(R.string.backgrounds_reset_toast));
         mAdapter.notifyDataSetChanged();
+        if (getView() != null) {
+            WallpaperTheme.applyToViewTree(getView(), WallpaperTheme.current(requireContext()));
+        }
     }
 
     private void reload() {

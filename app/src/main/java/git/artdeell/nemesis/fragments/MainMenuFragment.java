@@ -107,8 +107,8 @@ public class MainMenuFragment extends Fragment {
                 root.findViewById(R.id.home_chips),
                 root.findViewById(R.id.home_action_row)
         };
-        float offset = 28f * getResources().getDisplayMetrics().density;
-        DecelerateInterpolator interp = new DecelerateInterpolator(1.6f);
+        float offset = 44f * getResources().getDisplayMetrics().density;
+        DecelerateInterpolator interp = new DecelerateInterpolator(2.0f);
         for (int i = 0; i < sequence.length; i++) {
             View v = sequence[i];
             if (v == null) continue;
@@ -118,7 +118,7 @@ public class MainMenuFragment extends Fragment {
                     .alpha(1f)
                     .translationY(0f)
                     .setStartDelay(55L * i)
-                    .setDuration(360)
+                    .setDuration(400)
                     .setInterpolator(interp)
                     .start();
         }
@@ -225,12 +225,20 @@ public class MainMenuFragment extends Fragment {
             File root = instance.getInstanceRoot();
             String loader = null;
             int mods = 0, worlds = 0, packs = 0;
+            String verLower = instance.versionId == null ? "" : instance.versionId.toLowerCase(java.util.Locale.ROOT);
+            if (verLower.contains("fabric")) loader = "fabric";
+            else if (verLower.contains("neoforge")) loader = "neoforge";
+            else if (verLower.contains("forge")) loader = "forge";
+            else if (verLower.contains("quilt")) loader = "quilt";
             if (root != null) {
-                if (new File(root, "libraries/net/fabricmc/fabric-loader").exists()) loader = "fabric";
-                else if (new File(root, "libraries/net/neoforged/neoforge").exists()) loader = "neoforge";
-                else if (new File(root, "libraries/net/minecraftforge/forge").exists()) loader = "forge";
-                else if (new File(root, "libraries/org/quiltmc/quilt-loader").exists()) loader = "quilt";
-                else loader = "vanilla";
+                if (loader == null) {
+                    if (new File(root, "libraries/net/fabricmc/fabric-loader").exists()
+                            || new File(root, ".fabric").exists()) loader = "fabric";
+                    else if (new File(root, "libraries/net/neoforged/neoforge").exists()) loader = "neoforge";
+                    else if (new File(root, "libraries/net/minecraftforge/forge").exists()) loader = "forge";
+                    else if (new File(root, "libraries/org/quiltmc/quilt-loader").exists()) loader = "quilt";
+                    else loader = "vanilla";
+                }
                 mods = count(root, "mods", true);
                 worlds = count(root, "saves", false);
                 packs = count(root, "resourcepacks", true) + count(root, "shaderpacks", true);

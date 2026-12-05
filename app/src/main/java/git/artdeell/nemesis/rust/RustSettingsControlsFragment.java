@@ -2,20 +2,31 @@ package git.artdeell.nemesis.rust;
 
 import android.content.Context;
 import android.content.Intent;
+import android.graphics.Point;
+import android.net.Uri;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
+
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
 
 import com.kdt.pickafile.FileListView;
 import com.kdt.pickafile.FileSelectedListener;
 
 import java.io.File;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.io.OutputStream;
 
 import git.artdeell.nemesis.CustomControlsActivity;
 import git.artdeell.nemesis.NemesisApplication;
 import git.artdeell.nemesis.R;
 import git.artdeell.nemesis.Tools;
 import git.artdeell.nemesis.fragments.GamepadMapperFragment;
+import git.artdeell.nemesis.input.CustomControls;
+import git.artdeell.nemesis.input.LayoutBitmaps;
+import git.artdeell.nemesis.input.LayoutConverter;
 import git.artdeell.nemesis.prefs.LauncherPreferences;
 
 /** Complete Controls tab for Rust mode: Java layout editor, layout picker, sensitivity, gyro & gamepad. */
@@ -30,6 +41,81 @@ public class RustSettingsControlsFragment extends RustSettingsBaseFragment {
 
     private TextView mLayoutValue;
 
+    private final ActivityResultLauncher<String[]> mImportControlsLauncher =
+            registerForActivityResult(new ActivityResultContracts.OpenDocument(), this::importControlUri);
+
+    private void importControlUri(Uri uri) {
+        if (uri == null || !isAdded()) return;
+        Context app = requireContext().getApplicationContext();
+        NemesisApplication.sExecutorService.execute(() -> {
+            try {
+                File dir = new File(Tools.CTRLMAP_PATH);
+                if (!dir.isDirectory()) //noinspection ResultOfMethodCallIgnored
+                    dir.mkdirs();
+
+                String rawName = Tools.getFileName(app, uri);
+                if (rawName == null || rawName.trim().isEmpty()) {
+                    rawName = "imported_controls.json";
+                }
+                String baseName = rawName
+                        .replace(".json", "")
+                        .replace("/", "_")
+                        .replace("\\", "_")
+                        .trim();
+                if (baseName.isEmpty()) baseName = "imported_controls";
+
+                File tmpFile = new File(dir, ".tmp_import_" + System.currentTimeMillis() + ".json");
+                try (InputStream is = app.getContentResolver().openInputStream(uri);
+                     OutputStream os = new FileOutputStream(tmpFile)) {
+                    if (is == null) throw new java.io.IOException("Unable to read selected file");
+                    org.apache.commons.io.IOUtils.copy(is, os);
+                }
+
+                LayoutBitmaps.ControlsContainer container = LayoutBitmaps.load(tmpFile);
+                CustomControls parsed = LayoutConverter.internalLoad(new Point(1920, 1080), container.mControlsJson);
+                if (parsed == null || (parsed.mControlDataList == null && parsed.mJoystickDataList == null)) {
+                    //noinspection ResultOfMethodCallIgnored
+                    tmpFile.delete();
+                    Tools.runOnUiThread(() -> {
+                        if (isAdded()) {
+                            Toast.makeText(requireContext(), R.string.import_control_invalid_file, Toast.LENGTH_SHORT).show();
+                        }
+                    });
+                    return;
+                }
+
+                File target = new File(dir, baseName + ".json");
+                int suffix = 1;
+                while (target.exists()) {
+                    target = new File(dir, baseName + "_" + (suffix++) + ".json");
+                }
+                if (!tmpFile.renameTo(target)) {
+                    throw new java.io.IOException("Failed saving imported control file");
+                }
+
+                LauncherPreferences.DEFAULT_PREF.edit()
+                        .putString("defaultCtrl", target.getAbsolutePath())
+                        .apply();
+                LauncherPreferences.loadPreferences(app);
+                int count = JavaControlsConverter.syncActiveControls(app);
+                final String savedName = target.getName();
+                Tools.runOnUiThread(() -> {
+                    if (!isAdded()) return;
+                    if (mLayoutValue != null) mLayoutValue.setText(savedName);
+                    Toast.makeText(requireContext(),
+                            getString(R.string.import_control_done) + " (" + count + " controls)",
+                            Toast.LENGTH_SHORT).show();
+                });
+            } catch (Throwable t) {
+                Tools.runOnUiThread(() -> {
+                    if (isAdded()) {
+                        Toast.makeText(requireContext(), R.string.import_control_invalid_file, Toast.LENGTH_SHORT).show();
+                    }
+                });
+            }
+        });
+    }
+
     @Override
     protected void buildContent() {
         LinearLayout layoutCard = addCard("Java Control Layout");
@@ -37,6 +123,8 @@ public class RustSettingsControlsFragment extends RustSettingsBaseFragment {
             Intent intent = new Intent(requireContext(), CustomControlsActivity.class);
             startActivity(intent);
         });
+        addAction(layoutCard, "Import Controls (.json)", null, v ->
+                mImportControlsLauncher.launch(new String[]{"application/json", "*/*"}));
         mLayoutValue = addAction(layoutCard, "Active Layout File", currentLayoutName(),
                 v -> openLayoutPicker());
         addToggle(layoutCard, "Auto-Sync Java Controls on Launch",

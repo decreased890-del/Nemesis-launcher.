@@ -3,19 +3,24 @@ package git.artdeell.nemesis.fragments;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
+import android.content.res.ColorStateList;
+import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.os.Bundle;
 import android.text.Editable;
 import android.text.TextWatcher;
+import android.util.LruCache;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.ArrayAdapter;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.ImageButton;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
+import android.widget.Spinner;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -27,12 +32,15 @@ import androidx.fragment.app.Fragment;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 
 import java.io.BufferedReader;
 import java.io.File;
 import java.io.FileInputStream;
+import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -41,6 +49,8 @@ import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 
@@ -51,9 +61,13 @@ import git.artdeell.nemesis.backgrounds.WallpaperTheme;
 import git.artdeell.nemesis.booster.GameBoosterEngine;
 import git.artdeell.nemesis.extra.ExtraConstants;
 import git.artdeell.nemesis.extra.ExtraCore;
+import git.artdeell.nemesis.game.renderer.RendererCache;
 import git.artdeell.nemesis.instances.Instance;
 import git.artdeell.nemesis.instances.Instances;
 import git.artdeell.nemesis.modding.modpacks.models.SearchFilters;
+import git.artdeell.nemesis.multirt.MultiRTUtils;
+import git.artdeell.nemesis.multirt.RTSpinnerAdapter;
+import git.artdeell.nemesis.multirt.Runtime;
 import git.artdeell.nemesis.utils.FileUtils;
 
 /**
@@ -87,19 +101,24 @@ public class InstanceManageFragment extends Fragment {
         String meta;
         boolean enabled;
         final boolean isMod;
+        String iconEntry;
 
-        ContentItem(File file, String displayName, String meta, boolean enabled, boolean isMod) {
+        ContentItem(File file, String displayName, String meta, boolean enabled, boolean isMod, String iconEntry) {
             this.file = file;
             this.displayName = displayName;
             this.meta = meta;
             this.enabled = enabled;
             this.isMod = isMod;
+            this.iconEntry = iconEntry;
         }
     }
 
     private Instance mInstance;
     private String mDetectedLoader = "Vanilla";
+    private String mResolvedMcVersion = null;
     private int mSection = SECTION_MODS;
+    private final LruCache<String, Bitmap> mIconCache = new LruCache<>(64);
+    private static final Bitmap NO_ICON_SENTINEL = Bitmap.createBitmap(1, 1, Bitmap.Config.ALPHA_8);
 
     private TextView mTitleView, mSubtitleView, mPlaytimeChip, mAddBtn, mEmptyView;
     private ImageView mIconView;
@@ -198,11 +217,12 @@ public class InstanceManageFragment extends Fragment {
             } catch (Throwable ignored) {}
 
             final Instance resolved = inst;
-            final String loader = detectLoader(resolved);
+            final String[] info = resolveVersionAndLoader(resolved);
             Tools.runOnUiThread(() -> {
                 if (!isAdded()) return;
                 mInstance = resolved;
-                mDetectedLoader = loader;
+                mResolvedMcVersion = info[0];
+                mDetectedLoader = info[1];
                 bindHeader();
                 selectSection(mSection);
             });
@@ -216,7 +236,7 @@ public class InstanceManageFragment extends Fragment {
             return;
         }
         String name = Tools.validOrNullString(mInstance.name);
-        String ver = Tools.validOrNullString(mInstance.versionId);
+        String ver = mResolvedMcVersion != null ? mResolvedMcVersion : Tools.validOrNullString(mInstance.versionId);
         mTitleView.setText(name != null ? name : (ver != null ? ver : "Instance"));
         mSubtitleView.setText((ver != null ? ver : "Unknown") + " · " + mDetectedLoader);
 
@@ -273,6 +293,9 @@ public class InstanceManageFragment extends Fragment {
         } else {
             renderDetailSection(section);
         }
+        if (root != null) {
+            WallpaperTheme.applyToViewTree(root, WallpaperTheme.current(requireContext()));
+        }
     }
 
     private void launchAddContent() {
@@ -285,8 +308,12 @@ public class InstanceManageFragment extends Fragment {
         args.putBoolean(SearchModFragment.ARG_IS_MODPACK, false);
         args.putInt(SearchModFragment.ARG_CONTENT_TYPE, contentType);
         if (mInstance != null) {
-            if (Tools.isValidString(mInstance.versionId)) {
-                args.putString(SearchModFragment.ARG_MC_VERSION, mInstance.versionId);
+            String mcVer = mResolvedMcVersion;
+            if (mcVer == null || mcVer.isEmpty()) {
+                mcVer = extractMcVersion(mInstance.versionId);
+            }
+            if (Tools.isValidString(mcVer)) {
+                args.putString(SearchModFragment.ARG_MC_VERSION, mcVer);
             }
             if (!"Vanilla".equalsIgnoreCase(mDetectedLoader)) {
                 args.putString(SearchModFragment.ARG_LOADER, mDetectedLoader);
@@ -325,11 +352,12 @@ public class InstanceManageFragment extends Fragment {
                         String sizeStr = formatBytes(f.length());
                         String meta = (modInfo[1] != null ? modInfo[1] + " · " : "") + sizeStr
                                 + (enabled ? "" : " · Disabled");
-                        found.add(new ContentItem(f, title, meta, enabled, true));
+                        found.add(new ContentItem(f, title, meta, enabled, true, modInfo[2]));
                     } else {
                         long sz = f.isDirectory() ? dirSize(f, 0) : f.length();
                         String meta = (f.isDirectory() ? "Folder" : "Archive") + " · " + formatBytes(sz);
-                        found.add(new ContentItem(f, stripExt(fname), meta, true, false));
+                        found.add(new ContentItem(f, stripExt(fname), meta, true, false,
+                                isWorlds ? "icon.png" : "pack.png"));
                     }
                 }
             }
@@ -370,6 +398,32 @@ public class InstanceManageFragment extends Fragment {
                 EditText nameEdit = addLabeledInput("Instance Name", mInstance.name == null ? "" : mInstance.name);
                 EditText jvmEdit = addLabeledInput("Custom JVM Arguments", mInstance.jvmArgs == null ? "" : mInstance.jvmArgs);
 
+                // Renderer selector
+                RendererCache renderCache = RendererCache.getCompatibleRenderers(requireContext());
+                List<String> renderIds = renderCache.rendererIds;
+                List<String> renderLabels = new ArrayList<>(renderCache.rendererDisplayNames.length + 1);
+                renderLabels.addAll(Arrays.asList(renderCache.rendererDisplayNames));
+                renderLabels.add(getString(R.string.global_default));
+                Spinner rendererSpinner = addLabeledSpinner("Video Renderer", renderLabels);
+                int rendererIdx = mInstance.renderer != null ? renderIds.indexOf(mInstance.renderer) : -1;
+                if (rendererIdx == -1 && mInstance.renderer == null) {
+                    rendererIdx = renderLabels.size() - 1;
+                } else if (rendererIdx == -1) {
+                    rendererIdx = renderIds.indexOf(mInstance.getLaunchRenderer());
+                    if (rendererIdx == -1) rendererIdx = renderLabels.size() - 1;
+                }
+                rendererSpinner.setSelection(rendererIdx);
+
+                // Java Runtime selector
+                List<Runtime> runtimes = MultiRTUtils.getRuntimes();
+                Spinner runtimeSpinner = addLabeledRuntimeSpinner("Java Runtime", runtimes);
+                int rtIdx = -1;
+                if (mInstance.selectedRuntime != null) {
+                    rtIdx = runtimes.indexOf(new Runtime(mInstance.selectedRuntime));
+                }
+                if (rtIdx == -1) rtIdx = Math.max(0, runtimes.size() - 1);
+                if (!runtimes.isEmpty()) runtimeSpinner.setSelection(rtIdx);
+
                 SwitchCompat sharedSwitch = addSwitchRow("Use Shared Game Directory",
                         "Share mods, saves, and configs with other shared instances.",
                         mInstance.sharedData);
@@ -384,6 +438,14 @@ public class InstanceManageFragment extends Fragment {
                     String args = jvmEdit.getText().toString().trim();
                     mInstance.jvmArgs = args.isEmpty() ? null : args;
                     mInstance.sharedData = sharedSwitch.isChecked();
+                    int rPos = rendererSpinner.getSelectedItemPosition();
+                    mInstance.renderer = (rPos >= renderIds.size() || rPos < 0) ? null : renderIds.get(rPos);
+                    Object rtSel = runtimeSpinner.getSelectedItem();
+                    if (rtSel instanceof Runtime) {
+                        Runtime rt = (Runtime) rtSel;
+                        mInstance.selectedRuntime = ("<Default>".equals(rt.name) || rt.versionString == null)
+                                ? null : rt.name;
+                    }
                     mInstance.maybeWrite();
                     bindHeader();
                     Toast.makeText(requireContext(), "Instance settings saved", Toast.LENGTH_SHORT).show();
@@ -416,7 +478,10 @@ public class InstanceManageFragment extends Fragment {
             }
             case SECTION_LOADER: {
                 addSectionTitle("Minecraft & Modloader");
-                addInfoCard("Minecraft Version", Tools.validOrNullString(mInstance.versionId) != null ? mInstance.versionId : "Unset");
+                String displayMc = mResolvedMcVersion != null ? mResolvedMcVersion
+                        : (Tools.validOrNullString(mInstance.versionId) != null ? mInstance.versionId : "Unset");
+                addInfoCard("Minecraft Version", displayMc);
+                addInfoCard("Profile Version ID", Tools.validOrNullString(mInstance.versionId) != null ? mInstance.versionId : "Unset");
                 addInfoCard("Installed Modloader", mDetectedLoader);
                 Button editLoaderBtn = makeActionButton("Change Version / Update Modloader", true);
                 editLoaderBtn.setOnClickListener(v -> {
@@ -538,6 +603,51 @@ public class InstanceManageFragment extends Fragment {
         lp.bottomMargin = dp(8);
         tv.setLayoutParams(lp);
         mDetailContainer.addView(tv);
+    }
+
+    private Spinner addLabeledSpinner(String label, List<String> items) {
+        TextView lbl = new TextView(requireContext());
+        lbl.setText(label);
+        lbl.setTextColor(0xB8FFFFFF);
+        lbl.setTextSize(11f);
+        mDetailContainer.addView(lbl);
+
+        Spinner sp = new Spinner(requireContext());
+        sp.setTag("theme_dropdown");
+        sp.setBackgroundResource(R.drawable.bg_glass_row);
+        sp.setPadding(dp(10), dp(4), dp(10), dp(4));
+        ArrayAdapter<String> adapter = new ArrayAdapter<>(requireContext(),
+                R.layout.item_dropdown_value, items);
+        adapter.setDropDownViewResource(R.layout.item_simple_list_1);
+        sp.setAdapter(adapter);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(38));
+        lp.topMargin = dp(4);
+        lp.bottomMargin = dp(10);
+        sp.setLayoutParams(lp);
+        mDetailContainer.addView(sp);
+        return sp;
+    }
+
+    private Spinner addLabeledRuntimeSpinner(String label, List<Runtime> runtimes) {
+        TextView lbl = new TextView(requireContext());
+        lbl.setText(label);
+        lbl.setTextColor(0xB8FFFFFF);
+        lbl.setTextSize(11f);
+        mDetailContainer.addView(lbl);
+
+        Spinner sp = new Spinner(requireContext());
+        sp.setTag("theme_dropdown");
+        sp.setBackgroundResource(R.drawable.bg_glass_row);
+        sp.setPadding(dp(10), dp(4), dp(10), dp(4));
+        sp.setAdapter(new RTSpinnerAdapter(requireContext(), runtimes));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(38));
+        lp.topMargin = dp(4);
+        lp.bottomMargin = dp(10);
+        sp.setLayoutParams(lp);
+        mDetailContainer.addView(sp);
+        return sp;
     }
 
     private EditText addLabeledInput(String label, String initial) {
@@ -675,6 +785,7 @@ public class InstanceManageFragment extends Fragment {
         b.setAllCaps(false);
         b.setTextColor(0xFFFFFFFF);
         b.setTextSize(11.5f);
+        b.setTag(primary ? "theme_primary_btn" : "theme_outline_btn");
         b.setBackgroundResource(primary ? R.drawable.bg_purple_cta : R.drawable.bg_pill_outline);
         b.setPadding(dp(14), dp(6), dp(14), dp(6));
         return b;
@@ -694,6 +805,7 @@ public class InstanceManageFragment extends Fragment {
             ContentItem item = mFilteredItems.get(position);
             h.name.setText(item.displayName);
             h.meta.setText(item.meta);
+            bindItemIcon(h.icon, item);
             h.toggle.setOnCheckedChangeListener(null);
             if (item.isMod) {
                 h.toggle.setVisibility(View.VISIBLE);
@@ -705,18 +817,62 @@ public class InstanceManageFragment extends Fragment {
             h.delete.setOnClickListener(v -> deleteItem(item));
         }
 
+        private void bindItemIcon(ImageView iconView, ContentItem item) {
+            String key = item.file.getAbsolutePath();
+            iconView.setTag(key);
+            Bitmap cached = mIconCache.get(key);
+            if (cached == NO_ICON_SENTINEL) {
+                setFallbackIcon(iconView, item);
+                return;
+            }
+            if (cached != null && !cached.isRecycled()) {
+                iconView.setImageTintList(null);
+                iconView.setPadding(0, 0, 0, 0);
+                iconView.setScaleType(ImageView.ScaleType.CENTER_CROP);
+                iconView.setImageBitmap(cached);
+                return;
+            }
+            setFallbackIcon(iconView, item);
+            NemesisApplication.sExecutorService.execute(() -> {
+                Bitmap decoded = loadContentIcon(item);
+                mIconCache.put(key, decoded != null ? decoded : NO_ICON_SENTINEL);
+                Tools.runOnUiThread(() -> {
+                    if (!isAdded() || !key.equals(iconView.getTag())) return;
+                    if (decoded != null) {
+                        iconView.setImageTintList(null);
+                        iconView.setPadding(0, 0, 0, 0);
+                        iconView.setScaleType(ImageView.ScaleType.CENTER_CROP);
+                        iconView.setImageBitmap(decoded);
+                    }
+                });
+            });
+        }
+
+        private void setFallbackIcon(ImageView iconView, ContentItem item) {
+            int pad = dp(5);
+            iconView.setPadding(pad, pad, pad, pad);
+            iconView.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            int res = item.isMod ? R.drawable.ic_nav_mods
+                    : (mSection == SECTION_WORLDS ? R.drawable.ic_nav_worlds : R.drawable.ic_nav_backgrounds);
+            iconView.setImageResource(res);
+            WallpaperTheme.Palette pal = WallpaperTheme.current(iconView.getContext());
+            iconView.setImageTintList(ColorStateList.valueOf(pal.accentLight));
+        }
+
         @Override
         public int getItemCount() {
             return mFilteredItems.size();
         }
 
         final class Holder extends RecyclerView.ViewHolder {
+            final ImageView icon;
             final TextView name, meta;
             final SwitchCompat toggle;
             final ImageButton delete;
 
             Holder(@NonNull View itemView) {
                 super(itemView);
+                icon = itemView.findViewById(R.id.inst_item_icon);
                 name = itemView.findViewById(R.id.inst_item_name);
                 meta = itemView.findViewById(R.id.inst_item_meta);
                 toggle = itemView.findViewById(R.id.inst_item_toggle);
@@ -762,14 +918,121 @@ public class InstanceManageFragment extends Fragment {
                 .show();
     }
 
-    private static String detectLoader(@Nullable Instance instance) {
-        if (instance == null || instance.getInstanceRoot() == null) return "Vanilla";
-        File root = instance.getInstanceRoot();
-        if (new File(root, "libraries/net/fabricmc/fabric-loader").exists()) return "Fabric";
-        if (new File(root, "libraries/net/neoforged/neoforge").exists()) return "NeoForge";
-        if (new File(root, "libraries/net/minecraftforge/forge").exists()) return "Forge";
-        if (new File(root, "libraries/org/quiltmc/quilt-loader").exists()) return "Quilt";
-        return "Vanilla";
+    private static final Pattern MC_VERSION_PATTERN = Pattern.compile("\\b(1\\.\\d+(?:\\.\\d+)?)\\b");
+
+    /** Returns {@code [mcVersion, loaderName]} using version JSON, versionId, and instance files. */
+    private static String[] resolveVersionAndLoader(@Nullable Instance instance) {
+        if (instance == null) return new String[]{null, "Vanilla"};
+        String versionId = Tools.validOrNullString(instance.versionId);
+        String mcVersion = null;
+        String loader = null;
+
+        if (versionId != null && Tools.DIR_HOME_VERSION != null) {
+            File vJson = new File(new File(Tools.DIR_HOME_VERSION, versionId), versionId + ".json");
+            if (vJson.isFile()) {
+                try (BufferedReader br = new BufferedReader(new InputStreamReader(
+                        new FileInputStream(vJson), StandardCharsets.UTF_8))) {
+                    JsonObject obj = JsonParser.parseReader(br).getAsJsonObject();
+                    if (obj.has("inheritsFrom") && obj.get("inheritsFrom").isJsonPrimitive()) {
+                        mcVersion = obj.get("inheritsFrom").getAsString();
+                    }
+                    String mainClass = obj.has("mainClass") && obj.get("mainClass").isJsonPrimitive()
+                            ? obj.get("mainClass").getAsString().toLowerCase(Locale.ROOT) : "";
+                    if (mainClass.contains("fabric")) loader = "Fabric";
+                    else if (mainClass.contains("quilt")) loader = "Quilt";
+                    else if (mainClass.contains("neoforge")) loader = "NeoForge";
+                    else if (mainClass.contains("forge") || mainClass.contains("cpw.mods.bootstraplauncher")) {
+                        loader = versionId.toLowerCase(Locale.ROOT).contains("neoforge") ? "NeoForge" : "Forge";
+                    }
+                    if (loader == null && obj.has("libraries") && obj.get("libraries").isJsonArray()) {
+                        for (JsonElement el : obj.getAsJsonArray("libraries")) {
+                            if (!el.isJsonObject()) continue;
+                            String name = el.getAsJsonObject().has("name")
+                                    ? el.getAsJsonObject().get("name").getAsString().toLowerCase(Locale.ROOT) : "";
+                            if (name.contains("net.fabricmc:fabric-loader")) { loader = "Fabric"; break; }
+                            if (name.contains("org.quiltmc:quilt-loader")) { loader = "Quilt"; break; }
+                            if (name.contains("net.neoforged")) { loader = "NeoForge"; break; }
+                            if (name.contains("net.minecraftforge")) { loader = "Forge"; break; }
+                        }
+                    }
+                } catch (Throwable ignored) {}
+            }
+        }
+
+        if (loader == null && versionId != null) {
+            String low = versionId.toLowerCase(Locale.ROOT);
+            if (low.contains("fabric")) loader = "Fabric";
+            else if (low.contains("quilt")) loader = "Quilt";
+            else if (low.contains("neoforge")) loader = "NeoForge";
+            else if (low.contains("forge")) loader = "Forge";
+        }
+
+        if (loader == null && instance.getInstanceRoot() != null) {
+            File root = instance.getInstanceRoot();
+            if (new File(root, "libraries/net/fabricmc/fabric-loader").exists()
+                    || new File(root, ".fabric").exists()) loader = "Fabric";
+            else if (new File(root, "libraries/net/neoforged/neoforge").exists()) loader = "NeoForge";
+            else if (new File(root, "libraries/net/minecraftforge/forge").exists()) loader = "Forge";
+            else if (new File(root, "libraries/org/quiltmc/quilt-loader").exists()) loader = "Quilt";
+        }
+
+        if (mcVersion == null) mcVersion = extractMcVersion(versionId);
+        return new String[]{mcVersion, loader != null ? loader : "Vanilla"};
+    }
+
+    @Nullable
+    private static String extractMcVersion(@Nullable String versionId) {
+        if (versionId == null) return null;
+        String trimmed = versionId.trim();
+        if (trimmed.isEmpty()) return null;
+        String low = trimmed.toLowerCase(Locale.ROOT);
+        if (low.startsWith("fabric-loader-") || low.startsWith("quilt-loader-")) {
+            int lastDash = trimmed.lastIndexOf('-');
+            if (lastDash > 0 && lastDash < trimmed.length() - 1) {
+                return trimmed.substring(lastDash + 1);
+            }
+        }
+        Matcher m = MC_VERSION_PATTERN.matcher(trimmed);
+        if (m.find()) return m.group(1);
+        return trimmed;
+    }
+
+    private static Bitmap loadContentIcon(ContentItem item) {
+        File f = item.file;
+        try {
+            if (f.isDirectory()) {
+                File icon = new File(f, item.iconEntry != null ? item.iconEntry : "icon.png");
+                if (!icon.isFile()) icon = new File(f, "pack.png");
+                if (icon.isFile()) return decodeScaledBitmap(new FileInputStream(icon));
+                return null;
+            }
+            if (f.isFile()) {
+                try (ZipFile zip = new ZipFile(f)) {
+                    ZipEntry entry = item.iconEntry != null ? zip.getEntry(item.iconEntry) : null;
+                    if (entry == null && item.iconEntry != null && item.iconEntry.startsWith("/")) {
+                        entry = zip.getEntry(item.iconEntry.substring(1));
+                    }
+                    if (entry == null) entry = zip.getEntry("icon.png");
+                    if (entry == null) entry = zip.getEntry("pack.png");
+                    if (entry != null) {
+                        return decodeScaledBitmap(zip.getInputStream(entry));
+                    }
+                }
+            }
+        } catch (Throwable ignored) {}
+        return null;
+    }
+
+    @Nullable
+    private static Bitmap decodeScaledBitmap(@Nullable InputStream is) {
+        if (is == null) return null;
+        try (InputStream stream = is) {
+            BitmapFactory.Options opts = new BitmapFactory.Options();
+            opts.inPreferredConfig = Bitmap.Config.ARGB_8888;
+            return BitmapFactory.decodeStream(stream, null, opts);
+        } catch (Throwable t) {
+            return null;
+        }
     }
 
     private static int countEntries(File dir, boolean jarsOnly) {
@@ -788,14 +1051,15 @@ public class InstanceManageFragment extends Fragment {
     }
 
     private static String[] readModJarMeta(File file) {
-        String[] out = new String[]{null, null};
+        String[] out = new String[]{null, null, null};
         try (ZipFile zip = new ZipFile(file)) {
             ZipEntry fabric = zip.getEntry("fabric.mod.json");
             if (fabric != null) {
                 try (BufferedReader br = new BufferedReader(new InputStreamReader(zip.getInputStream(fabric), StandardCharsets.UTF_8))) {
                     JsonObject obj = JsonParser.parseReader(br).getAsJsonObject();
-                    if (obj.has("name")) out[0] = obj.get("name").getAsString();
-                    if (obj.has("version")) out[1] = obj.get("version").getAsString();
+                    if (obj.has("name") && obj.get("name").isJsonPrimitive()) out[0] = obj.get("name").getAsString();
+                    if (obj.has("version") && obj.get("version").isJsonPrimitive()) out[1] = obj.get("version").getAsString();
+                    if (obj.has("icon") && obj.get("icon").isJsonPrimitive()) out[2] = obj.get("icon").getAsString();
                     return out;
                 }
             }
@@ -805,15 +1069,63 @@ public class InstanceManageFragment extends Fragment {
                     JsonObject root = JsonParser.parseReader(br).getAsJsonObject();
                     JsonObject ql = root.getAsJsonObject("quilt_loader");
                     if (ql != null) {
-                        if (ql.has("version")) out[1] = ql.get("version").getAsString();
+                        if (ql.has("version") && ql.get("version").isJsonPrimitive()) out[1] = ql.get("version").getAsString();
                         JsonObject md = ql.getAsJsonObject("metadata");
-                        if (md != null && md.has("name")) out[0] = md.get("name").getAsString();
+                        if (md != null) {
+                            if (md.has("name") && md.get("name").isJsonPrimitive()) out[0] = md.get("name").getAsString();
+                            if (md.has("icon") && md.get("icon").isJsonPrimitive()) out[2] = md.get("icon").getAsString();
+                        }
                     }
                     return out;
                 }
             }
+            ZipEntry toml = zip.getEntry("META-INF/neoforge.mods.toml");
+            if (toml == null) toml = zip.getEntry("META-INF/mods.toml");
+            if (toml != null) {
+                try (BufferedReader br = new BufferedReader(new InputStreamReader(zip.getInputStream(toml), StandardCharsets.UTF_8))) {
+                    String line;
+                    while ((line = br.readLine()) != null) {
+                        String trimmed = line.trim();
+                        if (out[0] == null && trimmed.startsWith("displayName")) {
+                            out[0] = extractTomlValue(trimmed);
+                        } else if (out[1] == null && trimmed.startsWith("version")) {
+                            String v = extractTomlValue(trimmed);
+                            if (v != null && !v.contains("${")) out[1] = v;
+                        } else if (out[2] == null && trimmed.startsWith("logoFile")) {
+                            out[2] = extractTomlValue(trimmed);
+                        }
+                    }
+                    return out;
+                }
+            }
+            ZipEntry mcmod = zip.getEntry("mcmod.info");
+            if (mcmod != null) {
+                try (BufferedReader br = new BufferedReader(new InputStreamReader(zip.getInputStream(mcmod), StandardCharsets.UTF_8))) {
+                    JsonElement parsed = JsonParser.parseReader(br);
+                    JsonArray arr = parsed.isJsonArray() ? parsed.getAsJsonArray()
+                            : (parsed.isJsonObject() && parsed.getAsJsonObject().has("modList")
+                                    ? parsed.getAsJsonObject().getAsJsonArray("modList") : null);
+                    if (arr != null && arr.size() > 0 && arr.get(0).isJsonObject()) {
+                        JsonObject obj = arr.get(0).getAsJsonObject();
+                        if (obj.has("name")) out[0] = obj.get("name").getAsString();
+                        if (obj.has("version")) out[1] = obj.get("version").getAsString();
+                        if (obj.has("logoFile")) out[2] = obj.get("logoFile").getAsString();
+                    }
+                }
+            }
         } catch (Throwable ignored) {}
         return out;
+    }
+
+    @Nullable
+    private static String extractTomlValue(String line) {
+        int eq = line.indexOf('=');
+        if (eq < 0) return null;
+        String rhs = line.substring(eq + 1).trim();
+        if ((rhs.startsWith("\"") && rhs.endsWith("\"")) || (rhs.startsWith("'") && rhs.endsWith("'"))) {
+            if (rhs.length() >= 2) return rhs.substring(1, rhs.length() - 1);
+        }
+        return rhs.isEmpty() ? null : rhs;
     }
 
     private static String stripExt(String name) {

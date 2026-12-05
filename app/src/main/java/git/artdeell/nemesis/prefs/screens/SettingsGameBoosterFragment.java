@@ -37,6 +37,7 @@ public class SettingsGameBoosterFragment extends Fragment {
                              @Nullable Bundle savedInstanceState) {
         ScrollView sv = new ScrollView(requireContext());
         sv.setBackgroundResource(R.drawable.bg_glass_modal);
+        sv.setTag("dark_box");
         int pad = dp(14);
 
         LinearLayout root = new LinearLayout(requireContext());
@@ -89,6 +90,7 @@ public class SettingsGameBoosterFragment extends Fragment {
         topRow.addView(statsCol);
 
         mPurgeBtn = new TextView(requireContext());
+        mPurgeBtn.setTag("theme_primary_btn");
         mPurgeBtn.setText(R.string.booster_purge_ram);
         mPurgeBtn.setTextColor(0xFFFFFFFF);
         mPurgeBtn.setTextSize(11.5f);
@@ -176,12 +178,15 @@ public class SettingsGameBoosterFragment extends Fragment {
 
         refreshTelemetry();
         syncPresetSelection();
+        git.artdeell.nemesis.backgrounds.WallpaperTheme.applyToViewTree(
+                sv, git.artdeell.nemesis.backgrounds.WallpaperTheme.current(requireContext()));
         return sv;
     }
 
     private View addPresetCard(LinearLayout parent, String title, String sub, String mode) {
         LinearLayout card = new LinearLayout(requireContext());
         card.setOrientation(LinearLayout.VERTICAL);
+        card.setTag("theme_preset_card");
         card.setBackgroundResource(R.drawable.bg_sidebar_pill_item);
         card.setPadding(dp(10), dp(8), dp(10), dp(8));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
@@ -257,6 +262,10 @@ public class SettingsGameBoosterFragment extends Fragment {
         mCardPvp.setSelected(GameBoosterEngine.MODE_PVP.equals(mode));
         mCardBalanced.setSelected(GameBoosterEngine.MODE_BALANCED.equals(mode));
         mCardSaver.setSelected(GameBoosterEngine.MODE_SAVER.equals(mode));
+        if (getView() != null) {
+            git.artdeell.nemesis.backgrounds.WallpaperTheme.applyToViewTree(
+                    getView(), git.artdeell.nemesis.backgrounds.WallpaperTheme.current(requireContext()));
+        }
     }
 
     private void syncSwitchesFromEngine() {

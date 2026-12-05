@@ -312,26 +312,33 @@ public class LauncherActivity extends BaseActivity {
     }
 
     private void playChromeEntrance() {
+        float offset = 28f * getResources().getDisplayMetrics().density;
+        android.view.animation.DecelerateInterpolator interp = new android.view.animation.DecelerateInterpolator(1.6f);
         View[] top = new View[]{
                 mWordmark, mLaunchWithRustPill, mBoostStatusPill, mAccountSpinner, mDarkUiPill
         };
-        android.view.animation.DecelerateInterpolator interp = new android.view.animation.DecelerateInterpolator(1.5f);
         for (int i = 0; i < top.length; i++) {
             View v = top[i];
             if (v == null) continue;
             v.setAlpha(0f);
-            v.setTranslationY(-18f);
+            v.setTranslationY(offset);
             v.animate().alpha(1f).translationY(0f)
-                    .setStartDelay(45L * i).setDuration(300).setInterpolator(interp).start();
+                    .setStartDelay(35L * i).setDuration(320).setInterpolator(interp).start();
+        }
+        if (mSidebar != null) {
+            mSidebar.setAlpha(0f);
+            mSidebar.setTranslationY(offset);
+            mSidebar.animate().alpha(1f).translationY(0f)
+                    .setStartDelay(60L).setDuration(340).setInterpolator(interp).start();
         }
         ViewGroup items = findViewById(R.id.sidebar_items);
         if (items != null) {
             for (int i = 0; i < items.getChildCount(); i++) {
                 View child = items.getChildAt(i);
                 child.setAlpha(0f);
-                child.setTranslationX(24f);
-                child.animate().alpha(1f).translationX(0f)
-                        .setStartDelay(25L * i).setDuration(260).setInterpolator(interp).start();
+                child.setTranslationY(18f * getResources().getDisplayMetrics().density);
+                child.animate().alpha(1f).translationY(0f)
+                        .setStartDelay(22L * i).setDuration(280).setInterpolator(interp).start();
             }
         }
     }
@@ -641,10 +648,7 @@ public class LauncherActivity extends BaseActivity {
             swapNavFragment(SearchModFragment.class, SearchModFragment.TAG, modpackArguments(true));
         });
         findViewById(R.id.nav_instances_button).setOnClickListener(v -> {
-            if (RustClientManager.isRustMode(this)) {
-                openSettingsTab(LauncherPreferenceFragment.TAB_RUST_LAUNCHER);
-                return;
-            }
+            if (RustClientManager.isRustMode(this)) return;
             if(getCurrentFragment() instanceof InstanceListFragment) return;
             swapNavFragment(InstanceListFragment.class, InstanceListFragment.TAG, null);
         });
@@ -743,6 +747,10 @@ public class LauncherActivity extends BaseActivity {
         mAccountSpinner.setVisibility(homeVisibility);
         if(mAccountChipTap != null) mAccountChipTap.setVisibility(homeVisibility);
         mSidebar.setVisibility(rail ? View.VISIBLE : View.GONE);
+        View navInstances = findViewById(R.id.nav_instances_button);
+        if (navInstances != null) {
+            navInstances.setVisibility(RustClientManager.isRustMode(this) ? View.GONE : View.VISIBLE);
+        }
 
         int art = modal ? R.drawable.bg_home_hero : artFor(fragment);
         boolean darkUi = GameBoosterEngine.isDarkUi(this);
@@ -946,6 +954,8 @@ public class LauncherActivity extends BaseActivity {
 
     /** Push the rail and the top bar out of the display cutout, leaving the artwork full bleed. */
     private void applyCutoutInsets(Insets cutout) {
+        git.artdeell.nemesis.rust.JavaControlsConverter.saveDisplayCutoutInsets(
+                this, cutout.left, cutout.top, cutout.right, cutout.bottom);
         View rail = findViewById(R.id.sidebar);
         if (rail != null) {
             ViewGroup.MarginLayoutParams params = (ViewGroup.MarginLayoutParams) rail.getLayoutParams();
@@ -1056,7 +1066,8 @@ public class LauncherActivity extends BaseActivity {
         Fragment current = getCurrentFragment();
         if (rustMode && (current instanceof InstanceListFragment
                 || current instanceof ProfileTypeSelectFragment
-                || current instanceof InstanceEditorFragment)) {
+                || current instanceof InstanceEditorFragment
+                || current instanceof InstanceManageFragment)) {
             Tools.backToMainMenu(this);
             return;
         }
@@ -1072,6 +1083,10 @@ public class LauncherActivity extends BaseActivity {
 
     private void updateEditionToggle() {
         boolean rustMode = RustClientManager.isRustMode(this);
+        View navInstances = findViewById(R.id.nav_instances_button);
+        if (navInstances != null) {
+            navInstances.setVisibility(rustMode ? View.GONE : View.VISIBLE);
+        }
         if (mLaunchWithRustSwitch != null && mLaunchWithRustSwitch.isChecked() != rustMode) {
             mUpdatingRustSwitch = true;
             mLaunchWithRustSwitch.setChecked(rustMode);

@@ -225,6 +225,16 @@
                     android:textSize="10sp" />
             </LinearLayout>
 
+            <androidx.appcompat.widget.SwitchCompat
+                android:id="@+id/skins_wavy_cape_switch"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:checked="true"
+                android:text="@string/skins_wavy_cape"
+                android:textColor="@color/ui_text_secondary"
+                android:textSize="10sp" />
+
             <androidx.appcompat.widget.AppCompatButton
                 android:id="@+id/skins_apply"
                 style="@style/Nemesis.Ui.Button"

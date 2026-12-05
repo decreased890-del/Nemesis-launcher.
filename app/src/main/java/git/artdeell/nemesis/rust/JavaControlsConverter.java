@@ -1,13 +1,15 @@
 package git.artdeell.nemesis.rust;
 
+import android.Manifest;
 import android.content.Context;
+import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
 import android.graphics.Point;
 import android.os.Build;
 import android.os.Environment;
-import android.Manifest;
-import android.content.pm.PackageManager;
 import android.util.DisplayMetrics;
 import android.util.Log;
+import android.view.KeyEvent;
 import android.view.WindowManager;
 
 import org.json.JSONArray;
@@ -20,7 +22,6 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 
-import git.artdeell.nemesis.LwjglGlfwKeycode;
 import git.artdeell.nemesis.Tools;
 import git.artdeell.nemesis.input.ControlData;
 import git.artdeell.nemesis.input.ControlDrawerData;
@@ -32,14 +33,28 @@ import git.artdeell.nemesis.prefs.LauncherPreferences;
 /**
  * Converts Nemesis Java launcher touch control layouts ({@code default.json} or the user's
  * selected custom layout in {@link LauncherPreferences#PREF_DEFAULTCTRL_PATH}) into Starling's
- * {@code horizon-touch.json} so Rust Edition stays fully compatible with Java launcher controls.
+ * {@code horizon-touch.json} so Rust Edition stays 1:1 aligned with Java launcher controls.
  */
 public final class JavaControlsConverter {
     private static final String TAG = "JavaControlsConverter";
     private static final String PREFS = "rust_client";
     private static final String KEY_SYNC_JAVA_CONTROLS = "sync_java_controls";
+    private static final String KEY_CUTOUT_LEFT = "cutout_left";
+    private static final String KEY_CUTOUT_TOP = "cutout_top";
+    private static final String KEY_CUTOUT_RIGHT = "cutout_right";
+    private static final String KEY_CUTOUT_BOTTOM = "cutout_bottom";
 
     private JavaControlsConverter() {}
+
+    public static void saveDisplayCutoutInsets(Context context, int left, int top, int right, int bottom) {
+        if (context == null) return;
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+                .putInt(KEY_CUTOUT_LEFT, Math.max(0, left))
+                .putInt(KEY_CUTOUT_TOP, Math.max(0, top))
+                .putInt(KEY_CUTOUT_RIGHT, Math.max(0, right))
+                .putInt(KEY_CUTOUT_BOTTOM, Math.max(0, bottom))
+                .apply();
+    }
 
     public static boolean isSyncEnabled(Context context) {
         return context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -81,7 +96,17 @@ public final class JavaControlsConverter {
                 screenW = 1920;
                 screenH = 1080;
             }
-            CustomControls controls = loadJavaControls(context, screenW, screenH);
+
+            SharedPreferences prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+            int cutoutLeft = Math.min(screenW / 5, Math.max(0, prefs.getInt(KEY_CUTOUT_LEFT, 0)));
+            int cutoutRight = Math.min(screenW / 5, Math.max(0, prefs.getInt(KEY_CUTOUT_RIGHT, 0)));
+            int cutoutTop = Math.min(screenH / 5, Math.max(0, prefs.getInt(KEY_CUTOUT_TOP, 0)));
+            int cutoutBottom = Math.min(screenH / 5, Math.max(0, prefs.getInt(KEY_CUTOUT_BOTTOM, 0)));
+
+            int safeW = Math.max(320, screenW - cutoutLeft - cutoutRight);
+            int safeH = Math.max(240, screenH - cutoutTop - cutoutBottom);
+
+            CustomControls controls = loadJavaControls(context, safeW, safeH);
             if (controls == null || controls.mControlDataList == null) return 0;
 
             float layoutScale = controls.scaledAt > 0f ? controls.scaledAt : 100f;
@@ -99,7 +124,8 @@ public final class JavaControlsConverter {
             JSONArray customButtons = new JSONArray();
             for (ControlData data : flatButtons) {
                 if (data == null) continue;
-                JSONObject btn = convertButton(data, screenW, screenH, buttonScale);
+                JSONObject btn = convertButton(
+                        data, screenW, screenH, cutoutLeft, cutoutTop, safeW, safeH, buttonScale);
                 if (btn != null) {
                     customButtons.put(btn);
                 }
@@ -127,8 +153,11 @@ public final class JavaControlsConverter {
             root.put("keyboard_button", true);
             root.put("sensitivity", store.getTouchSensitivity());
             root.put("virtual_mouse_sensitivity", store.getTouchSensitivity());
-            // Button dimensions already incorporate PREF_BUTTONSIZE / scaledAt 1:1 from Java.
+            // Button dimensions already incorporate PREF_BUTTONSIZE / scaledAt 1:1 from Java,
+            // and cutout insets are applied uniformly above. Keep avoid_cutout=false so Starling's
+            // per-button keep_clear() never pushes edge columns onto adjacent buttons.
             root.put("button_scale", 1.0f);
+            root.put("avoid_cutout", false);
             root.put("gyroscope", store.isGyroEnabled());
             root.put("gyro_sensitivity", store.getGyroSensitivity());
             root.put("show_control_hub", false);
@@ -163,7 +192,8 @@ public final class JavaControlsConverter {
                 }
                 root.put("joystick_style", joyStyle);
 
-                JSONObject joyPlacement = buildJoystickPlacement(joystick, screenW, screenH, buttonScale);
+                JSONObject joyPlacement = buildJoystickPlacement(
+                        joystick, screenW, screenH, cutoutLeft, cutoutTop, safeW, safeH, buttonScale);
                 if (joyPlacement != null) {
                     JSONArray layouts = new JSONArray();
                     for (int l = 0; l < 3; l++) {
@@ -209,14 +239,14 @@ public final class JavaControlsConverter {
         }
     }
 
-    private static CustomControls loadJavaControls(Context context, int screenW, int screenH) {
+    private static CustomControls loadJavaControls(Context context, int safeW, int safeH) {
         String customPath = LauncherPreferences.PREF_DEFAULTCTRL_PATH;
         if (customPath != null && !customPath.trim().isEmpty()) {
             File file = new File(customPath);
             if (file.isFile() && file.canRead()) {
                 try {
                     CustomControls loaded = LayoutConverter.loadAndConvertIfNecessary(
-                            new Point(screenW, screenH), customPath);
+                            new Point(safeW, safeH), customPath);
                     if (loaded != null && loaded.mControlDataList != null && !loaded.mControlDataList.isEmpty()) {
                         return loaded;
                     }
@@ -227,7 +257,7 @@ public final class JavaControlsConverter {
         }
         try (InputStream is = context.getAssets().open("default.json")) {
             String json = Tools.read(is);
-            return LayoutConverter.internalLoad(new Point(screenW, screenH), json);
+            return LayoutConverter.internalLoad(new Point(safeW, safeH), json);
         } catch (Throwable t) {
             Log.w(TAG, "Failed loading default.json", t);
             return null;
@@ -235,7 +265,10 @@ public final class JavaControlsConverter {
     }
 
     private static JSONObject buildJoystickPlacement(
-            ControlJoystickData joystick, int screenW, int screenH, float buttonScale) {
+            ControlJoystickData joystick,
+            int screenW, int screenH,
+            int cutoutLeft, int cutoutTop, int safeW, int safeH,
+            float buttonScale) {
         float origWPx = joystick.getWidth();
         float origHPx = joystick.getHeight();
         try {
@@ -243,12 +276,12 @@ public final class JavaControlsConverter {
             joystick.setHeight(origHPx * buttonScale);
             float widthPx = Math.max(36f, joystick.getWidth());
             float heightPx = Math.max(36f, joystick.getHeight());
-            float xPx = joystick.dynamicX != null && !joystick.dynamicX.isEmpty()
-                    ? joystick.insertDynamicPos(joystick.dynamicX, screenW, screenH)
-                    : screenW * 0.16f;
-            float yPx = joystick.dynamicY != null && !joystick.dynamicY.isEmpty()
-                    ? joystick.insertDynamicPos(joystick.dynamicY, screenW, screenH)
-                    : screenH * 0.70f;
+            float xPx = cutoutLeft + (joystick.dynamicX != null && !joystick.dynamicX.isEmpty()
+                    ? joystick.insertDynamicPos(joystick.dynamicX, safeW, safeH)
+                    : safeW * 0.16f);
+            float yPx = cutoutTop + (joystick.dynamicY != null && !joystick.dynamicY.isEmpty()
+                    ? joystick.insertDynamicPos(joystick.dynamicY, safeW, safeH)
+                    : safeH * 0.70f);
             float cx = clamp((xPx + widthPx * 0.5f) / (float) screenW, 0.04f, 0.96f);
             float cy = clamp((yPx + heightPx * 0.5f) / (float) screenH, 0.04f, 0.96f);
             float size = clamp(Math.max(widthPx, heightPx) / (float) screenH, 0.06f, 0.50f);
@@ -294,7 +327,10 @@ public final class JavaControlsConverter {
     }
 
     private static JSONObject convertButton(
-            ControlData data, int screenW, int screenH, float buttonScale) {
+            ControlData data,
+            int screenW, int screenH,
+            int cutoutLeft, int cutoutTop, int safeW, int safeH,
+            float buttonScale) {
         float origWPx = data.getWidth();
         float origHPx = data.getHeight();
         try {
@@ -318,15 +354,19 @@ public final class JavaControlsConverter {
             float xPx;
             float yPx;
             try {
-                xPx = data.dynamicX != null && !data.dynamicX.isEmpty()
-                        ? data.insertDynamicPos(data.dynamicX, screenW, screenH)
-                        : screenW * 0.5f;
-                yPx = data.dynamicY != null && !data.dynamicY.isEmpty()
-                        ? data.insertDynamicPos(data.dynamicY, screenW, screenH)
-                        : screenH * 0.5f;
+                xPx = cutoutLeft + (data.dynamicX != null && !data.dynamicX.isEmpty()
+                        ? data.insertDynamicPos(data.dynamicX, safeW, safeH)
+                        : safeW * 0.5f);
+                yPx = cutoutTop + (data.dynamicY != null && !data.dynamicY.isEmpty()
+                        ? data.insertDynamicPos(data.dynamicY, safeW, safeH)
+                        : safeH * 0.5f);
             } catch (Throwable t) {
                 return null;
             }
+
+            // Clamp button rect cleanly inside screen bounds
+            xPx = clamp(xPx, cutoutLeft, Math.max(cutoutLeft, screenW - widthPx));
+            yPx = clamp(yPx, cutoutTop, Math.max(cutoutTop, screenH - heightPx));
 
             float cx = clamp((xPx + widthPx * 0.5f) / (float) screenW, 0.01f, 0.99f);
             float cy = clamp((yPx + heightPx * 0.5f) / (float) screenH, 0.01f, 0.99f);
@@ -398,6 +438,10 @@ public final class JavaControlsConverter {
         }
     }
 
+    /**
+     * Maps Nemesis v9 control keycodes (special negative buttons + Android {@link KeyEvent} keycodes
+     * emitted by {@link LayoutConverter}) to Starling's keybind token strings.
+     */
     private static String mapKeycode(int code) {
         switch (code) {
             case ControlData.SPECIALBTN_KEYBOARD:
@@ -419,50 +463,64 @@ public final class JavaControlsConverter {
                 return "mouse.scroll.up";
             case ControlData.SPECIALBTN_SCROLLDOWN:
                 return "mouse.scroll.down";
-            case LwjglGlfwKeycode.GLFW_KEY_SPACE: return "key.keyboard.space";
-            case LwjglGlfwKeycode.GLFW_KEY_APOSTROPHE: return "key.keyboard.apostrophe";
-            case LwjglGlfwKeycode.GLFW_KEY_COMMA: return "key.keyboard.comma";
-            case LwjglGlfwKeycode.GLFW_KEY_MINUS: return "key.keyboard.minus";
-            case LwjglGlfwKeycode.GLFW_KEY_PERIOD: return "key.keyboard.period";
-            case LwjglGlfwKeycode.GLFW_KEY_SLASH: return "key.keyboard.slash";
-            case LwjglGlfwKeycode.GLFW_KEY_SEMICOLON: return "key.keyboard.semicolon";
-            case LwjglGlfwKeycode.GLFW_KEY_EQUAL: return "key.keyboard.equal";
-            case LwjglGlfwKeycode.GLFW_KEY_LEFT_BRACKET: return "key.keyboard.left.bracket";
-            case LwjglGlfwKeycode.GLFW_KEY_BACKSLASH: return "key.keyboard.backslash";
-            case LwjglGlfwKeycode.GLFW_KEY_RIGHT_BRACKET: return "key.keyboard.right.bracket";
-            case LwjglGlfwKeycode.GLFW_KEY_GRAVE_ACCENT: return "key.keyboard.grave.accent";
-            case LwjglGlfwKeycode.GLFW_KEY_ESCAPE: return "key.keyboard.escape";
-            case LwjglGlfwKeycode.GLFW_KEY_ENTER: return "key.keyboard.enter";
-            case LwjglGlfwKeycode.GLFW_KEY_TAB: return "key.keyboard.tab";
-            case LwjglGlfwKeycode.GLFW_KEY_BACKSPACE: return "key.keyboard.backspace";
-            case LwjglGlfwKeycode.GLFW_KEY_INSERT: return "key.keyboard.insert";
-            case LwjglGlfwKeycode.GLFW_KEY_DELETE: return "key.keyboard.delete";
-            case LwjglGlfwKeycode.GLFW_KEY_RIGHT: return "key.keyboard.right";
-            case LwjglGlfwKeycode.GLFW_KEY_LEFT: return "key.keyboard.left";
-            case LwjglGlfwKeycode.GLFW_KEY_DOWN: return "key.keyboard.down";
-            case LwjglGlfwKeycode.GLFW_KEY_UP: return "key.keyboard.up";
-            case LwjglGlfwKeycode.GLFW_KEY_PAGE_UP: return "key.keyboard.page.up";
-            case LwjglGlfwKeycode.GLFW_KEY_PAGE_DOWN: return "key.keyboard.page.down";
-            case LwjglGlfwKeycode.GLFW_KEY_HOME: return "key.keyboard.home";
-            case LwjglGlfwKeycode.GLFW_KEY_END: return "key.keyboard.end";
-            case LwjglGlfwKeycode.GLFW_KEY_CAPS_LOCK: return "key.keyboard.caps.lock";
-            case LwjglGlfwKeycode.GLFW_KEY_LEFT_SHIFT: return "key.keyboard.left.shift";
-            case LwjglGlfwKeycode.GLFW_KEY_LEFT_CONTROL: return "key.keyboard.left.control";
-            case LwjglGlfwKeycode.GLFW_KEY_LEFT_ALT: return "key.keyboard.left.alt";
-            case LwjglGlfwKeycode.GLFW_KEY_RIGHT_SHIFT: return "key.keyboard.right.shift";
-            case LwjglGlfwKeycode.GLFW_KEY_RIGHT_CONTROL: return "key.keyboard.right.control";
-            case LwjglGlfwKeycode.GLFW_KEY_RIGHT_ALT: return "key.keyboard.right.alt";
+            case KeyEvent.KEYCODE_SPACE: return "key.keyboard.space";
+            case KeyEvent.KEYCODE_APOSTROPHE: return "key.keyboard.apostrophe";
+            case KeyEvent.KEYCODE_COMMA: return "key.keyboard.comma";
+            case KeyEvent.KEYCODE_MINUS: return "key.keyboard.minus";
+            case KeyEvent.KEYCODE_PERIOD: return "key.keyboard.period";
+            case KeyEvent.KEYCODE_SLASH: return "key.keyboard.slash";
+            case KeyEvent.KEYCODE_SEMICOLON: return "key.keyboard.semicolon";
+            case KeyEvent.KEYCODE_EQUALS: return "key.keyboard.equal";
+            case KeyEvent.KEYCODE_LEFT_BRACKET: return "key.keyboard.left.bracket";
+            case KeyEvent.KEYCODE_BACKSLASH: return "key.keyboard.backslash";
+            case KeyEvent.KEYCODE_RIGHT_BRACKET: return "key.keyboard.right.bracket";
+            case KeyEvent.KEYCODE_GRAVE: return "key.keyboard.grave.accent";
+            case KeyEvent.KEYCODE_ESCAPE: return "key.keyboard.escape";
+            case KeyEvent.KEYCODE_ENTER: return "key.keyboard.enter";
+            case KeyEvent.KEYCODE_TAB: return "key.keyboard.tab";
+            case KeyEvent.KEYCODE_DEL: return "key.keyboard.backspace";
+            case KeyEvent.KEYCODE_INSERT: return "key.keyboard.insert";
+            case KeyEvent.KEYCODE_FORWARD_DEL: return "key.keyboard.delete";
+            case KeyEvent.KEYCODE_DPAD_RIGHT: return "key.keyboard.right";
+            case KeyEvent.KEYCODE_DPAD_LEFT: return "key.keyboard.left";
+            case KeyEvent.KEYCODE_DPAD_DOWN: return "key.keyboard.down";
+            case KeyEvent.KEYCODE_DPAD_UP: return "key.keyboard.up";
+            case KeyEvent.KEYCODE_PAGE_UP: return "key.keyboard.page.up";
+            case KeyEvent.KEYCODE_PAGE_DOWN: return "key.keyboard.page.down";
+            case KeyEvent.KEYCODE_MOVE_HOME: return "key.keyboard.home";
+            case KeyEvent.KEYCODE_MOVE_END: return "key.keyboard.end";
+            case KeyEvent.KEYCODE_CAPS_LOCK: return "key.keyboard.caps.lock";
+            case KeyEvent.KEYCODE_SCROLL_LOCK: return "key.keyboard.scroll.lock";
+            case KeyEvent.KEYCODE_NUM_LOCK: return "key.keyboard.num.lock";
+            case KeyEvent.KEYCODE_SYSRQ: return "key.keyboard.print.screen";
+            case KeyEvent.KEYCODE_BREAK: return "key.keyboard.pause";
+            case KeyEvent.KEYCODE_SHIFT_LEFT: return "key.keyboard.left.shift";
+            case KeyEvent.KEYCODE_CTRL_LEFT: return "key.keyboard.left.control";
+            case KeyEvent.KEYCODE_ALT_LEFT: return "key.keyboard.left.alt";
+            case KeyEvent.KEYCODE_SHIFT_RIGHT: return "key.keyboard.right.shift";
+            case KeyEvent.KEYCODE_CTRL_RIGHT: return "key.keyboard.right.control";
+            case KeyEvent.KEYCODE_ALT_RIGHT: return "key.keyboard.right.alt";
+            case KeyEvent.KEYCODE_NUMPAD_DOT: return "key.keyboard.keypad.decimal";
+            case KeyEvent.KEYCODE_NUMPAD_DIVIDE: return "key.keyboard.keypad.divide";
+            case KeyEvent.KEYCODE_NUMPAD_MULTIPLY: return "key.keyboard.keypad.multiply";
+            case KeyEvent.KEYCODE_NUMPAD_SUBTRACT: return "key.keyboard.keypad.subtract";
+            case KeyEvent.KEYCODE_NUMPAD_ADD: return "key.keyboard.keypad.add";
+            case KeyEvent.KEYCODE_NUMPAD_ENTER: return "key.keyboard.keypad.enter";
+            case KeyEvent.KEYCODE_NUMPAD_EQUALS: return "key.keyboard.keypad.equal";
             default:
-                if (code >= LwjglGlfwKeycode.GLFW_KEY_A && code <= LwjglGlfwKeycode.GLFW_KEY_Z) {
-                    char ch = (char) ('a' + (code - LwjglGlfwKeycode.GLFW_KEY_A));
+                if (code >= KeyEvent.KEYCODE_A && code <= KeyEvent.KEYCODE_Z) {
+                    char ch = (char) ('a' + (code - KeyEvent.KEYCODE_A));
                     return "key.keyboard." + ch;
                 }
-                if (code >= LwjglGlfwKeycode.GLFW_KEY_0 && code <= LwjglGlfwKeycode.GLFW_KEY_9) {
-                    char ch = (char) ('0' + (code - LwjglGlfwKeycode.GLFW_KEY_0));
+                if (code >= KeyEvent.KEYCODE_0 && code <= KeyEvent.KEYCODE_9) {
+                    char ch = (char) ('0' + (code - KeyEvent.KEYCODE_0));
                     return "key.keyboard." + ch;
                 }
-                if (code >= LwjglGlfwKeycode.GLFW_KEY_F1 && code <= LwjglGlfwKeycode.GLFW_KEY_F12) {
-                    return "key.keyboard.f" + (1 + (code - LwjglGlfwKeycode.GLFW_KEY_F1));
+                if (code >= KeyEvent.KEYCODE_F1 && code <= KeyEvent.KEYCODE_F12) {
+                    return "key.keyboard.f" + (1 + (code - KeyEvent.KEYCODE_F1));
+                }
+                if (code >= KeyEvent.KEYCODE_NUMPAD_0 && code <= KeyEvent.KEYCODE_NUMPAD_9) {
+                    return "key.keyboard.keypad." + (code - KeyEvent.KEYCODE_NUMPAD_0);
                 }
                 return null;
         }
@@ -502,8 +560,7 @@ public final class JavaControlsConverter {
         }
     }
 
-    private static float clamp(float value, float min, float max) {
-        if (Float.isNaN(value) || Float.isInfinite(value)) return min;
-        return Math.max(min, Math.min(max, value));
+    private static float clamp(float v, float min, float max) {
+        return Math.max(min, Math.min(max, v));
     }
 }

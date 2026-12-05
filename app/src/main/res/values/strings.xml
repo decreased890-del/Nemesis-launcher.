@@ -261,8 +261,9 @@
     <string name="skins_error">Failed to load the skin library</string>
     <string name="skins_no_account">Add an account first</string>
     <string name="skins_applied_toast">Skin applied to %1$s</string>
-    <string name="skins_applied_local_toast">Skin saved for %1$s. The game shows it with a skin mod such as CustomSkinLoader.</string>
-    <string name="capes_applied_local_toast">Cape saved for %1$s. The game shows it with a skin mod such as CustomSkinLoader.</string>
+    <string name="skins_applied_local_toast">Skin saved for %1$s and synced to launcher.</string>
+    <string name="capes_applied_local_toast">Cape equipped for %1$s! Ready in Rust &amp; Java (CustomSkinLoader).</string>
+    <string name="skins_wavy_cape">Wavy Cape Physics</string>
     <string name="skins_elyby_unsupported">Ely.by does not allow changing skins from the launcher. Opening ely.by...</string>
     <string name="capes_elyby_unsupported">Ely.by does not allow changing capes from the launcher. Opening ely.by...</string>
     <string name="capes_microsoft_unsupported">Minecraft does not allow custom capes on Microsoft accounts</string>

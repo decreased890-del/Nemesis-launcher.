@@ -63,6 +63,7 @@
         android:background="?attr/selectableItemBackgroundBorderless"
         android:contentDescription="@string/global_delete"
         android:padding="5dp"
-        android:src="@drawable/ic_px_trash"
+        android:scaleType="fitCenter"
+        android:src="@drawable/ic_ui_trash"
         android:tint="#FFFF7A7E" />
 </LinearLayout>
