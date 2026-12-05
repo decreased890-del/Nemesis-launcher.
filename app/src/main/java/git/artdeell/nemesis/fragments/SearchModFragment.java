@@ -307,19 +307,14 @@ public class SearchModFragment extends Fragment implements ModItemAdapter.Search
             if (TAB_TYPES[i] == contentType) hint = TAB_HINTS[i];
         }
         mSearchEditText.setHint(hint);
-        boolean rustModsTab = mSearchFilters.rustMode && contentType == SearchFilters.CONTENT_MOD;
-        int sourceVisibility = rustModsTab ? View.GONE : View.VISIBLE;
-        mChipAll.setVisibility(sourceVisibility);
-        mChipModrinth.setVisibility(sourceVisibility);
-        mChipCurseforge.setVisibility(sourceVisibility);
-        mVersionDropdown.setVisibility(rustModsTab ? View.GONE : View.VISIBLE);
-        mLoaderDropdown.setVisibility(!rustModsTab && mSearchFilters.usesLoader() ? View.VISIBLE : View.GONE);
-        if (rustModsTab && mSource != ModItemAdapter.SOURCE_ALL) {
-            selectSource(ModItemAdapter.SOURCE_ALL);
-        }
+        mChipAll.setVisibility(View.VISIBLE);
+        mChipModrinth.setVisibility(View.VISIBLE);
+        mChipCurseforge.setVisibility(View.VISIBLE);
+        mVersionDropdown.setVisibility(View.VISIBLE);
+        mLoaderDropdown.setVisibility(mSearchFilters.usesLoader() ? View.VISIBLE : View.GONE);
         updateDropdownLabels();
 
-        boolean modrinthAvailable = !rustModsTab && contentType != SearchFilters.CONTENT_WORLD;
+        boolean modrinthAvailable = contentType != SearchFilters.CONTENT_WORLD;
         mChipModrinth.setEnabled(modrinthAvailable);
         mChipModrinth.setAlpha(modrinthAvailable ? 1f : 0.4f);
         if (!modrinthAvailable && mSource == Constants.SOURCE_MODRINTH) {
@@ -430,9 +425,12 @@ public class SearchModFragment extends Fragment implements ModItemAdapter.Search
     /** Reflects the active filters on the filter row under the search field. */
     private void updateDropdownLabels() {
         if (mVersionDropdown == null) return;
-        mVersionDropdown.setText(mSearchFilters.mcVersion == null || mSearchFilters.mcVersion.isEmpty()
-                ? getString(R.string.ui_version_label) : mSearchFilters.mcVersion);
-        mVersionDropdown.setSelected(mSearchFilters.mcVersion != null && !mSearchFilters.mcVersion.isEmpty());
+        String effectiveVer = (mSearchFilters.mcVersion != null && !mSearchFilters.mcVersion.isEmpty())
+                ? mSearchFilters.mcVersion
+                : (mSearchFilters.rustMode ? "1.21.11" : null);
+        mVersionDropdown.setText(effectiveVer == null
+                ? getString(R.string.ui_version_label) : effectiveVer);
+        mVersionDropdown.setSelected(effectiveVer != null);
 
         String category = categoryLabel();
         mCategoryDropdown.setText(category == null ? getString(R.string.ui_category_label) : category);

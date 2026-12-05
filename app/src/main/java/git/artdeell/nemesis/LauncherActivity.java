@@ -711,6 +711,7 @@ public class LauncherActivity extends BaseActivity {
             String stage = intent.getStringExtra(io.github.juanluci.starling.RustPrepareService.EXTRA_STAGE);
             int pct = intent.getIntExtra(io.github.juanluci.starling.RustPrepareService.EXTRA_PERCENT, 0);
             String msg = intent.getStringExtra(io.github.juanluci.starling.RustPrepareService.EXTRA_MESSAGE);
+            RustClientManager.updatePrepareStateFromService(stage, pct, msg);
             boolean terminal = "done".equals(stage) || "failed".equals(stage) || "cancelled".equals(stage);
             if (!terminal) {
                 ProgressLayout.setTitle(ProgressLayout.RUST_PREPARE, getString(R.string.rust_preparing_title));

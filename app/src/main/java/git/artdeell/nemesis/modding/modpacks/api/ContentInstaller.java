@@ -115,7 +115,7 @@ public class ContentInstaller {
         if (detail.versionUrls == null || detail.versionUrls.length == 0) {
             throw new IOException("The project has no downloadable versions");
         }
-        if (versionIndex < 0) versionIndex = 0;
+        if (versionIndex < 0) versionIndex = pickRustVersionIndex(detail);
         if (versionIndex >= detail.versionUrls.length) throw new IOException("Unknown version index");
         String url = detail.versionUrls[versionIndex];
         if (url == null || url.isEmpty()) throw new IOException("The version has no download url");
@@ -134,6 +134,20 @@ public class ContentInstaller {
             } finally {
                 //noinspection ResultOfMethodCallIgnored
                 archive.delete();
+            }
+        }
+
+        if (detail.contentType == SearchFilters.CONTENT_MOD
+                && detail.apiSource != Constants.SOURCE_HORIZON
+                && fileName.toLowerCase(java.util.Locale.ROOT).endsWith(".jar")) {
+            File tmpJar = new File(new File(Tools.DIR_CACHE, "rust-port"), fileName);
+            try {
+                download(url, hash, tmpJar, buffer);
+                String modId = RustClientManager.portJavaMod(context, tmpJar);
+                return "horizon-mods/" + modId;
+            } finally {
+                //noinspection ResultOfMethodCallIgnored
+                tmpJar.delete();
             }
         }
 
@@ -171,6 +185,15 @@ public class ContentInstaller {
             download(url, hash, destination, buffer);
         }
         return subDir + "/" + fileName;
+    }
+
+    private static int pickRustVersionIndex(ModDetail detail) {
+        if (detail != null && detail.mcVersionNames != null) {
+            for (int i = 0; i < detail.mcVersionNames.length && i < detail.versionUrls.length; i++) {
+                if ("1.21.11".equals(detail.mcVersionNames[i])) return i;
+            }
+        }
+        return 0;
     }
 
     /**

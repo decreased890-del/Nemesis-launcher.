@@ -18,6 +18,8 @@ import android.widget.Toast;
 import androidx.annotation.Nullable;
 import androidx.core.content.ContextCompat;
 
+import com.kdt.mcgui.ProgressLayout;
+
 import org.json.JSONArray;
 import org.json.JSONObject;
 
@@ -184,6 +186,8 @@ public final class RustClientManager {
         sPreparing = true;
         sPreparePercent = 0;
         sPrepareMessage = context.getString(R.string.rust_preparing_starting);
+        ProgressLayout.setTitle(ProgressLayout.RUST_PREPARE, context.getString(R.string.rust_preparing_title));
+        ProgressLayout.setProgress(ProgressLayout.RUST_PREPARE, 0, sPrepareMessage);
         Intent service = new Intent(context, RustPrepareService.class)
                 .setAction(RustPrepareService.ACTION_START);
         ContextCompat.startForegroundService(context, service);
@@ -191,9 +195,55 @@ public final class RustClientManager {
 
     public static void cancelBackgroundPrepare(Context context) {
         sPreparing = false;
+        sPreparePercent = 0;
+        sPrepareMessage = "";
+        ProgressLayout.clearProgress(ProgressLayout.RUST_PREPARE);
+        Intent cancelBroadcast = new Intent(RustPrepareService.ACTION_PROGRESS)
+                .setPackage(context.getPackageName())
+                .putExtra(RustPrepareService.EXTRA_STAGE, "cancelled")
+                .putExtra(RustPrepareService.EXTRA_PERCENT, 0)
+                .putExtra(RustPrepareService.EXTRA_MESSAGE, "");
+        context.sendBroadcast(cancelBroadcast);
         Intent service = new Intent(context, RustPrepareService.class)
                 .setAction(RustPrepareService.ACTION_CANCEL);
         context.startService(service);
+    }
+
+    public static void updatePrepareStateFromService(String stage, int pct, @Nullable String msg) {
+        boolean terminal = "done".equals(stage) || "failed".equals(stage) || "cancelled".equals(stage);
+        sPreparing = !terminal;
+        sPreparePercent = terminal ? 0 : Math.max(0, Math.min(100, pct));
+        sPrepareMessage = terminal || msg == null ? "" : msg;
+    }
+
+    private static volatile boolean sPortNativeLoaded;
+    private static native String nativePortJavaMod(String jarPath, String gameDir);
+
+    public static String portJavaMod(Context context, File jarFile) throws java.io.IOException {
+        if (!sPortNativeLoaded) {
+            File otaLib = findOtaHorizonLib(context);
+            try {
+                if (otaLib != null && otaLib.isFile()) {
+                    System.load(otaLib.getAbsolutePath());
+                } else {
+                    System.loadLibrary("horizon");
+                }
+                sPortNativeLoaded = true;
+            } catch (Throwable t) {
+                throw new java.io.IOException("Rust mod porter library unavailable", t);
+            }
+        }
+        File gameDir = getActiveGameDir(context);
+        String result = nativePortJavaMod(jarFile.getAbsolutePath(), gameDir.getAbsolutePath());
+        if (result == null) {
+            throw new java.io.IOException("Failed to port Java mod for Rust");
+        }
+        if (result.startsWith("OK|")) {
+            String[] parts = result.split("\\|", 3);
+            return parts.length > 1 ? parts[1] : jarFile.getName();
+        }
+        String err = result.startsWith("ERR|") ? result.substring(4) : result;
+        throw new java.io.IOException(err);
     }
 
     public static void clearPreparedCache(Context context) {

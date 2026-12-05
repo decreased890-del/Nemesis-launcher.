@@ -111,10 +111,16 @@ public class RustModCatalogApi implements ModpackApi {
         conn.setRequestProperty("Accept", "application/json");
         conn.setRequestProperty("User-Agent", "Nemesis-Launcher-Rust-Catalog");
         int code = conn.getResponseCode();
+        if (code == HttpURLConnection.HTTP_NOT_FOUND) {
+            conn.disconnect();
+            sCache = Collections.emptyList();
+            sCacheTimeMs = now;
+            return sCache;
+        }
         if (code < 200 || code >= 300) {
             conn.disconnect();
             if (sCache != null) return sCache;
-            throw new IOException("Horizon mod registry returned HTTP " + code);
+            return Collections.emptyList();
         }
         String body;
         try (InputStream in = conn.getInputStream()) {
@@ -325,10 +331,10 @@ public class RustModCatalogApi implements ModpackApi {
             return "mod".equals(kind) || "native-mod".equals(kind);
         }
         if (contentType == SearchFilters.CONTENT_SHADER) {
-            return "shader".equals(kind) || "shader-pack".equals(kind);
+            return "shader".equals(kind) || "shaderpack".equals(kind) || "shader-pack".equals(kind);
         }
         if (contentType == SearchFilters.CONTENT_RESOURCEPACK) {
-            return "resource-pack".equals(kind);
+            return "resourcepack".equals(kind) || "resource-pack".equals(kind);
         }
         return false;
     }
