@@ -1156,7 +1156,7 @@
     <string name="home_instance_settings_desc">Instance settings and mods</string>
 
     <!-- Onboarding & Spotlight Tutorial -->
-    <string name="onboarding_title_prefix">Welcome to </string>
+    <string name="onboarding_title_prefix">"Welcome to "</string>
     <string name="onboarding_title_brand">Nemesis</string>
     <string name="onboarding_subtitle">Review our policies and launcher essentials before you play.</string>
     <string name="onboarding_privacy_title">Privacy Policy</string>
@@ -1169,7 +1169,7 @@
     <string name="onboarding_paid_desc">Official Mojang/Microsoft ownership is required for licensed Java servers.</string>
     <string name="onboarding_read_more">Read more</string>
     <string name="onboarding_agree_checkbox">I have read all and agree</string>
-    <string name="onboarding_continue">Continue</string>
+    <string name="onboarding_continue">I Agree to All &amp; Continue</string>
     <string name="tutorial_skip">Skip</string>
     <string name="tutorial_next">Next</string>
     <string name="tutorial_finish">Finish</string>

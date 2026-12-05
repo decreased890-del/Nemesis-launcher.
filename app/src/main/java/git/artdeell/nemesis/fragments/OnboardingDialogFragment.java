@@ -1,8 +1,8 @@
 package git.artdeell.nemesis.fragments;
 
 import android.app.Dialog;
-import android.graphics.Color;
 import android.graphics.drawable.ColorDrawable;
+import android.os.Build;
 import android.os.Bundle;
 import android.text.SpannableStringBuilder;
 import android.text.Spanned;
@@ -11,6 +11,7 @@ import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
+import android.view.WindowManager;
 import android.view.animation.DecelerateInterpolator;
 import android.widget.CheckBox;
 import android.widget.ScrollView;
@@ -26,7 +27,7 @@ import git.artdeell.nemesis.booster.GameBoosterEngine;
 
 /**
  * First-launch Welcome & Policy agreement modal.
- * Continue stays hidden until "I have read all and agree" is checked.
+ * Full-bleed edge-to-edge dark scrim with scrollable policy rows and pinned "I Agree to All & Continue".
  */
 public class OnboardingDialogFragment extends DialogFragment {
     public static final String TAG = "OnboardingDialog";
@@ -45,7 +46,7 @@ public class OnboardingDialogFragment extends DialogFragment {
     public void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setCancelable(false);
-        setStyle(STYLE_NO_TITLE, android.R.style.Theme_Translucent_NoTitleBar_Fullscreen);
+        setStyle(STYLE_NO_FRAME, android.R.style.Theme_Translucent_NoTitleBar_Fullscreen);
     }
 
     @NonNull
@@ -54,10 +55,40 @@ public class OnboardingDialogFragment extends DialogFragment {
         Dialog dialog = super.onCreateDialog(savedInstanceState);
         Window w = dialog.getWindow();
         if (w != null) {
-            w.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+            configureFullscreenWindow(w);
         }
         dialog.setCanceledOnTouchOutside(false);
         return dialog;
+    }
+
+    @Override
+    public void onStart() {
+        super.onStart();
+        Dialog dialog = getDialog();
+        if (dialog != null && dialog.getWindow() != null) {
+            configureFullscreenWindow(dialog.getWindow());
+        }
+    }
+
+    private static void configureFullscreenWindow(@NonNull Window w) {
+        w.setBackgroundDrawable(new ColorDrawable(0xCC06080D));
+        w.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
+        w.addFlags(WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
+                | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
+                | WindowManager.LayoutParams.FLAG_FULLSCREEN);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            WindowManager.LayoutParams lp = w.getAttributes();
+            lp.layoutInDisplayCutoutMode =
+                    WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+            w.setAttributes(lp);
+        }
+        w.getDecorView().setSystemUiVisibility(
+                View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                        | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+                        | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                        | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                        | View.SYSTEM_UI_FLAG_FULLSCREEN
+                        | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
     }
 
     @Nullable
@@ -72,8 +103,8 @@ public class OnboardingDialogFragment extends DialogFragment {
         super.onViewCreated(view, savedInstanceState);
 
         TextView title = view.findViewById(R.id.onboarding_title);
-        String prefix = getString(R.string.onboarding_title_prefix);
-        String brand = getString(R.string.onboarding_title_brand);
+        String prefix = getString(R.string.onboarding_title_prefix).trim() + " ";
+        String brand = getString(R.string.onboarding_title_brand).trim();
         SpannableStringBuilder sb = new SpannableStringBuilder(prefix + brand);
         sb.setSpan(new ForegroundColorSpan(0xFFA78BFA), prefix.length(),
                 prefix.length() + brand.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
@@ -81,8 +112,8 @@ public class OnboardingDialogFragment extends DialogFragment {
 
         View card = view.findViewById(R.id.onboarding_card);
         card.setAlpha(0f);
-        card.setTranslationY(40f);
-        card.animate().alpha(1f).translationY(0f).setDuration(360)
+        card.setTranslationY(32f);
+        card.animate().alpha(1f).translationY(0f).setDuration(320)
                 .setInterpolator(new DecelerateInterpolator()).start();
 
         view.findViewById(R.id.onboarding_read_privacy).setOnClickListener(v -> showPolicy(
@@ -92,7 +123,7 @@ public class OnboardingDialogFragment extends DialogFragment {
                 + "• Account Credentials: Microsoft tokens, Ely.by session tokens, and offline usernames "
                 + "are stored in private app storage and synced securely to the built-in Rust Engine.\n"
                 + "• Network Requests: The launcher only contacts official Mojang/Microsoft, Ely.by, "
-                + "Modrinth, CurseForge, KLauncher skins/capes, and GitHub release endpoints when you browse or sign in.\n"
+                + "Modrinth, CurseForge, KLauncher skins/capes, and GitHub endpoints when you browse or sign in.\n"
                 + "• Diagnostics & Logs: Crash reports and latest.log remain on your device unless you explicitly choose to share them."));
 
         view.findViewById(R.id.onboarding_read_terms).setOnClickListener(v -> showPolicy(
@@ -125,20 +156,10 @@ public class OnboardingDialogFragment extends DialogFragment {
         CheckBox agreeCheck = view.findViewById(R.id.onboarding_agree_check);
         View continueBtn = view.findViewById(R.id.onboarding_continue_btn);
 
-        agreeCheck.setOnCheckedChangeListener((buttonView, isChecked) -> {
-            if (isChecked) {
-                continueBtn.setVisibility(View.VISIBLE);
-                continueBtn.setAlpha(0f);
-                continueBtn.setScaleX(0.92f);
-                continueBtn.setScaleY(0.92f);
-                continueBtn.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(220).start();
-            } else {
-                continueBtn.setVisibility(View.GONE);
-            }
-        });
-
         continueBtn.setOnClickListener(v -> {
-            if (!agreeCheck.isChecked()) return;
+            if (!agreeCheck.isChecked()) {
+                agreeCheck.setChecked(true);
+            }
             GameBoosterEngine.setOnboardingDone(requireContext(), true);
             dismissAllowingStateLoss();
             if (mListener != null) {

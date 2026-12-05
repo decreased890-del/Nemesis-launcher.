@@ -108,6 +108,7 @@ jobs:
         with:
           name: rust-embed-${{ matrix.abi }}
           path: embed-rust/
+          retention-days: 1
           if-no-files-found: error
 
   build:
@@ -131,6 +132,8 @@ jobs:
           merge-multiple: true
 
       - name: Stage embedded Rust libs and assets into app
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           python3 - <<'PY'
           import shutil
@@ -139,6 +142,10 @@ jobs:
           shutil.copytree("embed-rust/assets", "app/src/main/assets", dirs_exist_ok=True)
           PY
           ls -lh app/src/main/jniLibs/arm64-v8a/ app/src/main/assets/
+          # Remove intermediate rust-embed-* artifacts so the completed run only keeps APK artifacts
+          for id in $(gh api "repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/artifacts" --jq '.artifacts[] | select(.name | startswith("rust-embed-")) | .id'); do
+            gh api -X DELETE "repos/${{ github.repository }}/actions/artifacts/$id" || true
+          done
 
       - name: Get LTW
         uses: dawidd6/action-download-artifact@v6
@@ -219,6 +226,7 @@ jobs:
           gradle :app:assembleFullPubRelease
           mv app/build/outputs/apk/full/pubRelease/app-full-pubRelease.apk out/NemesisLauncher-release.apk
       - name: Package Rust OTA bundles
+        if: github.event_name == 'workflow_dispatch' && inputs.publish_release == true
         run: |
           python3 - <<'PY'
           import zipfile
@@ -244,29 +252,41 @@ jobs:
           md5sum out/app-debug-full*.apk > out/app-debug-full.md5
           md5sum out/app-debug-noruntime*.apk > out/app-debug-noruntime.md5
 
-      - name: Upload Debug APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: app-debug
-          path: out/app-debug-full*.apk
-
-      - name: Upload Debug APK (arm64-v8a)
+      - name: Upload Debug APK (64-bit arm64-v8a)
         uses: actions/upload-artifact@v4
         with:
           name: app-debug-full-arm64-v8a
           path: out/app-debug-full-arm64-v8a.apk
 
-      - name: Upload Debug APK (No runtime)
+      - name: Upload Debug APK (32-bit armeabi-v7a)
         uses: actions/upload-artifact@v4
         with:
-          name: app-debug-noruntime
-          path: out/app-debug-noruntime*.apk
+          name: app-debug-full-armeabi-v7a
+          path: out/app-debug-full-armeabi-v7a.apk
 
-      - name: Upload Debug APK (No runtime, arm64-v8a)
+      - name: Upload Debug APK (Universal)
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-debug-full-universal
+          path: out/app-debug-full.apk
+
+      - name: Upload Debug APK (No runtime, 64-bit arm64-v8a)
         uses: actions/upload-artifact@v4
         with:
           name: app-debug-noruntime-arm64-v8a
           path: out/app-debug-noruntime-arm64-v8a.apk
+
+      - name: Upload Debug APK (No runtime, 32-bit armeabi-v7a)
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-debug-noruntime-armeabi-v7a
+          path: out/app-debug-noruntime-armeabi-v7a.apk
+
+      - name: Upload Debug APK (No runtime, Universal)
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-debug-noruntime-universal
+          path: out/app-debug-noruntime.apk
 
       - name: Publish fork release
         if: github.repository_owner != 'MojoLauncher' && github.event_name == 'workflow_dispatch' && inputs.publish_release == true
