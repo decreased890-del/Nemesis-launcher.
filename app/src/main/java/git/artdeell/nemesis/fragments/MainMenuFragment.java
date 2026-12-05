@@ -4,14 +4,12 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
-import android.graphics.Bitmap;
 import android.os.Build;
 import android.os.Bundle;
-import android.text.format.DateUtils;
 import android.view.View;
-import android.widget.ImageView;
+import android.view.animation.DecelerateInterpolator;
+import android.widget.ImageButton;
 import android.widget.TextView;
-import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -22,15 +20,12 @@ import com.kdt.mcgui.mcVersionSpinner;
 import git.artdeell.nemesis.NemesisApplication;
 import git.artdeell.nemesis.R;
 import git.artdeell.nemesis.Tools;
-import git.artdeell.nemesis.authenticator.accounts.Account;
-import git.artdeell.nemesis.authenticator.accounts.Accounts;
 import git.artdeell.nemesis.backgrounds.WallpaperTheme;
 import git.artdeell.nemesis.extra.ExtraConstants;
 import git.artdeell.nemesis.extra.ExtraCore;
 import git.artdeell.nemesis.instances.DisplayInstance;
 import git.artdeell.nemesis.instances.Instance;
 import git.artdeell.nemesis.instances.InstanceAdapterExtra;
-import git.artdeell.nemesis.instances.Instances;
 import git.artdeell.nemesis.prefs.screens.LauncherPreferenceFragment;
 import git.artdeell.nemesis.rust.RustClientManager;
 
@@ -42,15 +37,15 @@ public class MainMenuFragment extends Fragment {
 
     private mcVersionSpinner mVersionSpinner;
     private TextView mInstanceButton;
-    private View mEditButton;
+    private ImageButton mInstanceSettingsButton;
     private TextView mPlayButton;
-    private TextView mName, mMeta, mLastPlayed, mAccountName;
+    private TextView mName, mMeta;
     private TextView mChipLoader, mChipMods, mChipWorlds, mChipPacks;
-    private ImageView mAvatar;
     private String mVersion;
     private Object mLastSelection;
     private int mBindToken;
     private boolean mReceiverRegistered;
+    private boolean mEntrancePlayed;
 
     private final BroadcastReceiver mRustStateReceiver = new BroadcastReceiver() {
         @Override
@@ -69,9 +64,6 @@ public class MainMenuFragment extends Fragment {
 
         mName = view.findViewById(R.id.hero_instance_name);
         mMeta = view.findViewById(R.id.hero_instance_meta);
-        mLastPlayed = view.findViewById(R.id.home_last_played);
-        mAccountName = view.findViewById(R.id.home_account_name);
-        mAvatar = view.findViewById(R.id.home_account_avatar);
         mChipLoader = view.findViewById(R.id.home_chip_loader);
         mChipMods = view.findViewById(R.id.home_chip_mods);
         mChipWorlds = view.findViewById(R.id.home_chip_worlds);
@@ -79,7 +71,7 @@ public class MainMenuFragment extends Fragment {
 
         mVersionSpinner = view.findViewById(R.id.mc_version_spinner);
         mInstanceButton = view.findViewById(R.id.home_instance_button);
-        mEditButton = view.findViewById(R.id.home_edit_button);
+        mInstanceSettingsButton = view.findViewById(R.id.home_instance_settings_button);
         mPlayButton = view.findViewById(R.id.play_button);
 
         mVersionSpinner.setSelectionChangeListener(selection -> {
@@ -96,12 +88,40 @@ public class MainMenuFragment extends Fragment {
             if (isRustMode()) openRustSettings();
             else openInstanceList();
         });
-        mEditButton.setOnClickListener(v -> {
+        mInstanceSettingsButton.setOnClickListener(v -> {
             if (isRustMode()) openRustSettings();
-            else mVersionSpinner.openProfileEditor(requireActivity());
+            else openInstanceManagement();
         });
 
         refreshMode();
+        if (!mEntrancePlayed) {
+            mEntrancePlayed = true;
+            playEntranceAnimations(view);
+        }
+    }
+
+    private void playEntranceAnimations(@NonNull View root) {
+        View[] sequence = new View[]{
+                root.findViewById(R.id.hero_instance_name),
+                root.findViewById(R.id.hero_instance_meta),
+                root.findViewById(R.id.home_chips),
+                root.findViewById(R.id.home_action_row)
+        };
+        float offset = 28f * getResources().getDisplayMetrics().density;
+        DecelerateInterpolator interp = new DecelerateInterpolator(1.6f);
+        for (int i = 0; i < sequence.length; i++) {
+            View v = sequence[i];
+            if (v == null) continue;
+            v.setAlpha(0f);
+            v.setTranslationY(offset);
+            v.animate()
+                    .alpha(1f)
+                    .translationY(0f)
+                    .setStartDelay(55L * i)
+                    .setDuration(360)
+                    .setInterpolator(interp)
+                    .start();
+        }
     }
 
     private boolean isRustMode() {
@@ -124,7 +144,7 @@ public class MainMenuFragment extends Fragment {
             mBindToken++;
             mVersionSpinner.setVisibility(View.GONE);
             mInstanceButton.setVisibility(View.GONE);
-            mEditButton.setVisibility(View.VISIBLE);
+            mInstanceSettingsButton.setVisibility(View.VISIBLE);
             mPlayButton.setText(R.string.play_rust);
             mName.setText(R.string.rust_home_title);
             if (RustClientManager.isPreparing()) {
@@ -138,7 +158,6 @@ public class MainMenuFragment extends Fragment {
                         ? R.string.rust_home_ready
                         : R.string.rust_home_download_play);
             }
-            mLastPlayed.setText(R.string.rust_home_engine);
             setChip(mChipLoader, getString(R.string.rust_home_chip_engine));
             setChip(mChipMods, null);
             setChip(mChipWorlds, null);
@@ -150,7 +169,7 @@ public class MainMenuFragment extends Fragment {
             mInstanceButton.setText(R.string.home_version_button);
             mInstanceButton.setCompoundDrawablesRelativeWithIntrinsicBounds(
                     0, 0, R.drawable.ic_ui_chevron_down, 0);
-            mEditButton.setVisibility(View.VISIBLE);
+            mInstanceSettingsButton.setVisibility(View.VISIBLE);
             if (mLastSelection != null) {
                 bind(mLastSelection);
             }
@@ -160,6 +179,12 @@ public class MainMenuFragment extends Fragment {
 
     private void openInstanceList() {
         Tools.swapFragment(requireActivity(), InstanceListFragment.class, InstanceListFragment.TAG, null);
+    }
+
+    private void openInstanceManagement() {
+        Bundle args = new Bundle();
+        args.putInt(InstanceManageFragment.ARG_SECTION, InstanceManageFragment.SECTION_MODS);
+        Tools.swapFragment(requireActivity(), InstanceManageFragment.class, InstanceManageFragment.TAG, args);
     }
 
     private void openRustSettings() {
@@ -181,18 +206,12 @@ public class MainMenuFragment extends Fragment {
             mMeta.setText(mVersion != null
                     ? getString(R.string.main_menu_version_format, mVersion)
                     : getString(R.string.main_menu_select_instance));
-            long lastPlayed = findLastPlayed(instance);
-            mLastPlayed.setText(lastPlayed > 0
-                    ? DateUtils.getRelativeTimeSpanString(lastPlayed, System.currentTimeMillis(),
-                            DateUtils.MINUTE_IN_MILLIS, DateUtils.FORMAT_ABBREV_RELATIVE)
-                    : getString(R.string.home_recent_never_played));
             loadFacts(instance, token);
         } else if (selection instanceof InstanceAdapterExtra) {
             InstanceAdapterExtra extra = (InstanceAdapterExtra) selection;
             mVersion = null;
             mName.setText(R.string.main_menu_select_instance);
             mMeta.setText(extra.name);
-            mLastPlayed.setText(R.string.home_recent_never_played);
             setChip(mChipLoader, null);
             setChip(mChipMods, null);
             setChip(mChipWorlds, null);
@@ -267,20 +286,6 @@ public class MainMenuFragment extends Fragment {
         return count;
     }
 
-    private void bindAccount() {
-        NemesisApplication.sExecutorService.execute(() -> {
-            Account account = Accounts.getCurrent();
-            String name = account == null ? getString(R.string.home_no_account) : account.username;
-            Bitmap face = account == null ? null : account.getSkinFace();
-            Tools.runOnUiThread(() -> {
-                if (!isAdded()) return;
-                mAccountName.setText(name);
-                if (face != null) mAvatar.setImageBitmap(face);
-                else mAvatar.setImageResource(R.drawable.ic_ui_steve);
-            });
-        });
-    }
-
     private String displayVersion(String versionId) {
         String version = Tools.validOrNullString(versionId);
         if (Instance.VERSION_LATEST_RELEASE.equalsIgnoreCase(version)) {
@@ -289,21 +294,6 @@ public class MainMenuFragment extends Fragment {
             return getString(R.string.profiles_latest_snapshot);
         }
         return version;
-    }
-
-    private static long findLastPlayed(DisplayInstance instance) {
-        File root = instance.getInstanceRoot();
-        if (root == null) return 0;
-        long latest = 0;
-        for (File gameDirectory : new File[]{root, Instances.SHARED_DATA_DIRECTORY}) {
-            for (File candidate : new File[]{
-                    new File(gameDirectory, "logs/latest.log"),
-                    new File(gameDirectory, "saves"),
-                    gameDirectory}) {
-                if (candidate.exists()) latest = Math.max(latest, candidate.lastModified());
-            }
-        }
-        return latest;
     }
 
     @Override
@@ -340,7 +330,6 @@ public class MainMenuFragment extends Fragment {
     public void onResume() {
         super.onResume();
         ExtraCore.setValue(ExtraConstants.REFRESH_ACCOUNT_SPINNER, true);
-        bindAccount();
         refreshMode();
     }
 }

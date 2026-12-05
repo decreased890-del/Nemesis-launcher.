@@ -253,6 +253,17 @@ def patch_touch_controls(root: Path) -> None:
         '        "mouse.keyboard" => "Keyboard".into(),\n'
         '        "horizon.toggle.controls" => "GUI".into(),',
     )
+    replace_exact(
+        custom_rs,
+        '        p.size = (p.size * self.settings.button_scale)\n'
+        '            .min(self.aspect())\n'
+        '            .min(1.0);\n'
+        '        let half = [p.size / self.aspect() / 2.0, p.size / 2.0];',
+        '        p.size = (p.size * self.settings.button_scale)\n'
+        '            .min(self.aspect())\n'
+        '            .min(1.0);\n'
+        '        let half = [(p.size * p.width_ratio.clamp(0.25, 4.5)) / self.aspect() / 2.0, p.size / 2.0];',
+    )
 
     mc_rs = root / "crates/horizon-client/src/game/starling/mobile_controls/mod.rs"
     replace_exact(
@@ -320,6 +331,32 @@ def patch_touch_controls(root: Path) -> None:
     )
 
     ctrl_ui_rs = root / "crates/horizon-client/src/android_control_ui.rs"
+    replace_exact(
+        ctrl_ui_rs,
+        '    if tc.editor.is_some() || tc.hud_opacity_scale <= 0.001 {\n'
+        '        return;\n'
+        '    }',
+        '    let has_always_toggle = tc.settings.custom_buttons.iter().any(|c| {\n'
+        '        c.key == "horizon.toggle.controls" || c.key == "mouse.virtual.toggle"\n'
+        '    });\n'
+        '    if tc.editor.is_some() || (tc.hud_opacity_scale <= 0.001 && !has_always_toggle) {\n'
+        '        return;\n'
+        '    }',
+    )
+    replace_exact(
+        ctrl_ui_rs,
+        '        let [rx, ry, rw, rh] = [nx * w, ny * h, nw * w, nh * h];\n'
+        '        let alpha = (p.opacity.clamp(0.0, 1.0) * hud_scale).clamp(0.0, 1.0);',
+        '        let [rx, ry, rw, rh] = [nx * w, ny * h, nw * w, nh * h];\n'
+        '        let keep_visible = custom.key == "horizon.toggle.controls" || custom.key == "mouse.virtual.toggle";\n'
+        '        let btn_hud_scale = if keep_visible { 1.0 } else { hud_scale };\n'
+        '        let alpha = (p.opacity.clamp(0.0, 1.0) * btn_hud_scale).clamp(0.0, 1.0);',
+    )
+    replace_exact(
+        ctrl_ui_rs,
+        '        let fg_col = color::with_alpha(text_c, (alpha.max(0.75) * hud_scale).clamp(0.0, 1.0));',
+        '        let fg_col = color::with_alpha(text_c, (alpha.max(0.75) * btn_hud_scale).clamp(0.0, 1.0));',
+    )
     replace_exact(
         ctrl_ui_rs,
         '    // JoystickMoveArea visual zone indicator when Move is selected\n'
@@ -1993,6 +2030,254 @@ def patch_unified_horizon_ui(root: Path) -> None:
     )
 
 
+def patch_accounts_sync(root: Path) -> None:
+    sa_lib = root / "crates/starling-account/src/lib.rs"
+    replace_exact(
+        sa_lib,
+        '/// The selected account with a token good for playing, renewed (and saved) if needed: what the\n'
+        '/// game asks for when it starts, and again before joining a server.',
+        '/// Imports or updates a synced online profile from Nemesis Launcher (`nemesis-accounts-sync.json`).\n'
+        '#[allow(clippy::too_many_arguments)]\n'
+        'pub fn import_synced_account(\n'
+        '    dir: &Path,\n'
+        '    store: &dyn SecretStore,\n'
+        '    provider: Provider,\n'
+        '    uuid: &str,\n'
+        '    name: &str,\n'
+        '    access_token: &str,\n'
+        '    refresh_token: &str,\n'
+        '    expires_at: u64,\n'
+        '    xuid: Option<String>,\n'
+        '    select: bool,\n'
+        ') -> Result<(), String> {\n'
+        '    let _lock = account_lock();\n'
+        '    let mut list = Accounts::load(dir);\n'
+        '    let prev_selected = list.selected.clone();\n'
+        '    let prev_offline_selected = list.offline_selected.clone();\n'
+        '    let undashed = uuid.replace(\'-\', "").to_lowercase();\n'
+        '    let tmp_key = match provider {\n'
+        '        Provider::Microsoft => undashed.clone(),\n'
+        '        Provider::Ely => format!("ely{undashed}"),\n'
+        '    };\n'
+        '    let existing = list.accounts.iter().find(|a| a.key() == tmp_key).cloned();\n'
+        '    let account = Account {\n'
+        '        provider,\n'
+        '        uuid: undashed,\n'
+        '        name: name.to_owned(),\n'
+        '        skin: existing.as_ref().and_then(|a| a.skin.clone()),\n'
+        '        cape: existing.as_ref().and_then(|a| a.cape.clone()),\n'
+        '    };\n'
+        '    let secrets = Secrets {\n'
+        '        provider,\n'
+        '        refresh_token: refresh_token.to_owned(),\n'
+        '        minecraft_token: access_token.to_owned(),\n'
+        '        minecraft_expires_at: expires_at,\n'
+        '        xuid,\n'
+        '    };\n'
+        '    list.add(store, account, &secrets)?;\n'
+        '    if !select {\n'
+        '        list.selected = prev_selected;\n'
+        '        list.offline_selected = prev_offline_selected;\n'
+        '    }\n'
+        '    list.save(dir)\n'
+        '}\n\n'
+        '/// Imports an offline profile from Nemesis Launcher (`nemesis-accounts-sync.json`).\n'
+        'pub fn import_synced_offline(dir: &Path, name: &str, select: bool) -> Result<(), String> {\n'
+        '    let name = name.trim();\n'
+        '    if !valid_offline_name(name) {\n'
+        '        return Ok(());\n'
+        '    }\n'
+        '    let _lock = account_lock();\n'
+        '    let mut list = Accounts::load(dir);\n'
+        '    if !list.offline.iter().any(|n| n == name) {\n'
+        '        list.offline.push(name.to_owned());\n'
+        '    }\n'
+        '    if select {\n'
+        '        list.offline_selected = Some(name.to_owned());\n'
+        '        list.selected = None;\n'
+        '    }\n'
+        '    list.save(dir)\n'
+        '}\n\n'
+        '/// The selected account with a token good for playing, renewed (and saved) if needed: what the\n'
+        '/// game asks for when it starts, and again before joining a server.',
+    )
+
+    acc_rs = root / "crates/horizon-client/src/accounts.rs"
+    replace_exact(
+        acc_rs,
+        '/// Saved profiles, including offline names; metadata only, never credentials.\n'
+        'pub fn profiles() -> starling_account::Accounts {\n'
+        '    shared()\n'
+        '        .profiles\n'
+        '        .get_or_insert_with(|| starling_account::Accounts::load(&dir()))\n'
+        '        .clone()\n'
+        '}',
+        '/// Imports `nemesis-accounts-sync.json` written by Nemesis Launcher into SealedStore.\n'
+        'pub fn sync_from_launcher() {\n'
+        '    use std::sync::atomic::AtomicU64;\n'
+        '    static LAST_SYNC_MS: AtomicU64 = AtomicU64::new(0);\n'
+        '    let candidates = [\n'
+        '        crate::logging::private_home().join("nemesis-accounts-sync.json"),\n'
+        '        crate::logging::private_home().join("starling").join("nemesis-accounts-sync.json"),\n'
+        '        crate::logging::game_home().join("nemesis-accounts-sync.json"),\n'
+        '    ];\n'
+        '    let Some(raw) = candidates.iter().find_map(|p| std::fs::read_to_string(p).ok()) else {\n'
+        '        return;\n'
+        '    };\n'
+        '    let Ok(json) = serde_json::from_str::<serde_json::Value>(&raw) else {\n'
+        '        return;\n'
+        '    };\n'
+        '    let stamp = json.get("updated_at_ms").and_then(|v| v.as_u64()).unwrap_or(1);\n'
+        '    let prev = LAST_SYNC_MS.load(Ordering::Relaxed);\n'
+        '    if stamp <= prev {\n'
+        '        return;\n'
+        '    }\n'
+        '    let sel_type = json.get("selected_type").and_then(|v| v.as_str()).unwrap_or("");\n'
+        '    let sel_key = json\n'
+        '        .get("selected_key")\n'
+        '        .and_then(|v| v.as_str())\n'
+        '        .unwrap_or("")\n'
+        '        .replace(\':\', "");\n'
+        '    let st = store();\n'
+        '    let acc_dir = dir();\n'
+        '    if let Some(arr) = json.get("accounts").and_then(|v| v.as_array()) {\n'
+        '        for item in arr {\n'
+        '            let Some(name) = item.get("name").and_then(|v| v.as_str()) else { continue };\n'
+        '            let uuid = item.get("uuid").and_then(|v| v.as_str()).unwrap_or("").replace(\'-\', "").to_lowercase();\n'
+        '            let access = item.get("access_token").and_then(|v| v.as_str()).unwrap_or("");\n'
+        '            let refresh = item.get("refresh_token").and_then(|v| v.as_str()).unwrap_or("");\n'
+        '            let expires_at = item.get("expires_at").and_then(|v| v.as_u64()).unwrap_or(0);\n'
+        '            let xuid = item.get("xuid").and_then(|v| v.as_str()).map(str::to_owned);\n'
+        '            let is_ely = item.get("provider").and_then(|v| v.as_str()) == Some("ely");\n'
+        '            let provider = if is_ely { Provider::Ely } else { Provider::Microsoft };\n'
+        '            let key = if is_ely { format!("ely{uuid}") } else { uuid.clone() };\n'
+        '            let select = sel_type != "offline" && !sel_key.is_empty() && sel_key == key;\n'
+        '            let _ = starling_account::import_synced_account(\n'
+        '                &acc_dir, st.as_ref(), provider, &uuid, name, access, refresh, expires_at, xuid, select,\n'
+        '            );\n'
+        '        }\n'
+        '    }\n'
+        '    if let Some(arr) = json.get("offline").and_then(|v| v.as_array()) {\n'
+        '        for item in arr {\n'
+        '            let Some(name) = item.as_str() else { continue };\n'
+        '            let select = sel_type == "offline" && sel_key == name;\n'
+        '            let _ = starling_account::import_synced_offline(&acc_dir, name, select);\n'
+        '        }\n'
+        '    }\n'
+        '    LAST_SYNC_MS.store(stamp, Ordering::Relaxed);\n'
+        '    shared().profiles = Some(starling_account::Accounts::load(&acc_dir));\n'
+        '}\n\n'
+        '/// Saved profiles, including offline names; metadata only, never credentials.\n'
+        'pub fn profiles() -> starling_account::Accounts {\n'
+        '    sync_from_launcher();\n'
+        '    shared()\n'
+        '        .profiles\n'
+        '        .get_or_insert_with(|| starling_account::Accounts::load(&dir()))\n'
+        '        .clone()\n'
+        '}',
+    )
+    replace_exact(
+        acc_rs,
+        'pub fn resume() {\n'
+        '    if profiles().player().is_none() {\n'
+        '        return;\n'
+        '    }',
+        'pub fn resume() {\n'
+        '    sync_from_launcher();\n'
+        '    if profiles().player().is_none() {\n'
+        '        return;\n'
+        '    }',
+    )
+
+
+def patch_starling_catalog(root: Path) -> None:
+    horizon_rs = root / "launcher/src/browser/horizon.rs"
+    replace_exact(
+        horizon_rs,
+        '    let text = if at.starts_with("https://") {\n'
+        '        let response = download::agent(&at).get(&at).call().map_err(|e| match e {\n'
+        '            ureq::Error::Status(code, _) => format!("The mod registry answered {code}."),\n'
+        '            ureq::Error::Transport(t) => format!("The mod registry can\'t be reached: {t}"),\n'
+        '        })?;\n'
+        '        let mut text = String::new();\n'
+        '        response\n'
+        '            .into_reader()\n'
+        '            .take(MAX_INDEX)\n'
+        '            .read_to_string(&mut text)\n'
+        '            .map_err(|e| e.to_string())?;\n'
+        '        text',
+        '    let text = if at.starts_with("https://") {\n'
+        '        let candidates = if at == INDEX_URL {\n'
+        '            vec![INDEX_URL, "https://playhorizon.dev/api/mods/index.json"]\n'
+        '        } else {\n'
+        '            vec![at.as_str()]\n'
+        '        };\n'
+        '        let mut fetched = None;\n'
+        '        let mut last_err = String::new();\n'
+        '        for url in candidates {\n'
+        '            match download::agent(url).get(url).call() {\n'
+        '                Ok(response) => {\n'
+        '                    let mut body = String::new();\n'
+        '                    if response.into_reader().take(MAX_INDEX).read_to_string(&mut body).is_ok() && !body.is_empty() {\n'
+        '                        fetched = Some(body);\n'
+        '                        break;\n'
+        '                    }\n'
+        '                }\n'
+        '                Err(ureq::Error::Status(code, _)) => last_err = format!("The mod registry answered {code}."),\n'
+        '                Err(ureq::Error::Transport(t)) => last_err = format!("The mod registry can\'t be reached: {t}"),\n'
+        '            }\n'
+        '        }\n'
+        '        fetched.ok_or_else(|| if last_err.is_empty() { "The mod registry could not be reached.".into() } else { last_err })?',
+    )
+
+    cat_lib = root / "crates/starling-catalog/src/lib.rs"
+    replace_exact(
+        cat_lib,
+        '        Shelf::Mods => {\n'
+        '            // Left out first, then paged: a page that lost all its rows would look like the end.\n'
+        '            let mut query = Query::new(text, Kind::Mod);\n'
+        '            query.limit = usize::MAX;\n'
+        '            Ok(Registry\n'
+        '                .search(&query)?\n'
+        '                .into_iter()\n'
+        '                .filter(|p| p.support().installable())\n'
+        '                .filter(|p| NATIVE_MODS_BUILD || !is_native_mod(p))\n'
+        '                .filter(|p| !hidden_native_mod(p))\n'
+        '                .skip(offset)\n'
+        '                .take(limit)\n'
+        '                .collect())\n'
+        '        }',
+        '        Shelf::Mods => {\n'
+        '            // Combine Horizon native/content mods with Modrinth Java mods (auto-ported by Starling).\n'
+        '            let mut reg_query = Query::new(text, Kind::Mod);\n'
+        '            reg_query.limit = usize::MAX;\n'
+        '            let own: Vec<Project> = Registry\n'
+        '                .search(&reg_query)\n'
+        '                .unwrap_or_default()\n'
+        '                .into_iter()\n'
+        '                .filter(|p| p.support().installable())\n'
+        '                .filter(|p| NATIVE_MODS_BUILD || !is_native_mod(p))\n'
+        '                .filter(|p| !hidden_native_mod(p))\n'
+        '                .collect();\n'
+        '            let mut page: Vec<Project> = own.iter().skip(offset).take(limit).cloned().collect();\n'
+        '            if page.len() < limit {\n'
+        '                let rest = limit - page.len();\n'
+        '                let past = offset.saturating_sub(own.len());\n'
+        '                let mut mr_query = Query::new(text, Kind::Mod);\n'
+        '                mr_query.everything = everything;\n'
+        '                mr_query.offset = past;\n'
+        '                mr_query.limit = rest;\n'
+        '                match Modrinth.search(&mr_query) {\n'
+        '                    Ok(mr) => page.extend(mr),\n'
+        '                    Err(e) if own.is_empty() => return Err(e),\n'
+        '                    Err(_) => {}\n'
+        '                }\n'
+        '            }\n'
+        '            Ok(page)\n'
+        '        }',
+    )
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("starling_dir", type=Path)
@@ -2009,6 +2294,8 @@ def main() -> None:
     patch_headless_preparer(root)
     patch_boot_splash(root)
     patch_unified_horizon_ui(root)
+    patch_accounts_sync(root)
+    patch_starling_catalog(root)
     print(f"Successfully patched Starling at {root} -> Rust {args.version} (code {args.version_code})")
 
 

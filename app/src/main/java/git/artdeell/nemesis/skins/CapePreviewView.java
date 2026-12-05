@@ -19,7 +19,7 @@ public class CapePreviewView extends android.widget.ImageView {
     private int mFrameMillis = (int) DEFAULT_FRAME_MILLIS;
     private int mFrame;
     private long mLastFrameAt;
-    private final Paint mPaint = new Paint(Paint.FILTER_BITMAP_FLAG | Paint.ANTI_ALIAS_FLAG);
+    private final Paint mPaint = new Paint();
     private final Runnable mTicker = new Runnable() {
         @Override
         public void run() {

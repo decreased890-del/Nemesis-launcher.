@@ -332,8 +332,14 @@ public class GameRunner {
         String mainClass = versionInfo.mainClass;
 
         try {
+            long launchStart = System.currentTimeMillis();
+            git.artdeell.nemesis.booster.GameBoosterEngine.applyPreJavaLaunch(
+                    activity, instance.getGameDirectory(), javaArgList);
             JavaRunner.nativeSetupExit(activity);
             JavaRunner.startJvm(runtime, javaArgList, launchClassPath, mainClass, launchArgs);
+            String instKey = instance.getInstanceRoot() != null ? instance.getInstanceRoot().getName() : "default";
+            git.artdeell.nemesis.booster.GameBoosterEngine.recordPlaytime(
+                    activity, instKey, System.currentTimeMillis() - launchStart);
         }catch (VMLoadException e) {
             LifecycleAwareAlertDialog.DialogCreator dialogCreator = (dialog, builder) ->
                 builder.setMessage(e.toString(activity)).setPositiveButton(android.R.string.ok, (d, w)->{});

@@ -84,7 +84,8 @@ public final class JavaControlsConverter {
             CustomControls controls = loadJavaControls(context, screenW, screenH);
             if (controls == null || controls.mControlDataList == null) return 0;
 
-            float layoutScale = controls.scaledAt > 0f ? clamp(controls.scaledAt / 100f, 0.35f, 2.5f) : 1.0f;
+            float layoutScale = controls.scaledAt > 0f ? controls.scaledAt : 100f;
+            float buttonScale = clamp(LauncherPreferences.PREF_BUTTONSIZE / layoutScale, 0.25f, 4.0f);
 
             List<ControlData> flatButtons = new ArrayList<>(controls.mControlDataList);
             if (controls.mDrawerDataList != null) {
@@ -98,7 +99,7 @@ public final class JavaControlsConverter {
             JSONArray customButtons = new JSONArray();
             for (ControlData data : flatButtons) {
                 if (data == null) continue;
-                JSONObject btn = convertButton(data, screenW, screenH, layoutScale);
+                JSONObject btn = convertButton(data, screenW, screenH, buttonScale);
                 if (btn != null) {
                     customButtons.put(btn);
                 }
@@ -126,7 +127,8 @@ public final class JavaControlsConverter {
             root.put("keyboard_button", true);
             root.put("sensitivity", store.getTouchSensitivity());
             root.put("virtual_mouse_sensitivity", store.getTouchSensitivity());
-            root.put("button_scale", store.getButtonScale());
+            // Button dimensions already incorporate PREF_BUTTONSIZE / scaledAt 1:1 from Java.
+            root.put("button_scale", 1.0f);
             root.put("gyroscope", store.isGyroEnabled());
             root.put("gyro_sensitivity", store.getGyroSensitivity());
             root.put("show_control_hub", false);
@@ -161,7 +163,7 @@ public final class JavaControlsConverter {
                 }
                 root.put("joystick_style", joyStyle);
 
-                JSONObject joyPlacement = buildJoystickPlacement(joystick, screenW, screenH, layoutScale);
+                JSONObject joyPlacement = buildJoystickPlacement(joystick, screenW, screenH, buttonScale);
                 if (joyPlacement != null) {
                     JSONArray layouts = new JSONArray();
                     for (int l = 0; l < 3; l++) {
@@ -233,19 +235,23 @@ public final class JavaControlsConverter {
     }
 
     private static JSONObject buildJoystickPlacement(
-            ControlJoystickData joystick, int screenW, int screenH, float layoutScale) {
+            ControlJoystickData joystick, int screenW, int screenH, float buttonScale) {
+        float origW = joystick.width;
+        float origH = joystick.height;
         try {
-            float widthPx = Math.max(48f, joystick.getWidth() * layoutScale);
-            float heightPx = Math.max(48f, joystick.getHeight() * layoutScale);
+            joystick.width = origW * buttonScale;
+            joystick.height = origH * buttonScale;
+            float widthPx = Math.max(36f, joystick.getWidth());
+            float heightPx = Math.max(36f, joystick.getHeight());
             float xPx = joystick.dynamicX != null && !joystick.dynamicX.isEmpty()
                     ? joystick.insertDynamicPos(joystick.dynamicX, screenW, screenH)
                     : screenW * 0.16f;
             float yPx = joystick.dynamicY != null && !joystick.dynamicY.isEmpty()
                     ? joystick.insertDynamicPos(joystick.dynamicY, screenW, screenH)
                     : screenH * 0.70f;
-            float cx = clamp((xPx + widthPx * 0.5f) / (float) screenW, 0.05f, 0.95f);
-            float cy = clamp((yPx + heightPx * 0.5f) / (float) screenH, 0.05f, 0.95f);
-            float size = clamp(Math.max(widthPx, heightPx) / (float) screenH, 0.08f, 0.45f);
+            float cx = clamp((xPx + widthPx * 0.5f) / (float) screenW, 0.04f, 0.96f);
+            float cy = clamp((yPx + heightPx * 0.5f) / (float) screenH, 0.04f, 0.96f);
+            float size = clamp(Math.max(widthPx, heightPx) / (float) screenH, 0.06f, 0.50f);
             JSONObject placement = new JSONObject();
             JSONArray center = new JSONArray();
             center.put(cx);
@@ -258,21 +264,39 @@ public final class JavaControlsConverter {
             return placement;
         } catch (Throwable t) {
             return null;
+        } finally {
+            joystick.width = origW;
+            joystick.height = origH;
         }
     }
 
     private static String sanitizeLabel(String raw, List<String> tokens) {
         if (raw == null) return "";
         String s = raw.trim();
-        if (s.equals("◇")) return "Inv";
-        if (s.equals("⬛")) return "Shift";
+        boolean isSneak = tokens.contains("key.keyboard.left.shift") || tokens.contains("key.keyboard.right.shift");
+        boolean isJump = tokens.contains("key.keyboard.space");
+        boolean isInv = tokens.contains("key.keyboard.e");
+        if (s.equals("◇")) {
+            if (isInv) return "Inv";
+            if (isJump) return "Jump";
+            return "Sneak";
+        }
+        if (s.equals("⬛")) {
+            if (isSneak) return "Sneak";
+            if (isInv) return "Inv";
+            return "Jump";
+        }
         if (s.equals("✕")) return "X";
-        s = s.replace("◇", "Inv").replace("⬛", "Shift").replace("✕", "X");
+        s = s.replace("◇", isSneak ? "Sneak" : "Inv")
+                .replace("⬛", isJump ? "Jump" : "Shift")
+                .replace("✕", "X");
         return s;
     }
 
     private static JSONObject convertButton(
-            ControlData data, int screenW, int screenH, float layoutScale) {
+            ControlData data, int screenW, int screenH, float buttonScale) {
+        float origW = data.width;
+        float origH = data.height;
         try {
             List<String> tokens = new ArrayList<>(3);
             if (data.keycodes != null) {
@@ -286,8 +310,11 @@ public final class JavaControlsConverter {
             }
             if (tokens.isEmpty()) return null;
 
-            float widthPx = Math.max(24f, data.getWidth() * layoutScale);
-            float heightPx = Math.max(24f, data.getHeight() * layoutScale);
+            // Scale width/height BEFORE evaluating insertDynamicPos, matching Java ControlInterface 1:1
+            data.width = origW * buttonScale;
+            data.height = origH * buttonScale;
+            float widthPx = Math.max(16f, data.getWidth());
+            float heightPx = Math.max(16f, data.getHeight());
             float xPx;
             float yPx;
             try {
@@ -301,16 +328,16 @@ public final class JavaControlsConverter {
                 return null;
             }
 
-            float cx = clamp((xPx + widthPx * 0.5f) / (float) screenW, 0.03f, 0.97f);
-            float cy = clamp((yPx + heightPx * 0.5f) / (float) screenH, 0.03f, 0.97f);
-            float size = clamp(heightPx / (float) screenH, 0.045f, 0.35f);
-            float widthRatio = clamp(widthPx / heightPx, 0.45f, 3.2f);
-            float opacity = clamp(data.opacity, 0.15f, 1.0f);
+            float cx = clamp((xPx + widthPx * 0.5f) / (float) screenW, 0.01f, 0.99f);
+            float cy = clamp((yPx + heightPx * 0.5f) / (float) screenH, 0.01f, 0.99f);
+            float size = clamp(heightPx / (float) screenH, 0.02f, 0.50f);
+            float widthRatio = clamp(widthPx / heightPx, 0.25f, 4.5f);
+            float opacity = clamp(data.opacity, 0.05f, 1.0f);
 
             int bgColor = data.bgColor != 0 ? data.bgColor : 0x4D000000;
             int strokeColor = data.strokeColor != 0 ? data.strokeColor : 0x80FFFFFF;
-            float strokeSize = data.strokeWidth > 0 ? clamp(data.strokeWidth, 0.5f, 6.0f) : 1.0f;
-            float roundness = data.cornerRadius > 0 ? clamp(data.cornerRadius, 0f, 50f) : 4.0f;
+            float strokeSize = data.strokeWidth > 0 ? clamp(data.strokeWidth, 0.5f, 8.0f) : 0.0f;
+            float roundness = data.cornerRadius > 0 ? clamp(data.cornerRadius, 0f, 50f) : 0.0f;
 
             boolean isMenuBtn = tokens.contains("key.keyboard.escape")
                     || tokens.contains("horizon.toggle.controls")
@@ -365,6 +392,9 @@ public final class JavaControlsConverter {
             return button;
         } catch (Throwable t) {
             return null;
+        } finally {
+            data.width = origW;
+            data.height = origH;
         }
     }
 

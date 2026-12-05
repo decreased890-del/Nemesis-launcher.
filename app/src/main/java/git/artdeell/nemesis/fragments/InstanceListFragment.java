@@ -134,8 +134,12 @@ public class InstanceListFragment extends Fragment {
         content.findViewById(R.id.instance_menu_edit).setOnClickListener(v -> {
             window.dismiss();
             Instances.setSelectedInstance(instance);
-            Tools.swapFragment(requireActivity(), InstanceEditorFragment.class,
-                    InstanceEditorFragment.TAG, null);
+            Bundle args = new Bundle();
+            if (instance.getInstanceRoot() != null) {
+                args.putString(InstanceManageFragment.ARG_INSTANCE_ROOT, instance.getInstanceRoot().getName());
+            }
+            Tools.swapFragment(requireActivity(), InstanceManageFragment.class,
+                    InstanceManageFragment.TAG, args);
         });
         content.findViewById(R.id.instance_menu_delete).setOnClickListener(v -> {
             window.dismiss();

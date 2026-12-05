@@ -36,7 +36,10 @@ import git.artdeell.nemesis.modding.modpacks.models.SearchResult;
  */
 public class RustModCatalogApi implements ModpackApi {
     private static final String TAG = "RustModCatalogApi";
-    private static final String INDEX_URL = "https://horizon-rust.github.io/horizon-mods/index.json";
+    private static final String[] INDEX_URLS = {
+            "https://horizon-rust.github.io/horizon-mods/index.json",
+            "https://raw.githubusercontent.com/horizon-rust/horizon-mods/main/index.json"
+    };
     private static final long CACHE_TTL_MS = 5 * 60 * 1000L;
 
     private static final class CachedProject {
@@ -105,32 +108,37 @@ public class RustModCatalogApi implements ModpackApi {
         if (sCache != null && (now - sCacheTimeMs) < CACHE_TTL_MS) {
             return sCache;
         }
-        HttpURLConnection conn = (HttpURLConnection) new URL(INDEX_URL).openConnection();
-        conn.setConnectTimeout(15000);
-        conn.setReadTimeout(20000);
-        conn.setRequestProperty("Accept", "application/json");
-        conn.setRequestProperty("User-Agent", "Nemesis-Launcher-Rust-Catalog");
-        int code = conn.getResponseCode();
-        if (code == HttpURLConnection.HTTP_NOT_FOUND) {
-            conn.disconnect();
+        String body = null;
+        for (String candidateUrl : INDEX_URLS) {
+            HttpURLConnection conn = null;
+            try {
+                conn = (HttpURLConnection) new URL(candidateUrl).openConnection();
+                conn.setConnectTimeout(12000);
+                conn.setReadTimeout(15000);
+                conn.setRequestProperty("Accept", "application/json");
+                conn.setRequestProperty("User-Agent", "Nemesis-Launcher-Rust-Catalog");
+                int code = conn.getResponseCode();
+                if (code >= 200 && code < 300) {
+                    try (InputStream in = conn.getInputStream()) {
+                        ByteArrayOutputStream out = new ByteArrayOutputStream();
+                        byte[] buf = new byte[16384];
+                        int n;
+                        while ((n = in.read(buf)) != -1) out.write(buf, 0, n);
+                        body = new String(out.toByteArray(), "UTF-8");
+                    }
+                    break;
+                }
+            } catch (IOException ignored) {
+                // try next mirror
+            } finally {
+                if (conn != null) conn.disconnect();
+            }
+        }
+        if (body == null) {
+            if (sCache != null) return sCache;
             sCache = Collections.emptyList();
             sCacheTimeMs = now;
             return sCache;
-        }
-        if (code < 200 || code >= 300) {
-            conn.disconnect();
-            if (sCache != null) return sCache;
-            return Collections.emptyList();
-        }
-        String body;
-        try (InputStream in = conn.getInputStream()) {
-            ByteArrayOutputStream out = new ByteArrayOutputStream();
-            byte[] buf = new byte[16384];
-            int n;
-            while ((n = in.read(buf)) != -1) out.write(buf, 0, n);
-            body = new String(out.toByteArray(), "UTF-8");
-        } finally {
-            conn.disconnect();
         }
         List<CachedProject> parsed = parseIndex(body);
         sCache = parsed;

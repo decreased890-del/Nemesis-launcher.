@@ -147,8 +147,13 @@ public class ModDetailFragment extends Fragment {
         selectTab(0);
 
         mInstall.setEnabled(false);
-        // The install button lets the user choose the version first
-        mInstall.setOnClickListener(v -> openVersionPicker());
+        mInstall.setOnClickListener(v -> {
+            if (!mItem.isModpack) {
+                SmartInstallDialogFragment.show(requireActivity(), mItem);
+            } else {
+                openVersionPicker();
+            }
+        });
 
         NemesisApplication.sExecutorService.execute(() -> {
             ModDetail detail = mApi.getModDetails(mItem);

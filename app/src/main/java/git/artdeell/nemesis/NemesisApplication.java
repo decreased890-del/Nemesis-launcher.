@@ -33,6 +33,11 @@ import java.util.concurrent.TimeUnit;
 public class NemesisApplication extends Application {
 	public static final String CRASH_REPORT_TAG = "NemesisCrashReport";
 	public static final ExecutorService sExecutorService = new ThreadPoolExecutor(4, 4, 500, TimeUnit.MILLISECONDS,  new LinkedBlockingQueue<>());
+	private static volatile Context sAppContext;
+
+	public static Context getAppContext() {
+		return sAppContext;
+	}
 
 	private void installFatalErrorHandler() {
 		Thread.setDefaultUncaughtExceptionHandler((thread, th) -> {
@@ -65,6 +70,7 @@ public class NemesisApplication extends Application {
 
 	@Override
 	public void onCreate() {
+		sAppContext = getApplicationContext();
 		ContextExecutor.setApplication(this);
 		// Disable fatal errors on gplay. This is necessary so that google can collect crash report data and send it to me
 		// (where i can find the cause and fix it)

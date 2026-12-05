@@ -102,7 +102,9 @@ public class SkinHttp {
                 if (bytes[0] != (byte) 0x89 || bytes[1] != 'P' || bytes[2] != 'N' || bytes[3] != 'G') continue;
                 Bitmap bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.length);
                 if (bitmap == null) continue;
-                boolean valid = cape ? SkinRenderer.isValidCape(bitmap) : SkinRenderer.isValidSkin(bitmap);
+                boolean valid = cape
+                        ? (SkinRenderer.isValidCape(bitmap) || SkinTexture.decode(bytes, true) != null)
+                        : SkinRenderer.isValidSkin(bitmap);
                 bitmap.recycle();
                 if (valid) return bytes;
             } catch (IOException | RuntimeException e) {

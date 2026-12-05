@@ -440,7 +440,9 @@ public class SkinLibraryFragment extends Fragment {
             showLocalPreview(item);
         } else if (item.previewBytes != null) {
             showBytesPreview(item, item.previewBytes);
-        } else if (item.previewUrl != null) {
+        } else if (item.textureBytes != null && item.cape) {
+            showBytesPreview(item, item.textureBytes);
+        } else if (item.previewUrl != null && !item.cape) {
             mPreviewReceiver = bitmap -> {
                 mPreviewReceiver = null;
                 if (bitmap != null && mSelected == item) mPreviewImage.setImageBitmap(bitmap);
@@ -450,15 +452,18 @@ public class SkinLibraryFragment extends Fragment {
         loadTexture(item);
     }
 
-    /** Shows a downloaded preview: cape sheets are played, everything else is a still image. */
+    /** Shows a downloaded preview: cape sheets are cropped to their front UV face & played. */
     private void showBytesPreview(SkinItem item, byte[] bytes) {
         final Object tag = new Object();
         mPreviewImage.setTag(tag);
         final boolean cape = item.cape;
+        final int targetH = dp(180);
         NemesisApplication.sExecutorService.execute(() -> {
             SkinTexture.Frames frames = null;
             try {
-                frames = SkinTexture.decode(bytes, cape);
+                frames = cape
+                        ? SkinTexture.decodeCapeFrontFrames(bytes, targetH)
+                        : SkinTexture.decode(bytes, false);
             } catch (RuntimeException e) {
                 e.printStackTrace();
             }
@@ -509,12 +514,17 @@ public class SkinLibraryFragment extends Fragment {
             }
             final byte[] result = bytes;
             SkinTexture.Frames frames = null;
+            SkinTexture.Frames previewFrontFrames = null;
             try {
                 frames = SkinTexture.decode(result, item.cape);
+                if (item.cape && result != null) {
+                    previewFrontFrames = SkinTexture.decodeCapeFrontFrames(result, dp(180));
+                }
             } catch (RuntimeException e) {
                 e.printStackTrace();
             }
             final SkinTexture.Frames decoded = frames;
+            final SkinTexture.Frames frontFrames = previewFrontFrames;
             Tools.runOnUiThread(() -> {
                 if (!isAdded() || mSelected != item) return;
                 if (result == null || decoded == null) {
@@ -528,7 +538,7 @@ public class SkinLibraryFragment extends Fragment {
                 item.frameCount = decoded.bitmaps.length;
                 item.frameMillis = decoded.frameMillis;
                 mSelectedTexture = result;
-                mSelectedFrames = decoded;
+                mSelectedFrames = frontFrames != null ? frontFrames : decoded;
                 if (!item.cape) {
                     Bitmap bitmap = decoded.first();
                     if (bitmap != null) {
@@ -542,10 +552,9 @@ public class SkinLibraryFragment extends Fragment {
                     mPreviewMeta.setText(item.meta);
                     mPreviewMeta.setVisibility(View.VISIBLE);
                 }
-                if (item.cape && decoded.animated) {
-                    // The preview may have been drawn from the flat preview image.
+                if (item.cape && frontFrames != null) {
                     mPreviewImage.stop();
-                    mPreviewImage.setFrames(decoded.bitmaps, decoded.frameMillis);
+                    mPreviewImage.setFrames(frontFrames.bitmaps, frontFrames.frameMillis);
                 }
             });
         });
@@ -718,6 +727,22 @@ public class SkinLibraryFragment extends Fragment {
                     bindBytes(item, item.previewBytes);
                 } else if (item.textureBytes != null) {
                     bindBytes(item, item.textureBytes);
+                } else if (item.cape && item.textureUrls != null) {
+                    final Object tag = new Object();
+                    mImage.setTag(tag);
+                    final int height = dp(CAPE_IMAGE_HEIGHT_DP);
+                    NemesisApplication.sExecutorService.execute(() -> {
+                        byte[] bytes = SkinHttp.getTexture(item.textureUrls, true);
+                        if (bytes == null) return;
+                        item.textureBytes = bytes;
+                        SkinTexture.Frames frames = SkinTexture.decodeCapeFrontFrames(bytes, height * 2);
+                        if (frames == null) return;
+                        Tools.runOnUiThread(() -> {
+                            if (mImage.getTag() == tag) {
+                                mImage.setFrames(frames.bitmaps, frames.frameMillis);
+                            }
+                        });
+                    });
                 } else if (item.previewUrl != null) {
                     mReceiver = bitmap -> {
                         mReceiver = null;
@@ -728,9 +753,7 @@ public class SkinLibraryFragment extends Fragment {
             }
 
             /**
-             * Cape textures are downloaded with the page, so the card can play them right away.
-             * A skin is different: its file is the flat texture, which has to be rendered into a
-             * little character first. Showing the raw texture gives the grid a jumble of pixels.
+             * Cape textures are cropped to their in-game front UV face and animated frame-by-frame.
              */
             private void bindBytes(SkinItem item, byte[] bytes) {
                 final Object tag = new Object();
@@ -742,7 +765,7 @@ public class SkinLibraryFragment extends Fragment {
                     Bitmap rendered = null;
                     try {
                         if (cape) {
-                            frames = SkinTexture.decode(bytes, true);
+                            frames = SkinTexture.decodeCapeFrontFrames(bytes, height * 2);
                         } else {
                             Bitmap texture = BitmapFactory.decodeByteArray(bytes, 0, bytes.length);
                             if (texture != null) {

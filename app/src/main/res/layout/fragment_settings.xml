@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Settings: the section list on the left, the selected section on the right. -->
+<!-- Settings: the 15-section scrollable sidebar on the left, the selected section on the right. -->
 <LinearLayout
     xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
@@ -13,7 +13,7 @@
     android:paddingBottom="10dp">
 
     <LinearLayout
-        android:layout_width="148dp"
+        android:layout_width="156dp"
         android:layout_height="match_parent"
         android:orientation="vertical">
 
@@ -62,38 +62,12 @@
                 android:layout_height="wrap_content"
                 android:orientation="vertical">
 
-                <!-- Java Edition Settings Tabs -->
+                <!-- 1. Video -->
                 <TextView
                     android:id="@+id/settings_tab_video"
                     style="@style/Nemesis.SettingsTab"
                     android:drawableStart="@drawable/ic_px_image_renderer"
                     android:text="@string/ui_settings_tab_video" />
-
-                <TextView
-                    android:id="@+id/settings_tab_controls"
-                    style="@style/Nemesis.SettingsTab"
-                    android:drawableStart="@drawable/ic_px_gamepad"
-                    android:text="@string/ui_settings_tab_controls" />
-
-                <TextView
-                    android:id="@+id/settings_tab_java"
-                    style="@style/Nemesis.SettingsTab"
-                    android:drawableStart="@drawable/ic_px_java"
-                    android:text="@string/ui_settings_tab_java" />
-
-                <TextView
-                    android:id="@+id/settings_tab_misc"
-                    style="@style/Nemesis.SettingsTab"
-                    android:drawableStart="@drawable/ic_px_sliders"
-                    android:text="@string/ui_settings_tab_misc" />
-
-                <TextView
-                    android:id="@+id/settings_tab_experimental"
-                    style="@style/Nemesis.SettingsTab"
-                    android:drawableStart="@drawable/ic_px_experiment"
-                    android:text="@string/ui_settings_experimental" />
-
-                <!-- Rust Edition Settings Tabs (all Starling categories + Java/Rust Controls) -->
                 <TextView
                     android:id="@+id/settings_rust_tab_video"
                     style="@style/Nemesis.SettingsTab"
@@ -101,6 +75,12 @@
                     android:text="@string/ui_settings_tab_video"
                     android:visibility="gone" />
 
+                <!-- 2. Controls -->
+                <TextView
+                    android:id="@+id/settings_tab_controls"
+                    style="@style/Nemesis.SettingsTab"
+                    android:drawableStart="@drawable/ic_px_gamepad"
+                    android:text="@string/ui_settings_tab_controls" />
                 <TextView
                     android:id="@+id/settings_rust_tab_controls"
                     style="@style/Nemesis.SettingsTab"
@@ -108,13 +88,89 @@
                     android:text="@string/ui_settings_tab_controls"
                     android:visibility="gone" />
 
+                <!-- 3. Java -->
+                <TextView
+                    android:id="@+id/settings_tab_java"
+                    style="@style/Nemesis.SettingsTab"
+                    android:drawableStart="@drawable/ic_px_java"
+                    android:text="@string/ui_settings_tab_java" />
+
+                <!-- 4. Game Booster -->
+                <TextView
+                    android:id="@+id/settings_tab_booster"
+                    style="@style/Nemesis.SettingsTab"
+                    android:drawableStart="@drawable/ic_nav_booster"
+                    android:text="@string/settings_tab_game_booster" />
+
+                <!-- 5. JVM Tuning -->
+                <TextView
+                    android:id="@+id/settings_tab_jvm_tuning"
+                    style="@style/Nemesis.SettingsTab"
+                    android:drawableStart="@drawable/ic_px_speed"
+                    android:text="@string/settings_tab_jvm_tuning" />
+
+                <!-- 6. Rust Engine -->
                 <TextView
                     android:id="@+id/settings_rust_tab_launcher"
                     style="@style/Nemesis.SettingsTab"
-                    android:drawableStart="@drawable/ic_px_sliders"
-                    android:text="@string/rust_settings_tab_launcher"
-                    android:visibility="gone" />
+                    android:drawableStart="@drawable/ic_nav_rust"
+                    android:text="@string/settings_tab_rust_engine" />
 
+                <!-- 7. Appearance -->
+                <TextView
+                    android:id="@+id/settings_tab_appearance"
+                    style="@style/Nemesis.SettingsTab"
+                    android:drawableStart="@drawable/ic_nav_backgrounds"
+                    android:text="@string/settings_tab_appearance" />
+
+                <!-- 8. Perf HUD -->
+                <TextView
+                    android:id="@+id/settings_tab_perf_hud"
+                    style="@style/Nemesis.SettingsTab"
+                    android:drawableStart="@drawable/ic_px_zap"
+                    android:text="@string/settings_tab_perf_hud" />
+
+                <!-- 9. Audio & Haptics -->
+                <TextView
+                    android:id="@+id/settings_tab_audio_haptics"
+                    style="@style/Nemesis.SettingsTab"
+                    android:drawableStart="@drawable/ic_px_bell"
+                    android:text="@string/settings_tab_audio_haptics" />
+
+                <!-- 10. Accounts Sync -->
+                <TextView
+                    android:id="@+id/settings_tab_accounts_sync"
+                    style="@style/Nemesis.SettingsTab"
+                    android:drawableStart="@drawable/ic_nav_skins"
+                    android:text="@string/settings_tab_accounts_sync" />
+
+                <!-- 11. Network -->
+                <TextView
+                    android:id="@+id/settings_tab_network"
+                    style="@style/Nemesis.SettingsTab"
+                    android:drawableStart="@drawable/ic_px_dynamic"
+                    android:text="@string/settings_tab_network" />
+
+                <!-- 12. Storage -->
+                <TextView
+                    android:id="@+id/settings_tab_storage"
+                    style="@style/Nemesis.SettingsTab"
+                    android:drawableStart="@drawable/ic_nav_storage"
+                    android:text="@string/settings_tab_storage" />
+
+                <!-- 13. Miscellaneous -->
+                <TextView
+                    android:id="@+id/settings_tab_misc"
+                    style="@style/Nemesis.SettingsTab"
+                    android:drawableStart="@drawable/ic_px_sliders"
+                    android:text="@string/ui_settings_tab_misc" />
+
+                <!-- 14. Experimental -->
+                <TextView
+                    android:id="@+id/settings_tab_experimental"
+                    style="@style/Nemesis.SettingsTab"
+                    android:drawableStart="@drawable/ic_px_experiment"
+                    android:text="@string/ui_settings_experimental" />
                 <TextView
                     android:id="@+id/settings_rust_tab_experimental"
                     style="@style/Nemesis.SettingsTab"
@@ -122,12 +178,12 @@
                     android:text="@string/ui_settings_experimental"
                     android:visibility="gone" />
 
+                <!-- 15. Diagnostics -->
                 <TextView
                     android:id="@+id/settings_rust_tab_diagnostics"
                     style="@style/Nemesis.SettingsTab"
-                    android:drawableStart="@drawable/ic_px_zap"
-                    android:text="@string/diagnostics_title"
-                    android:visibility="gone" />
+                    android:drawableStart="@drawable/ic_nav_logs"
+                    android:text="@string/diagnostics_title" />
             </LinearLayout>
         </ScrollView>
     </LinearLayout>

@@ -1137,4 +1137,112 @@
     <string name="rust_ota_checking">Checking for Rust updates…</string>
     <string name="rust_ota_up_to_date">Rust engine is up to date.</string>
     <string name="rust_ota_updated">Rust engine updated! Restart the game to use the new version.</string>
+
+    <!-- Dashboard, Dark UI & Sidebar -->
+    <string name="dark_ui_label">Dark UI</string>
+    <string name="boost_pill_format">Boost: %1$s</string>
+    <string name="nav_label_home">Home</string>
+    <string name="nav_label_discover">Discover</string>
+    <string name="nav_label_instances">Instances</string>
+    <string name="nav_label_worlds">Worlds</string>
+    <string name="nav_label_booster">Game Booster</string>
+    <string name="nav_label_skins">Skins</string>
+    <string name="nav_label_controls">Controls</string>
+    <string name="nav_label_wallpapers">Wallpapers</string>
+    <string name="nav_label_rust_core">Rust Core</string>
+    <string name="nav_label_storage">Storage</string>
+    <string name="nav_label_logs">Logs</string>
+    <string name="nav_label_settings">Settings</string>
+    <string name="home_instance_settings_desc">Instance settings and mods</string>
+
+    <!-- Onboarding & Spotlight Tutorial -->
+    <string name="onboarding_title_prefix">Welcome to </string>
+    <string name="onboarding_title_brand">Nemesis</string>
+    <string name="onboarding_subtitle">Review our policies and launcher essentials before you play.</string>
+    <string name="onboarding_privacy_title">Privacy Policy</string>
+    <string name="onboarding_privacy_desc">How Nemesis stores accounts, crash logs, and telemetry locally on your device.</string>
+    <string name="onboarding_terms_title">Agree on Terms</string>
+    <string name="onboarding_terms_desc">Launcher usage rules, third-party mod repositories, and open-source licenses.</string>
+    <string name="onboarding_online_title">Online Players</string>
+    <string name="onboarding_online_desc">Server safety, multiplayer skins, and Ely.by / Microsoft authentication notes.</string>
+    <string name="onboarding_paid_title">Paid Account</string>
+    <string name="onboarding_paid_desc">Official Mojang/Microsoft ownership is required for licensed Java servers.</string>
+    <string name="onboarding_read_more">Read more</string>
+    <string name="onboarding_agree_checkbox">I have read all and agree</string>
+    <string name="onboarding_continue">Continue</string>
+    <string name="tutorial_skip">Skip</string>
+    <string name="tutorial_next">Next</string>
+    <string name="tutorial_finish">Finish</string>
+
+    <!-- Instance Management -->
+    <string name="instance_tab_mods">Mods</string>
+    <string name="instance_tab_resourcepacks">Resource Packs</string>
+    <string name="instance_tab_shaderpacks">Shader Packs</string>
+    <string name="instance_tab_worlds">Worlds</string>
+    <string name="instance_tab_settings">Settings</string>
+    <string name="instance_tab_loader">Update Loader</string>
+    <string name="instance_tab_logs">Logs</string>
+    <string name="instance_tab_files">Files &amp; Folders</string>
+    <string name="instance_tab_playtime">Playtime &amp; Info</string>
+    <string name="instance_add_mods">+ Add Mods</string>
+    <string name="instance_add_resourcepacks">+ Add Resource Packs</string>
+    <string name="instance_add_shaderpacks">+ Add Shaders</string>
+    <string name="instance_add_worlds">+ Add Worlds</string>
+    <string name="instance_search_hint">Filter installed items…</string>
+    <string name="instance_empty_items">Nothing installed in this folder yet.</string>
+    <string name="instance_playtime_format">%1$s played</string>
+
+    <!-- Smart Mod Install Popup -->
+    <string name="smart_install_detected_target">Auto-Detected Target</string>
+    <string name="smart_install_required_deps">Required Dependencies</string>
+    <string name="smart_install_optional_mods">Optional Mods</string>
+    <string name="smart_install_incompatible">Incompatible</string>
+    <string name="smart_install_status_installed">Installed</string>
+    <string name="smart_install_status_will_install">Will Install</string>
+    <string name="smart_install_status_incompatible">Incompatible</string>
+    <string name="smart_install_confirm">Install Selected</string>
+    <string name="smart_install_loading_deps">Checking dependencies &amp; conflicts…</string>
+    <string name="smart_install_no_deps">No additional dependencies required.</string>
+
+    <!-- Expanded Settings & Game Booster -->
+    <string name="settings_tab_game_booster">Game Booster</string>
+    <string name="settings_tab_jvm_tuning">JVM Tuning</string>
+    <string name="settings_tab_rust_engine">Rust Engine</string>
+    <string name="settings_tab_appearance">Appearance</string>
+    <string name="settings_tab_perf_hud">Perf HUD</string>
+    <string name="settings_tab_audio_haptics">Audio &amp; Haptics</string>
+    <string name="settings_tab_accounts_sync">Accounts Sync</string>
+    <string name="settings_tab_network">Network</string>
+    <string name="settings_tab_storage">Storage</string>
+    <string name="booster_mode_ultra">Ultra FPS</string>
+    <string name="booster_mode_pvp">PvP</string>
+    <string name="booster_mode_balanced">Balanced</string>
+    <string name="booster_mode_saver">Saver</string>
+    <string name="booster_purge_ram">Purge RAM</string>
+    <string name="booster_purged_toast">Freed %1$d MB RAM (now %2$d MB free)</string>
+
+    <!-- Ely.by Direct Login -->
+    <string name="elyby_login_title">Sign in with Ely.by</string>
+    <string name="elyby_login_subtitle">Authenticate directly using your Ely.by username or email and password.</string>
+    <string name="elyby_username_hint">Username or Email</string>
+    <string name="elyby_password_hint">Password</string>
+    <string name="elyby_otp_hint">2FA Authenticator Code (optional)</string>
+    <string name="elyby_otp_required">Two-factor authentication is enabled on this account. Enter your 2FA code.</string>
+    <string name="elyby_sign_in_btn">Sign In</string>
+    <string name="elyby_register_hint">Don\'t have an account? Register at account.ely.by</string>
+    <string name="ui_back">Back</string>
+    <string name="ely_direct_subtitle">Authenticate directly using your Ely.by email or username and password.</string>
+    <string name="ely_username_label">Email or Username</string>
+    <string name="ely_username_hint">player@example.com or Steve</string>
+    <string name="ely_password_label">Password</string>
+    <string name="ely_password_hint">Enter your Ely.by password</string>
+    <string name="ely_totp_label">2FA Authenticator Code</string>
+    <string name="ely_totp_hint">6-digit TOTP code</string>
+    <string name="ely_sign_in_btn">Sign In</string>
+    <string name="ely_error_missing_fields">Please enter your username/email and password.</string>
+    <string name="ely_totp_required">Two-factor authentication is active on this account. Enter your 6-digit code.</string>
+    <string name="ely_error_generic">Failed to authenticate with Ely.by.</string>
+
+    <!-- Discover Rust / Horizon -->
+    <string name="search_mod_chip_horizon">Horizon</string>
 </resources>

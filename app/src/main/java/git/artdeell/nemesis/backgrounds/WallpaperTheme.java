@@ -163,29 +163,38 @@ public final class WallpaperTheme {
         });
     }
 
-    /** Styles the persistent launcher shell chrome (scrim, sidebar, edition pill, account chip, settings icon). */
+    /** Styles the persistent launcher shell chrome (scrim, sidebar, top pills, account chip). */
     public static void applyToLauncherChrome(
             @NonNull Context context,
             @Nullable View root,
             @Nullable View scrim,
             @Nullable View sidebar,
             @Nullable View editionToggle,
-            @Nullable View settingsBtn,
+            @Nullable View darkUiPill,
             @NonNull Palette palette) {
+        boolean darkUi = git.artdeell.nemesis.booster.GameBoosterEngine.isDarkUi(context);
         if (scrim != null) {
-            Drawable scrimDrawable = makeScrimDrawable(palette);
-            if (scrimDrawable != null) {
-                scrim.setBackground(scrimDrawable);
+            if (!darkUi) {
+                scrim.setBackgroundColor(Color.TRANSPARENT);
+                scrim.setAlpha(0f);
             } else {
-                scrim.setBackgroundResource(R.drawable.bg_scrim_home);
+                scrim.setAlpha(1f);
+                Drawable scrimDrawable = makeScrimDrawable(palette);
+                if (scrimDrawable != null) {
+                    scrim.setBackground(scrimDrawable);
+                } else {
+                    scrim.setBackgroundResource(R.drawable.bg_scrim_home);
+                }
             }
         }
         if (sidebar != null) applyToViewTree(sidebar, palette);
         if (editionToggle != null) applyToViewTree(editionToggle, palette);
-        if (settingsBtn != null) applyToViewTree(settingsBtn, palette);
+        if (darkUiPill != null) applyToViewTree(darkUiPill, palette);
         if (root != null) {
             View accountSpinner = root.findViewById(R.id.account_spinner);
             if (accountSpinner != null) applyToViewTree(accountSpinner, palette);
+            View boostPill = root.findViewById(R.id.boost_status_pill);
+            if (boostPill != null) applyToViewTree(boostPill, palette);
         }
     }
 
@@ -395,7 +404,6 @@ public final class WallpaperTheme {
         Object tag = root.getTag();
 
         if (id == R.id.play_button
-                || id == R.id.backgrounds_download
                 || id == R.id.settings_java_manage
                 || id == R.id.mod_install_button
                 || id == R.id.mod_detail_install
@@ -415,6 +423,7 @@ public final class WallpaperTheme {
                 ((ImageView) root).setImageTintList(ColorStateList.valueOf(palette.onAccent));
             }
         } else if (id == R.id.home_instance_button
+                || id == R.id.home_instance_settings_button
                 || id == R.id.settings_controls_edit
                 || id == R.id.skins_import
                 || id == R.id.mod_detail_download
@@ -429,19 +438,24 @@ public final class WallpaperTheme {
             } else if (root instanceof ImageView) {
                 ((ImageView) root).setImageTintList(ColorStateList.valueOf(palette.accentLight));
             }
-        } else if (id == R.id.launch_with_rust_pill) {
+        } else if (id == R.id.launch_with_rust_pill || id == R.id.dark_ui_pill) {
             root.setBackground(makeBoxDrawable(context, palette, 100f));
         } else if (id == R.id.account_chip_pill) {
             root.setBackground(makeBoxDrawable(context, palette, 16f));
         } else if (id == R.id.nav_home_button
                 || id == R.id.nav_discover_button
+                || id == R.id.nav_instances_button
                 || id == R.id.nav_worlds_button
+                || id == R.id.nav_booster_button
                 || id == R.id.nav_skins_button
+                || id == R.id.nav_controls_button
                 || id == R.id.nav_backgrounds_button
+                || id == R.id.nav_rust_core_button
+                || id == R.id.nav_storage_button
+                || id == R.id.nav_logs_button
                 || id == R.id.nav_settings_button) {
             root.setBackground(makeNavPillDrawable(context, palette));
         } else if (id == R.id.sidebar
-                || id == R.id.home_info_card
                 || id == R.id.settings_tabs_box
                 || id == R.id.instance_list_panel
                 || id == R.id.modpack_versions_list
@@ -468,14 +482,8 @@ public final class WallpaperTheme {
                 || id == R.id.vprof_editor_instance_renderer
                 || "theme_dropdown".equals(tag)) {
             root.setBackground(makeBoxDrawable(context, palette, 7f));
-        } else if (id == R.id.shell_settings_button) {
-            root.setBackground(makeBoxDrawable(context, palette, 100f));
-            if (root instanceof ImageView) {
-                ((ImageView) root).setImageTintList(ColorStateList.valueOf(palette.accentLight));
-            }
         } else if (id == R.id.home_chip_loader
                 || id == R.id.mod_loader_chip
-                || id == R.id.backgrounds_live_badge
                 || id == R.id.background_item_badge) {
             if (palette.custom || id != R.id.home_chip_loader) {
                 root.setBackground(makeChipDrawable(context, palette, true, 100f));
@@ -504,6 +512,14 @@ public final class WallpaperTheme {
         } else if (id == R.id.settings_tab_video
                 || id == R.id.settings_tab_controls
                 || id == R.id.settings_tab_java
+                || id == R.id.settings_tab_booster
+                || id == R.id.settings_tab_jvm_tuning
+                || id == R.id.settings_tab_appearance
+                || id == R.id.settings_tab_perf_hud
+                || id == R.id.settings_tab_audio_haptics
+                || id == R.id.settings_tab_accounts_sync
+                || id == R.id.settings_tab_network
+                || id == R.id.settings_tab_storage
                 || id == R.id.settings_tab_misc
                 || id == R.id.settings_tab_experimental
                 || id == R.id.settings_rust_tab_video

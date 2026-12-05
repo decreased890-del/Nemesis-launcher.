@@ -25,45 +25,71 @@ import git.artdeell.nemesis.rust.RustSettingsLauncherFragment;
 import git.artdeell.nemesis.rust.RustSettingsVideoFragment;
 
 /**
- * Settings screen: displays Java settings tabs when Launch with Rust is OFF,
- * and replaces them with Starling/Rust settings categories + Controls when ON.
+ * Settings screen: displays all 15 sections, adapting Video/Controls/Java/Experimental to Java vs Rust mode.
  */
 public class LauncherPreferenceFragment extends Fragment {
     public static final String TAG = "SETTINGS_FRAGMENT";
     public static final String ARG_INITIAL_TAB = "initial_tab";
+
+    // Semantic tab constants (mapped cleanly in both Java & Rust modes)
     public static final int TAB_RUST_VIDEO = 0;
+    public static final int TAB_JAVA_CONTROLS = 1;
     public static final int TAB_RUST_CONTROLS = 1;
+    public static final int TAB_GAME_BOOSTER = 100;
+    public static final int TAB_RUST_LAUNCHER = 101;
+    public static final int TAB_STORAGE = 102;
+    public static final int TAB_RUST_DIAGNOSTICS = 103;
 
     private static final String STATE_TAB = "tab";
     private static final String STATE_RUST = "rust";
 
     private static final int[] JAVA_TAB_IDS = {
-            R.id.settings_tab_video, R.id.settings_tab_controls,
-            R.id.settings_tab_java, R.id.settings_tab_misc,
-            R.id.settings_tab_experimental
+            R.id.settings_tab_video, R.id.settings_tab_controls, R.id.settings_tab_java,
+            R.id.settings_tab_booster, R.id.settings_tab_jvm_tuning, R.id.settings_rust_tab_launcher,
+            R.id.settings_tab_appearance, R.id.settings_tab_perf_hud, R.id.settings_tab_audio_haptics,
+            R.id.settings_tab_accounts_sync, R.id.settings_tab_network, R.id.settings_tab_storage,
+            R.id.settings_tab_misc, R.id.settings_tab_experimental, R.id.settings_rust_tab_diagnostics
     };
     private static final Class<?>[] JAVA_TAB_CLASSES = {
             LauncherPreferenceVideoFragment.class, LauncherPreferenceControlFragment.class,
-            LauncherPreferenceJavaFragment.class, LauncherPreferenceMiscellaneousFragment.class,
-            LauncherPreferenceExperimentalFragment.class
+            LauncherPreferenceJavaFragment.class, SettingsGameBoosterFragment.class,
+            SettingsJvmTuningFragment.class, RustSettingsLauncherFragment.class,
+            SettingsAppearanceFragment.class, SettingsPerfHudFragment.class,
+            SettingsAudioHapticsFragment.class, SettingsAccountsSyncFragment.class,
+            SettingsNetworkFragment.class, SettingsStorageFragment.class,
+            LauncherPreferenceMiscellaneousFragment.class, LauncherPreferenceExperimentalFragment.class,
+            RustSettingsDiagnosticsFragment.class
     };
     private static final String[] JAVA_TAB_TAGS = {
             "settings_video", "settings_controls", "settings_java",
-            "settings_misc", "settings_experimental"
+            "settings_booster", "settings_jvm_tuning", "rust_settings_launcher",
+            "settings_appearance", "settings_perf_hud", "settings_audio_haptics",
+            "settings_accounts_sync", "settings_network", "settings_storage",
+            "settings_misc", "settings_experimental", "rust_settings_diagnostics"
     };
 
     private static final int[] RUST_TAB_IDS = {
             R.id.settings_rust_tab_video, R.id.settings_rust_tab_controls,
-            R.id.settings_rust_tab_launcher, R.id.settings_rust_tab_experimental,
-            R.id.settings_rust_tab_diagnostics
+            R.id.settings_tab_booster, R.id.settings_rust_tab_launcher,
+            R.id.settings_tab_appearance, R.id.settings_tab_perf_hud,
+            R.id.settings_tab_audio_haptics, R.id.settings_tab_accounts_sync,
+            R.id.settings_tab_network, R.id.settings_tab_storage,
+            R.id.settings_rust_tab_experimental, R.id.settings_rust_tab_diagnostics
     };
     private static final Class<?>[] RUST_TAB_CLASSES = {
             RustSettingsVideoFragment.class, RustSettingsControlsFragment.class,
-            RustSettingsLauncherFragment.class, RustSettingsExperimentalFragment.class,
-            RustSettingsDiagnosticsFragment.class
+            SettingsGameBoosterFragment.class, RustSettingsLauncherFragment.class,
+            SettingsAppearanceFragment.class, SettingsPerfHudFragment.class,
+            SettingsAudioHapticsFragment.class, SettingsAccountsSyncFragment.class,
+            SettingsNetworkFragment.class, SettingsStorageFragment.class,
+            RustSettingsExperimentalFragment.class, RustSettingsDiagnosticsFragment.class
     };
     private static final String[] RUST_TAB_TAGS = {
-            "rust_settings_video", "rust_settings_controls", "rust_settings_launcher",
+            "rust_settings_video", "rust_settings_controls",
+            "settings_booster", "rust_settings_launcher",
+            "settings_appearance", "settings_perf_hud",
+            "settings_audio_haptics", "settings_accounts_sync",
+            "settings_network", "settings_storage",
             "rust_settings_experimental", "rust_settings_diagnostics"
     };
 
@@ -89,7 +115,7 @@ public class LauncherPreferenceFragment extends Fragment {
         } else {
             Bundle args = getArguments();
             if (args != null && args.containsKey(ARG_INITIAL_TAB)) {
-                mTab = Math.max(0, Math.min(activeIds().length - 1, args.getInt(ARG_INITIAL_TAB, 0)));
+                mTab = resolveTabArg(args.getInt(ARG_INITIAL_TAB, 0));
             }
         }
 
@@ -98,11 +124,15 @@ public class LauncherPreferenceFragment extends Fragment {
 
         for (int i = 0; i < JAVA_TAB_IDS.length; i++) {
             final int tab = i;
-            view.findViewById(JAVA_TAB_IDS[i]).setOnClickListener(v -> showTab(tab));
+            view.findViewById(JAVA_TAB_IDS[i]).setOnClickListener(v -> {
+                if (!mRustMode) showTab(tab);
+            });
         }
         for (int i = 0; i < RUST_TAB_IDS.length; i++) {
             final int tab = i;
-            view.findViewById(RUST_TAB_IDS[i]).setOnClickListener(v -> showTab(tab));
+            view.findViewById(RUST_TAB_IDS[i]).setOnClickListener(v -> {
+                if (mRustMode) showTab(tab);
+            });
         }
         applyModeVisibility(view);
 
@@ -114,6 +144,22 @@ public class LauncherPreferenceFragment extends Fragment {
             updateTabs(view);
         }
         WallpaperTheme.applyToViewTree(view, WallpaperTheme.current(requireContext()));
+    }
+
+    private int resolveTabArg(int arg) {
+        if (arg == TAB_GAME_BOOSTER) return indexOfClass(SettingsGameBoosterFragment.class);
+        if (arg == TAB_RUST_LAUNCHER) return indexOfClass(RustSettingsLauncherFragment.class);
+        if (arg == TAB_STORAGE) return indexOfClass(SettingsStorageFragment.class);
+        if (arg == TAB_RUST_DIAGNOSTICS) return indexOfClass(RustSettingsDiagnosticsFragment.class);
+        return Math.max(0, Math.min(activeIds().length - 1, arg));
+    }
+
+    private int indexOfClass(Class<?> cls) {
+        Class<?>[] arr = activeClasses();
+        for (int i = 0; i < arr.length; i++) {
+            if (arr[i] == cls) return i;
+        }
+        return 0;
     }
 
     /** Switches tabs immediately if Launch with Rust changes while Settings is visible. */
@@ -140,12 +186,10 @@ public class LauncherPreferenceFragment extends Fragment {
     }
 
     private void applyModeVisibility(View view) {
-        for (int id : JAVA_TAB_IDS) {
-            view.findViewById(id).setVisibility(mRustMode ? View.GONE : View.VISIBLE);
-        }
-        for (int id : RUST_TAB_IDS) {
-            view.findViewById(id).setVisibility(mRustMode ? View.VISIBLE : View.GONE);
-        }
+        // Hide all mode-specific tabs first, then show active ones
+        for (int id : JAVA_TAB_IDS) view.findViewById(id).setVisibility(View.GONE);
+        for (int id : RUST_TAB_IDS) view.findViewById(id).setVisibility(View.GONE);
+        for (int id : activeIds()) view.findViewById(id).setVisibility(View.VISIBLE);
     }
 
     private int tabOf(Fragment fragment) {

@@ -197,23 +197,24 @@ public class ContentInstaller {
     }
 
     /**
-     * @return the path of the installed file or world, relative to the game directory
-     * @throws IOException in case of download, verification or write errors
+     * Installs into an explicit Java {@link Instance}, or into Rust Mode when {@code targetInstance == null}.
      */
-    public static String install(ModDetail detail, int versionIndex) throws IOException {
+    public static String installIntoTarget(android.content.Context context,
+                                           @androidx.annotation.Nullable Instance targetInstance,
+                                           ModDetail detail, int versionIndex) throws IOException {
+        if (targetInstance == null || detail.apiSource == Constants.SOURCE_HORIZON) {
+            return installIntoRust(context, detail, versionIndex);
+        }
         if (detail.versionUrls == null || detail.versionUrls.length == 0) {
             throw new IOException("The project has no downloadable versions");
         }
-        if (versionIndex < 0) versionIndex = pickVersionIndex(detail);
+        if (versionIndex < 0) versionIndex = pickVersionIndex(targetInstance, detail);
         if (versionIndex >= detail.versionUrls.length) throw new IOException("Unknown version index");
         String url = detail.versionUrls[versionIndex];
         if (url == null || url.isEmpty()) throw new IOException("The version has no download url");
         String hash = detail.versionHashes != null && versionIndex < detail.versionHashes.length
                 ? detail.versionHashes[versionIndex] : null;
-
-        Instance instance = Instances.loadSelectedInstance();
-        if (instance == null) throw new NoInstanceException();
-        File gameDirectory = instance.getGameDirectory();
+        File gameDirectory = targetInstance.getGameDirectory();
         String fileName = fileNameOf(detail, versionIndex, url);
         byte[] downloadBuffer = new byte[8192];
 
@@ -224,6 +225,7 @@ public class ContentInstaller {
                 File destination = extractWorld(archive, new File(gameDirectory, DIR_SAVES), fileName);
                 return DIR_SAVES + "/" + destination.getName();
             } finally {
+                //noinspection ResultOfMethodCallIgnored
                 archive.delete();
             }
         }
@@ -235,13 +237,26 @@ public class ContentInstaller {
     }
 
     /**
-     * @return the newest version that supports the game version of the selected instance,
+     * @return the path of the installed file or world, relative to the game directory
+     * @throws IOException in case of download, verification or write errors
+     */
+    public static String install(ModDetail detail, int versionIndex) throws IOException {
+        Instance instance = Instances.loadSelectedInstance();
+        if (instance == null) throw new NoInstanceException();
+        return installIntoTarget(NemesisApplication.sApplication, instance, detail, versionIndex);
+    }
+
+    public static int pickVersionIndex(ModDetail detail) {
+        return pickVersionIndex(Instances.loadSelectedInstance(), detail);
+    }
+
+    /**
+     * @return the newest version that supports the game version of the given instance,
      * or the newest version when there is no match (or no instance)
      */
-    public static int pickVersionIndex(ModDetail detail) {
+    public static int pickVersionIndex(@androidx.annotation.Nullable Instance instance, ModDetail detail) {
         if (detail == null || detail.versionUrls == null || detail.versionUrls.length == 0) return 0;
         if (detail.mcVersionNames == null) return 0;
-        Instance instance = Instances.loadSelectedInstance();
         String versionId = instance == null ? null : instance.versionId;
         if (versionId == null || versionId.isEmpty()) return 0;
         Matcher matcher = VERSION_TOKEN.matcher(versionId);

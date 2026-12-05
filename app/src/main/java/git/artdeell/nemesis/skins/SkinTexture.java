@@ -111,6 +111,31 @@ public class SkinTexture {
     }
 
     /**
+     * Crops each frame of a cape texture (static or stacked animated sheet) to its exact
+     * in-game front UV face (u=1, v=1, w=10, h=17 at 64x32 scale) with crisp nearest-neighbor scaling.
+     */
+    public static Frames decodeCapeFrontFrames(byte[] bytes, int targetHeightPx) {
+        Frames raw = decode(bytes, true);
+        if (raw == null || raw.bitmaps.length == 0) return null;
+        Bitmap[] frontFrames = new Bitmap[raw.bitmaps.length];
+        int outH = Math.max(34, targetHeightPx);
+        int outW = Math.max(20, Math.round(outH * (10f / 17f)));
+        for (int i = 0; i < raw.bitmaps.length; i++) {
+            Bitmap frame = raw.bitmaps[i];
+            int scale = Math.max(1, frame.getWidth() / 64);
+            int sx = 1 * scale;
+            int sy = 1 * scale;
+            int sw = Math.min(10 * scale, Math.max(1, frame.getWidth() - sx));
+            int sh = Math.min(17 * scale, Math.max(1, frame.getHeight() - sy));
+            Bitmap cropped = Bitmap.createBitmap(frame, sx, sy, sw, sh);
+            frontFrames[i] = Bitmap.createScaledBitmap(cropped, outW, outH, false);
+            if (cropped != frontFrames[i]) cropped.recycle();
+            frame.recycle();
+        }
+        return new Frames(outW, outH, frontFrames, raw.frameMillis, raw.animated);
+    }
+
+    /**
      * Stacks the frames of an animated cape into the format the game plays: every frame is put
      * under the previous one, so the result is 64x32x(frames).
      * @return the stacked texture, or the original bytes for a static cape

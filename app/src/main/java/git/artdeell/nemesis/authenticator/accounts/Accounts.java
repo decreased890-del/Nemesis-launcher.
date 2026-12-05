@@ -100,6 +100,7 @@ public class Accounts {
 		setter.writeAccount(account);
 		account.mSaveLocation = pickAccountPath();
 		account.save();
+		syncToRust();
 		return account;
 	}
 
@@ -107,10 +108,20 @@ public class Accounts {
 		LauncherPreferences.DEFAULT_PREF
 				.edit().putString(PROFILE_PREF_FILE, account.mSaveLocation.getName())
 				.apply();
+		syncToRust();
 	}
 
 	public static void delete(Account account) {
 		boolean ignored = account.mSaveLocation.delete();
+		syncToRust();
+	}
+
+	private static void syncToRust() {
+		android.content.Context ctx = git.artdeell.nemesis.NemesisApplication.getAppContext();
+		if (ctx != null) {
+			git.artdeell.nemesis.NemesisApplication.sExecutorService.execute(() ->
+					git.artdeell.nemesis.rust.RustAccountSync.syncNow(ctx));
+		}
 	}
 
 	public interface Setter {

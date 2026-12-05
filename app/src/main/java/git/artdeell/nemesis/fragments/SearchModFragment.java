@@ -65,6 +65,10 @@ public class SearchModFragment extends Fragment implements ModItemAdapter.Search
     public static final String ARG_IS_MODPACK = "is_modpack";
     /** Fragment argument: one of the {@link SearchFilters#CONTENT_*} constants. */
     public static final String ARG_CONTENT_TYPE = "content_type";
+    /** Optional pre-selected MC version filter. */
+    public static final String ARG_MC_VERSION = "mc_version";
+    /** Optional pre-selected modloader filter. */
+    public static final String ARG_LOADER = "loader";
 
     private static final int CARD_WIDTH_DP = 180;
     /** Cards stay readable: the grid never squeezes more of them in than this. */
@@ -186,6 +190,12 @@ public class SearchModFragment extends Fragment implements ModItemAdapter.Search
                 mSearchFilters.setContentType(arguments.getBoolean(ARG_IS_MODPACK, true)
                         ? SearchFilters.CONTENT_MODPACK : SearchFilters.CONTENT_MOD);
             }
+            if (arguments.containsKey(ARG_MC_VERSION)) {
+                mSearchFilters.mcVersion = arguments.getString(ARG_MC_VERSION);
+            }
+            if (arguments.containsKey(ARG_LOADER)) {
+                mSearchFilters.loader = arguments.getString(ARG_LOADER);
+            }
         }
         if (mSearchFilters.rustMode && mSearchFilters.contentType == SearchFilters.CONTENT_MODPACK) {
             mSearchFilters.setContentType(SearchFilters.CONTENT_MOD);
@@ -219,7 +229,8 @@ public class SearchModFragment extends Fragment implements ModItemAdapter.Search
         mChipCurseforge = view.findViewById(R.id.search_mod_chip_curseforge);
         mChipAll.setOnClickListener(v -> selectSource(ModItemAdapter.SOURCE_ALL));
         mChipModrinth.setOnClickListener(v -> selectSource(Constants.SOURCE_MODRINTH));
-        mChipCurseforge.setOnClickListener(v -> selectSource(Constants.SOURCE_CURSEFORGE));
+        mChipCurseforge.setOnClickListener(v -> selectSource(
+                mSearchFilters.rustMode ? Constants.SOURCE_HORIZON : Constants.SOURCE_CURSEFORGE));
         selectSource(ModItemAdapter.SOURCE_ALL);
 
         mVersionDropdown = view.findViewById(R.id.search_mod_dropdown_version);
@@ -311,19 +322,21 @@ public class SearchModFragment extends Fragment implements ModItemAdapter.Search
             if (TAB_TYPES[i] == contentType) hint = TAB_HINTS[i];
         }
         mSearchEditText.setHint(hint);
-        boolean rustOnlyMods = mSearchFilters.rustMode && contentType == SearchFilters.CONTENT_MOD;
-        boolean rustModrinthOnly = mSearchFilters.rustMode
-                && (contentType == SearchFilters.CONTENT_RESOURCEPACK || contentType == SearchFilters.CONTENT_SHADER);
-        int chipVisibility = (rustOnlyMods || rustModrinthOnly) ? View.GONE : View.VISIBLE;
-        mChipAll.setVisibility(chipVisibility);
-        mChipModrinth.setVisibility(chipVisibility);
-        mChipCurseforge.setVisibility(chipVisibility);
-        if (rustOnlyMods || rustModrinthOnly) {
+        boolean rustResourceOnly = mSearchFilters.rustMode
+                && mSearchFilters.contentType == SearchFilters.CONTENT_RESOURCEPACK;
+        if (mChipCurseforge instanceof TextView) {
+            ((TextView) mChipCurseforge).setText(
+                    mSearchFilters.rustMode ? R.string.search_mod_chip_horizon : R.string.ui_chip_curseforge);
+        }
+        mChipAll.setVisibility(rustResourceOnly ? View.GONE : View.VISIBLE);
+        mChipModrinth.setVisibility(rustResourceOnly ? View.GONE : View.VISIBLE);
+        mChipCurseforge.setVisibility(rustResourceOnly ? View.GONE : View.VISIBLE);
+        if (rustResourceOnly) {
             mSource = ModItemAdapter.SOURCE_ALL;
             mModItemAdapter.setSourceFilter(ModItemAdapter.SOURCE_ALL);
         }
-        mVersionDropdown.setVisibility(rustOnlyMods ? View.GONE : View.VISIBLE);
-        mLoaderDropdown.setVisibility((!mSearchFilters.rustMode && mSearchFilters.usesLoader()) ? View.VISIBLE : View.GONE);
+        mVersionDropdown.setVisibility(View.VISIBLE);
+        mLoaderDropdown.setVisibility(mSearchFilters.usesLoader() ? View.VISIBLE : View.GONE);
         updateDropdownLabels();
 
         boolean modrinthAvailable = contentType != SearchFilters.CONTENT_WORLD;
@@ -412,6 +425,10 @@ public class SearchModFragment extends Fragment implements ModItemAdapter.Search
     @Override
     public void onModItemInstallClicked(ModItem item) {
         if(!ProgressLayout.ensureNoOngoingTasks(requireContext())) return;
+        if (!item.isModpack) {
+            SmartInstallDialogFragment.show(requireActivity(), item);
+            return;
+        }
         installLatest(item);
     }
 

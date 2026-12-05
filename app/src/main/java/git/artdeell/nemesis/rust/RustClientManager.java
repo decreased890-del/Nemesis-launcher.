@@ -163,6 +163,11 @@ public final class RustClientManager {
         }
         try {
             JavaControlsConverter.syncIfEnabled(context);
+            if (git.artdeell.nemesis.booster.GameBoosterEngine.isAutoSyncAccounts(context)) {
+                RustAccountSync.syncNow(context);
+            }
+            git.artdeell.nemesis.booster.GameBoosterEngine.applyPreRustLaunch(
+                    context, getActiveGameDir(context));
             ensureDirectGameConfig(context);
 
             if (isResourcesPrepared(context)) {
