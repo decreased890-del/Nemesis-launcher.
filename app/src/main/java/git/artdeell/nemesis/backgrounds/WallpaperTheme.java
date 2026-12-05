@@ -413,14 +413,15 @@ public final class WallpaperTheme {
                 || id == R.id.instance_card_play
                 || id == R.id.inst_play_btn
                 || id == R.id.inst_add_btn
-                || id == R.id.onboard_continue_btn
+                || id == R.id.onboarding_continue_btn
                 || "theme_primary_btn".equals(tag)) {
             float radius = id == R.id.play_button ? 10f : 7f;
             root.setBackground(makePrimaryButtonDrawable(context, palette, radius));
             if (root instanceof TextView) {
                 ((TextView) root).setTextColor(palette.onAccent);
             }
-        } else if (id == R.id.inst_playtime_chip
+        } else if (id == R.id.boost_status_pill
+                || id == R.id.inst_playtime_chip
                 || "theme_status_pill".equals(tag)) {
             root.setBackground(makeChipDrawable(context, palette, true, 100f));
             if (root instanceof TextView) {
