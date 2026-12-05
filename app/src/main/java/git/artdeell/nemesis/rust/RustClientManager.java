@@ -467,7 +467,7 @@ public final class RustClientManager {
                     fos.write('1');
                 }
             }
-            Account selected = Accounts.getSelectedAccount();
+            Account selected = Accounts.getCurrent();
             String playerName = selected != null && selected.username != null && !selected.username.isEmpty()
                     ? selected.username : null;
 

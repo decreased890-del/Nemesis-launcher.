@@ -128,19 +128,18 @@ public class RustSettingsControlsFragment extends RustSettingsBaseFragment {
     }
 
     private void openLayoutPicker() {
-        androidx.appcompat.app.AlertDialog.Builder builder =
-                new androidx.appcompat.app.AlertDialog.Builder(requireContext());
+        android.app.AlertDialog.Builder builder =
+                new android.app.AlertDialog.Builder(requireContext());
         builder.setTitle(R.string.ui_controls_layout);
-        File ctrlDir = new File(Tools.DIR_CTRLMAP_PATH);
+        File ctrlDir = new File(Tools.CTRLMAP_PATH);
         if (!ctrlDir.isDirectory()) {
             //noinspection ResultOfMethodCallIgnored
             ctrlDir.mkdirs();
         }
-        FileListView flv = new FileListView(requireContext(), "json");
-        flv.listFileAt(ctrlDir);
-        builder.setView(flv);
         builder.setNegativeButton(android.R.string.cancel, null);
-        androidx.appcompat.app.AlertDialog dialog = builder.create();
+        android.app.AlertDialog dialog = builder.create();
+        FileListView flv = new FileListView(dialog, "json");
+        flv.listFileAt(ctrlDir);
         flv.setFileSelectedListener(new FileSelectedListener() {
             @Override
             public void onFileSelected(File file, String path) {
@@ -152,6 +151,7 @@ public class RustSettingsControlsFragment extends RustSettingsBaseFragment {
                 syncNowAsync();
             }
         });
+        dialog.setView(flv);
         dialog.show();
     }
 

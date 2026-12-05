@@ -708,16 +708,17 @@ public class LauncherActivity extends BaseActivity {
     private final android.content.BroadcastReceiver mRustPrepareReceiver = new android.content.BroadcastReceiver() {
         @Override
         public void onReceive(Context context, Intent intent) {
-            String status = intent.getStringExtra(io.github.juanluci.starling.RustPrepareService.EXTRA_STATUS);
+            String stage = intent.getStringExtra(io.github.juanluci.starling.RustPrepareService.EXTRA_STAGE);
             int pct = intent.getIntExtra(io.github.juanluci.starling.RustPrepareService.EXTRA_PERCENT, 0);
             String msg = intent.getStringExtra(io.github.juanluci.starling.RustPrepareService.EXTRA_MESSAGE);
-            if ("running".equals(status)) {
+            boolean terminal = "done".equals(stage) || "failed".equals(stage) || "cancelled".equals(stage);
+            if (!terminal) {
                 ProgressLayout.setTitle(ProgressLayout.RUST_PREPARE, getString(R.string.rust_preparing_title));
                 ProgressLayout.setProgress(ProgressLayout.RUST_PREPARE, pct,
                         msg != null && !msg.isEmpty() ? msg : getString(R.string.rust_preparing_title));
             } else {
                 ProgressLayout.clearProgress(ProgressLayout.RUST_PREPARE);
-                if ("failed".equals(status) && msg != null && !msg.isEmpty()) {
+                if ("failed".equals(stage) && msg != null && !msg.isEmpty()) {
                     Toast.makeText(LauncherActivity.this, msg, Toast.LENGTH_LONG).show();
                 }
             }
