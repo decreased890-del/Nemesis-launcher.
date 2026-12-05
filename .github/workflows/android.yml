@@ -250,11 +250,23 @@ jobs:
           name: app-debug
           path: out/app-debug-full*.apk
 
+      - name: Upload Debug APK (arm64-v8a)
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-debug-full-arm64-v8a
+          path: out/app-debug-full-arm64-v8a.apk
+
       - name: Upload Debug APK (No runtime)
         uses: actions/upload-artifact@v4
         with:
           name: app-debug-noruntime
           path: out/app-debug-noruntime*.apk
+
+      - name: Upload Debug APK (No runtime, arm64-v8a)
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-debug-noruntime-arm64-v8a
+          path: out/app-debug-noruntime-arm64-v8a.apk
 
       - name: Publish fork release
         if: github.repository_owner != 'MojoLauncher' && github.event_name == 'workflow_dispatch' && inputs.publish_release == true
