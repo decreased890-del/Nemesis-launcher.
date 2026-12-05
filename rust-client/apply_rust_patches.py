@@ -2386,7 +2386,7 @@ def patch_wavy_capes_and_elyby_cape(root: Path) -> None:
         '        draw(model, base, &poses, uv, 0xFFFF_FFFF, light, 0, out);\n'
         '        return;\n'
         '    }\n'
-        '    draw_wavy_cape(model, base, &poses, uv, light, m.age + alpha, flap + lean * 0.35, out);\n'
+        '    draw_wavy_cape(model, base, &poses, uv, light, m.age as f32 + alpha, flap + lean * 0.35, out);\n'
         '}\n\n'
         'fn draw_wavy_cape(\n'
         '    model: &Part,\n'
