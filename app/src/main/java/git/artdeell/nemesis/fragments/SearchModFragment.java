@@ -32,6 +32,7 @@ import git.artdeell.nemesis.R;
 
 import git.artdeell.nemesis.NemesisApplication;
 import git.artdeell.nemesis.Tools;
+import git.artdeell.nemesis.backgrounds.WallpaperTheme;
 import git.artdeell.nemesis.modding.modpacks.ModItemAdapter;
 import git.artdeell.nemesis.modding.modpacks.api.CommonApi;
 import git.artdeell.nemesis.modding.modpacks.api.ContentInstaller;
@@ -292,6 +293,9 @@ public class SearchModFragment extends Fragment implements ModItemAdapter.Search
         mChipModrinth.setSelected(source == Constants.SOURCE_MODRINTH);
         mChipCurseforge.setSelected(source == Constants.SOURCE_CURSEFORGE);
         mModItemAdapter.setSourceFilter(source);
+        if (getView() != null) {
+            WallpaperTheme.applyToViewTree(getView(), WallpaperTheme.current(requireContext()));
+        }
     }
 
     /** Switches the browser to another kind of content and reloads the results */
@@ -307,11 +311,19 @@ public class SearchModFragment extends Fragment implements ModItemAdapter.Search
             if (TAB_TYPES[i] == contentType) hint = TAB_HINTS[i];
         }
         mSearchEditText.setHint(hint);
-        mChipAll.setVisibility(View.VISIBLE);
-        mChipModrinth.setVisibility(View.VISIBLE);
-        mChipCurseforge.setVisibility(View.VISIBLE);
-        mVersionDropdown.setVisibility(View.VISIBLE);
-        mLoaderDropdown.setVisibility(mSearchFilters.usesLoader() ? View.VISIBLE : View.GONE);
+        boolean rustOnlyMods = mSearchFilters.rustMode && contentType == SearchFilters.CONTENT_MOD;
+        boolean rustModrinthOnly = mSearchFilters.rustMode
+                && (contentType == SearchFilters.CONTENT_RESOURCEPACK || contentType == SearchFilters.CONTENT_SHADER);
+        int chipVisibility = (rustOnlyMods || rustModrinthOnly) ? View.GONE : View.VISIBLE;
+        mChipAll.setVisibility(chipVisibility);
+        mChipModrinth.setVisibility(chipVisibility);
+        mChipCurseforge.setVisibility(chipVisibility);
+        if (rustOnlyMods || rustModrinthOnly) {
+            mSource = ModItemAdapter.SOURCE_ALL;
+            mModItemAdapter.setSourceFilter(ModItemAdapter.SOURCE_ALL);
+        }
+        mVersionDropdown.setVisibility(rustOnlyMods ? View.GONE : View.VISIBLE);
+        mLoaderDropdown.setVisibility((!mSearchFilters.rustMode && mSearchFilters.usesLoader()) ? View.VISIBLE : View.GONE);
         updateDropdownLabels();
 
         boolean modrinthAvailable = contentType != SearchFilters.CONTENT_WORLD;
@@ -319,6 +331,9 @@ public class SearchModFragment extends Fragment implements ModItemAdapter.Search
         mChipModrinth.setAlpha(modrinthAvailable ? 1f : 0.4f);
         if (!modrinthAvailable && mSource == Constants.SOURCE_MODRINTH) {
             selectSource(ModItemAdapter.SOURCE_ALL);
+        }
+        if (getView() != null) {
+            WallpaperTheme.applyToViewTree(getView(), WallpaperTheme.current(requireContext()));
         }
         if (search) searchMods(mSearchEditText.getText().toString());
     }

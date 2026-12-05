@@ -23,6 +23,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import git.artdeell.nemesis.NemesisApplication;
+import git.artdeell.nemesis.backgrounds.WallpaperTheme;
 import git.artdeell.nemesis.R;
 import git.artdeell.nemesis.Tools;
 import git.artdeell.nemesis.modding.modpacks.ModpackFormat;
@@ -118,6 +119,7 @@ public class ModDetailFragment extends Fragment {
             mDownloadsGroup.setVisibility(View.GONE);
         }
         mDescription.setText(mItem.description == null ? "" : mItem.description);
+        WallpaperTheme.applyToViewTree(view, WallpaperTheme.current(requireContext()));
         TextView heading = view.findViewById(R.id.mod_detail_heading);
         heading.setText(getString(R.string.ui_mod_detail_explore, mItem.title));
         // The install button says what it does now that it opens the version list

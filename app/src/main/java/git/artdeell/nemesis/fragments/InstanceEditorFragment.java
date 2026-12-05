@@ -23,6 +23,7 @@ import androidx.fragment.app.Fragment;
 
 import git.artdeell.nemesis.R;
 import git.artdeell.nemesis.Tools;
+import git.artdeell.nemesis.backgrounds.WallpaperTheme;
 import git.artdeell.nemesis.extra.ExtraConstants;
 import git.artdeell.nemesis.extra.ExtraCore;
 import git.artdeell.nemesis.game.renderer.RendererCache;
@@ -89,6 +90,7 @@ public class InstanceEditorFragment extends Fragment implements CropperUtils.Cro
         // Set up behaviors
         view.findViewById(R.id.editor_back).setOnClickListener(v ->
                 Tools.removeCurrentFragment(requireActivity()));
+        WallpaperTheme.applyToViewTree(view, WallpaperTheme.current(requireContext()));
 
         mSaveButton.setOnClickListener(v -> {
             InstanceIconProvider.dropIcon(mInstance);

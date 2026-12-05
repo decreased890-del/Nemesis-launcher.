@@ -27,6 +27,7 @@ import java.util.Locale;
 import git.artdeell.nemesis.NemesisApplication;
 import git.artdeell.nemesis.R;
 import git.artdeell.nemesis.Tools;
+import git.artdeell.nemesis.backgrounds.WallpaperTheme;
 import git.artdeell.nemesis.modding.modpacks.ModpackFormat;
 import git.artdeell.nemesis.modding.modpacks.api.CommonApi;
 import git.artdeell.nemesis.modding.modpacks.api.ModpackApi;
@@ -208,6 +209,9 @@ public class ModpackVersionsFragment extends Fragment {
         mSegmentRelease.setSelected(TYPE_RELEASE.equals(mType));
         mSegmentBeta.setSelected(TYPE_BETA.equals(mType));
         mSegmentAlpha.setSelected(TYPE_ALPHA.equals(mType));
+        if (getView() != null) {
+            WallpaperTheme.applyToViewTree(getView(), WallpaperTheme.current(requireContext()));
+        }
     }
 
     private void applyFilter() {

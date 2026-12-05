@@ -98,6 +98,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
                 android:background="@drawable/bg_search"
+                android:tag="theme_search"
                 android:hint="@string/ui_search_modpacks"
                 android:inputType="text"
                 android:paddingStart="25dp"

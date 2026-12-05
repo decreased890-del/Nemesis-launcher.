@@ -23,6 +23,7 @@ import java.util.WeakHashMap;
 import java.util.concurrent.Future;
 
 import git.artdeell.nemesis.NemesisApplication;
+import git.artdeell.nemesis.backgrounds.WallpaperTheme;
 import git.artdeell.nemesis.R;
 import git.artdeell.nemesis.Tools;
 import git.artdeell.nemesis.modding.modpacks.api.ModpackApi;
@@ -105,6 +106,7 @@ public class ModItemAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
         switch (viewType) {
             case VIEW_TYPE_MOD_ITEM:
                 view = layoutInflater.inflate(R.layout.view_mod, viewGroup, false);
+                WallpaperTheme.applyToViewTree(view, WallpaperTheme.current(viewGroup.getContext()));
                 return new ViewHolder(view);
             case VIEW_TYPE_LOADING:
                 view = layoutInflater.inflate(R.layout.view_loading, viewGroup, false);

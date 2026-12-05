@@ -340,25 +340,94 @@ public final class WallpaperTheme {
         return gd;
     }
 
-    /** Applies the current wallpaper palette recursively to buttons, progress bars, switches, and tagged boxes. */
+    /** Styles a recessed search/input well matching the wallpaper. */
+    public static Drawable makeWellDrawable(Context context, Palette palette, float radiusDp) {
+        float density = context.getResources().getDisplayMetrics().density;
+        GradientDrawable gd = new GradientDrawable();
+        gd.setShape(GradientDrawable.RECTANGLE);
+        gd.setColor(withAlpha(mix(0xFF06070A, palette.accentDark, 0.16f), 0xD8));
+        gd.setStroke(Math.max(1, Math.round(density)), withAlpha(palette.accentLight, 0x45));
+        gd.setCornerRadius(radiusDp * density);
+        return gd;
+    }
+
+    /** Styles a selected card (e.g. skin, wallpaper, or instance card) with an accent ring. */
+    public static Drawable makeSelectedCardDrawable(Context context, Palette palette, float radiusDp) {
+        float density = context.getResources().getDisplayMetrics().density;
+        GradientDrawable gd = new GradientDrawable();
+        gd.setShape(GradientDrawable.RECTANGLE);
+        gd.setColor(withAlpha(mix(palette.surface, palette.accent, 0.18f), 0xE2));
+        gd.setStroke(Math.max(2, Math.round(2f * density)), palette.accentLight);
+        gd.setCornerRadius(radiusDp * density);
+        return gd;
+    }
+
+    /** Styles a chip/tab pill (accent-tinted when selected, dark glass when idle). */
+    public static Drawable makeChipDrawable(Context context, Palette palette, boolean selected, float radiusDp) {
+        float density = context.getResources().getDisplayMetrics().density;
+        GradientDrawable gd = new GradientDrawable();
+        gd.setShape(GradientDrawable.RECTANGLE);
+        if (selected) {
+            gd.setColor(withAlpha(palette.accent, 0x42));
+            gd.setStroke(Math.max(1, Math.round(density)), withAlpha(palette.accentLight, 0x99));
+        } else {
+            gd.setColor(withAlpha(palette.surface, 0xB8));
+            gd.setStroke(Math.max(1, Math.round(density)), palette.stroke);
+        }
+        gd.setCornerRadius(radiusDp * density);
+        return gd;
+    }
+
+    /** Styles a circular accent FAB (e.g. create instance button). */
+    public static Drawable makeCircleAccentDrawable(Palette palette) {
+        GradientDrawable gd = new GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[]{palette.accentLight, palette.accent, palette.accentDark});
+        gd.setShape(GradientDrawable.OVAL);
+        return gd;
+    }
+
+    /** Applies the current wallpaper palette recursively to buttons, progress bars, switches, chips, cards, and search wells. */
     public static void applyToViewTree(@Nullable View root, @NonNull Palette palette) {
         if (root == null) return;
         Context context = root.getContext();
         int id = root.getId();
+        Object tag = root.getTag();
 
         if (id == R.id.play_button
                 || id == R.id.backgrounds_download
-                || id == R.id.settings_java_manage) {
+                || id == R.id.settings_java_manage
+                || id == R.id.mod_install_button
+                || id == R.id.mod_detail_install
+                || id == R.id.skins_apply
+                || id == R.id.vprof_editor_save_button
+                || id == R.id.mineButton_import_local_modpack
+                || id == R.id.instance_card_play
+                || "theme_primary_btn".equals(tag)) {
             float radius = id == R.id.play_button ? 10f : 7f;
             root.setBackground(makePrimaryButtonDrawable(context, palette, radius));
             if (root instanceof TextView) {
                 ((TextView) root).setTextColor(palette.onAccent);
             }
+        } else if (id == R.id.instance_list_create) {
+            root.setBackground(makeCircleAccentDrawable(palette));
+            if (root instanceof ImageView) {
+                ((ImageView) root).setImageTintList(ColorStateList.valueOf(palette.onAccent));
+            }
         } else if (id == R.id.home_instance_button
-                || id == R.id.settings_controls_edit) {
+                || id == R.id.settings_controls_edit
+                || id == R.id.skins_import
+                || id == R.id.mod_detail_download
+                || id == R.id.backgrounds_reset
+                || id == R.id.vprof_editor_version_button
+                || id == R.id.vprof_editor_ctrl_button
+                || id == R.id.search_mod_filter
+                || "theme_outline_btn".equals(tag)) {
             root.setBackground(makeOutlineButtonDrawable(context, palette, 7f));
             if (root instanceof TextView) {
                 ((TextView) root).setTextColor(0xFFFFFFFF);
+            } else if (root instanceof ImageView) {
+                ((ImageView) root).setImageTintList(ColorStateList.valueOf(palette.accentLight));
             }
         } else if (id == R.id.launch_with_rust_pill) {
             root.setBackground(makeBoxDrawable(context, palette, 100f));
@@ -373,22 +442,43 @@ public final class WallpaperTheme {
             root.setBackground(makeNavPillDrawable(context, palette));
         } else if (id == R.id.sidebar
                 || id == R.id.home_info_card
-                || id == R.id.settings_tabs_box) {
+                || id == R.id.settings_tabs_box
+                || id == R.id.instance_list_panel
+                || id == R.id.modpack_versions_list
+                || "dark_box".equals(tag)) {
             float radius = (id == R.id.sidebar) ? 14f : 10f;
             root.setBackground(makeBoxDrawable(context, palette, radius));
+        } else if (id == R.id.skin_item_root
+                || id == R.id.background_item_root
+                || "theme_selectable_card".equals(tag)) {
+            root.setBackground(root.isSelected()
+                    ? makeSelectedCardDrawable(context, palette, 10f)
+                    : makeBoxDrawable(context, palette, 10f));
+        } else if (id == R.id.skins_search
+                || id == R.id.backgrounds_search
+                || id == R.id.modpack_versions_search
+                || "theme_search".equals(tag)) {
+            root.setBackground(makeWellDrawable(context, palette, 8f));
+        } else if (id == R.id.search_mod_dropdown_version
+                || id == R.id.search_mod_dropdown_category
+                || id == R.id.search_mod_dropdown_sort
+                || id == R.id.search_mod_dropdown_loader
+                || id == R.id.settings_java_runtime
+                || id == R.id.vprof_editor_spinner_runtime
+                || id == R.id.vprof_editor_instance_renderer
+                || "theme_dropdown".equals(tag)) {
+            root.setBackground(makeBoxDrawable(context, palette, 7f));
         } else if (id == R.id.shell_settings_button) {
             root.setBackground(makeBoxDrawable(context, palette, 100f));
             if (root instanceof ImageView) {
                 ((ImageView) root).setImageTintList(ColorStateList.valueOf(palette.accentLight));
             }
-        } else if (id == R.id.home_chip_loader) {
-            if (palette.custom) {
-                GradientDrawable gd = new GradientDrawable();
-                gd.setColor(withAlpha(palette.accent, 0x38));
-                gd.setStroke(Math.max(1, Math.round(context.getResources().getDisplayMetrics().density)),
-                        withAlpha(palette.accentLight, 0x80));
-                gd.setCornerRadius(100f * context.getResources().getDisplayMetrics().density);
-                root.setBackground(gd);
+        } else if (id == R.id.home_chip_loader
+                || id == R.id.mod_loader_chip
+                || id == R.id.backgrounds_live_badge
+                || id == R.id.background_item_badge) {
+            if (palette.custom || id != R.id.home_chip_loader) {
+                root.setBackground(makeChipDrawable(context, palette, true, 100f));
                 if (root instanceof TextView) {
                     ((TextView) root).setTextColor(palette.accentLight);
                 }
@@ -397,6 +487,19 @@ public final class WallpaperTheme {
                 if (root instanceof TextView) {
                     ((TextView) root).setTextColor(0xFFF5A524);
                 }
+            }
+        } else if (id == R.id.search_mod_chip_all
+                || id == R.id.search_mod_chip_modrinth
+                || id == R.id.search_mod_chip_curseforge
+                || id == R.id.skins_sort_default
+                || id == R.id.skins_sort_latest
+                || id == R.id.skins_sort_popular
+                || id == R.id.skins_model_classic
+                || id == R.id.skins_model_slim
+                || "theme_chip".equals(tag)) {
+            root.setBackground(makeChipDrawable(context, palette, root.isSelected(), 100f));
+            if (root instanceof TextView) {
+                ((TextView) root).setTextColor(root.isSelected() ? 0xFFFFFFFF : 0xFFD0D4DC);
             }
         } else if (id == R.id.settings_tab_video
                 || id == R.id.settings_tab_controls
@@ -407,24 +510,32 @@ public final class WallpaperTheme {
                 || id == R.id.settings_rust_tab_controls
                 || id == R.id.settings_rust_tab_launcher
                 || id == R.id.settings_rust_tab_experimental
-                || id == R.id.settings_rust_tab_diagnostics) {
+                || id == R.id.settings_rust_tab_diagnostics
+                || id == R.id.search_mod_tab_modpack
+                || id == R.id.search_mod_tab_mods
+                || id == R.id.search_mod_tab_resourcepacks
+                || id == R.id.search_mod_tab_shader
+                || id == R.id.search_mod_tab_world
+                || id == R.id.skins_tab_skins
+                || id == R.id.skins_tab_capes
+                || id == R.id.modpack_versions_segment_release
+                || id == R.id.modpack_versions_segment_beta
+                || id == R.id.modpack_versions_segment_alpha
+                || "theme_tab".equals(tag)) {
             if (root instanceof TextView) {
                 TextView tv = (TextView) root;
                 if (tv.isSelected()) {
-                    GradientDrawable gd = new GradientDrawable();
-                    gd.setColor(withAlpha(palette.accent, 0x38));
-                    gd.setStroke(Math.max(1, Math.round(context.getResources().getDisplayMetrics().density)),
-                            withAlpha(palette.accentLight, 0x80));
-                    gd.setCornerRadius(8f * context.getResources().getDisplayMetrics().density);
-                    tv.setBackground(gd);
+                    tv.setBackground(makeChipDrawable(context, palette, true, 8f));
                     tv.setTextColor(0xFFFFFFFF);
                 } else {
                     tv.setBackground(null);
                     tv.setTextColor(0xFFCCCCCC);
                 }
             }
-        } else if ("dark_box".equals(root.getTag())) {
-            root.setBackground(makeBoxDrawable(context, palette, 10f));
+        } else if (id == R.id.mod_detail_tab_description_underline
+                || id == R.id.mod_detail_tab_versions_underline
+                || id == R.id.mod_detail_tab_gallery_underline) {
+            root.setBackgroundColor(palette.accentLight);
         }
 
         if (root instanceof SeekBar) {

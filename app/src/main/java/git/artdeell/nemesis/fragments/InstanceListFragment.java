@@ -21,6 +21,7 @@ import java.util.List;
 
 import git.artdeell.nemesis.R;
 import git.artdeell.nemesis.Tools;
+import git.artdeell.nemesis.backgrounds.WallpaperTheme;
 import git.artdeell.nemesis.instances.DisplayInstance;
 import git.artdeell.nemesis.instances.InstanceIconProvider;
 import git.artdeell.nemesis.instances.InstanceMeta;
@@ -52,6 +53,7 @@ public class InstanceListFragment extends Fragment {
                         ProfileTypeSelectFragment.TAG, null));
         view.findViewById(R.id.instance_list_close).setOnClickListener(
                 v -> Tools.backToMainMenu(requireActivity()));
+        WallpaperTheme.applyToViewTree(view, WallpaperTheme.current(requireContext()));
     }
 
     @Override
@@ -110,6 +112,7 @@ public class InstanceListFragment extends Fragment {
 
         row.setSelected(selected);
         row.findViewById(R.id.instance_card_play).setVisibility(selected ? View.VISIBLE : View.GONE);
+        WallpaperTheme.applyToViewTree(row, WallpaperTheme.current(requireContext()));
         row.setOnClickListener(v -> {
             Instances.setSelectedInstance(instance);
             Tools.backToMainMenu(requireActivity());

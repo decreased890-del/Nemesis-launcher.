@@ -56,9 +56,15 @@ public class CommonApi implements ModpackApi {
         }
         ModpackApi[] apis;
         if (searchFilters.rustMode) {
-            apis = mCurseforgeApi != null
-                    ? new ModpackApi[]{mHorizonApi, mModrinthApi, mCurseforgeApi}
-                    : new ModpackApi[]{mHorizonApi, mModrinthApi};
+            if (searchFilters.contentType == SearchFilters.CONTENT_MOD) {
+                apis = new ModpackApi[]{mHorizonApi};
+            } else if (searchFilters.contentType == SearchFilters.CONTENT_SHADER) {
+                apis = new ModpackApi[]{mHorizonApi, mModrinthApi};
+            } else if (searchFilters.contentType == SearchFilters.CONTENT_RESOURCEPACK) {
+                apis = new ModpackApi[]{mModrinthApi};
+            } else {
+                apis = mModpackApis;
+            }
         } else {
             apis = mModpackApis;
         }

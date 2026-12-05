@@ -1,7 +1,6 @@
 package git.artdeell.nemesis.rust;
 
 import android.content.Context;
-import android.content.SharedPreferences;
 import android.graphics.Point;
 import android.os.Build;
 import android.os.Environment;
@@ -9,6 +8,7 @@ import android.Manifest;
 import android.content.pm.PackageManager;
 import android.util.DisplayMetrics;
 import android.util.Log;
+import android.view.WindowManager;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -24,6 +24,7 @@ import git.artdeell.nemesis.LwjglGlfwKeycode;
 import git.artdeell.nemesis.Tools;
 import git.artdeell.nemesis.input.ControlData;
 import git.artdeell.nemesis.input.ControlDrawerData;
+import git.artdeell.nemesis.input.ControlJoystickData;
 import git.artdeell.nemesis.input.CustomControls;
 import git.artdeell.nemesis.input.LayoutConverter;
 import git.artdeell.nemesis.prefs.LauncherPreferences;
@@ -64,7 +65,16 @@ public final class JavaControlsConverter {
     /** Immediately converts and writes the active Java control layout and returns the synced button count. */
     public static int syncActiveControls(Context context) {
         try {
-            DisplayMetrics dm = context.getResources().getDisplayMetrics();
+            DisplayMetrics dm = new DisplayMetrics();
+            WindowManager wm = (WindowManager) context.getSystemService(Context.WINDOW_SERVICE);
+            if (wm != null && wm.getDefaultDisplay() != null) {
+                wm.getDefaultDisplay().getRealMetrics(dm);
+            } else {
+                dm = context.getResources().getDisplayMetrics();
+            }
+            if (Tools.currentDisplayMetrics == null) {
+                Tools.currentDisplayMetrics = dm;
+            }
             int screenW = Math.max(dm.widthPixels, dm.heightPixels);
             int screenH = Math.min(dm.widthPixels, dm.heightPixels);
             if (screenW <= 0 || screenH <= 0) {
@@ -73,6 +83,8 @@ public final class JavaControlsConverter {
             }
             CustomControls controls = loadJavaControls(context, screenW, screenH);
             if (controls == null || controls.mControlDataList == null) return 0;
+
+            float layoutScale = controls.scaledAt > 0f ? clamp(controls.scaledAt / 100f, 0.35f, 2.5f) : 1.0f;
 
             List<ControlData> flatButtons = new ArrayList<>(controls.mControlDataList);
             if (controls.mDrawerDataList != null) {
@@ -86,13 +98,23 @@ public final class JavaControlsConverter {
             JSONArray customButtons = new JSONArray();
             for (ControlData data : flatButtons) {
                 if (data == null) continue;
-                JSONObject btn = convertButton(data, screenW, screenH);
+                JSONObject btn = convertButton(data, screenW, screenH, layoutScale);
                 if (btn != null) {
                     customButtons.put(btn);
                 }
             }
 
-            if (customButtons.length() == 0) return 0;
+            ControlJoystickData joystick = null;
+            if (controls.mJoystickDataList != null) {
+                for (ControlJoystickData j : controls.mJoystickDataList) {
+                    if (j != null) {
+                        joystick = j;
+                        break;
+                    }
+                }
+            }
+
+            if (customButtons.length() == 0 && joystick == null) return 0;
 
             RustConfigStore store = new RustConfigStore(context);
             JSONObject root = new JSONObject();
@@ -107,6 +129,7 @@ public final class JavaControlsConverter {
             root.put("button_scale", store.getButtonScale());
             root.put("gyroscope", store.isGyroEnabled());
             root.put("gyro_sensitivity", store.getGyroSensitivity());
+            root.put("show_control_hub", false);
             root.put("control_style", "goy-control");
             root.put("active_profile", "default");
             root.put("default_profile", "default");
@@ -117,9 +140,52 @@ public final class JavaControlsConverter {
 
             JSONArray visibility = new JSONArray();
             for (int i = 0; i < 14; i++) {
-                visibility.put(2); // Hidden built-in controls; Nemesis custom buttons drive everything.
+                // Keep Control::Move (0) visible in-game ONLY when the Java layout defines a joystick;
+                // all other built-in Starling controls remain hidden (2) because Java custom_buttons drive them.
+                visibility.put((i == 0 && joystick != null) ? 0 : 2);
             }
             root.put("button_visibility", visibility);
+
+            if (joystick != null) {
+                JSONObject joyStyle = new JSONObject();
+                joyStyle.put("move_area", joystick.absolute ? "absolute-fixed" : "follow-finger");
+                joyStyle.put("base_opacity", clamp(joystick.opacity, 0.2f, 1.0f));
+                if (joystick.bgColor != 0) {
+                    joyStyle.put("base_color", joystick.bgColor & 0xFFFFFFFFL);
+                }
+                if (joystick.strokeColor != 0) {
+                    joyStyle.put("base_stroke_color", joystick.strokeColor & 0xFFFFFFFFL);
+                }
+                if (joystick.strokeWidth > 0) {
+                    joyStyle.put("base_stroke", clamp(joystick.strokeWidth, 0.5f, 6.0f));
+                }
+                root.put("joystick_style", joyStyle);
+
+                JSONObject joyPlacement = buildJoystickPlacement(joystick, screenW, screenH, layoutScale);
+                if (joyPlacement != null) {
+                    JSONArray layouts = new JSONArray();
+                    for (int l = 0; l < 3; l++) {
+                        JSONArray row = new JSONArray();
+                        for (int c = 0; c < 14; c++) {
+                            if (c == 0) {
+                                row.put(new JSONObject(joyPlacement.toString()));
+                            } else {
+                                JSONObject placeholder = new JSONObject();
+                                JSONArray ctr = new JSONArray();
+                                ctr.put(0.5);
+                                ctr.put(0.5);
+                                placeholder.put("center", ctr);
+                                placeholder.put("size", 0.12);
+                                placeholder.put("opacity", 0.0);
+                                row.put(placeholder);
+                            }
+                        }
+                        layouts.put(row);
+                    }
+                    root.put("layouts", layouts);
+                }
+            }
+
             root.put("custom_buttons", customButtons);
 
             byte[] jsonBytes = root.toString(2).getBytes(StandardCharsets.UTF_8);
@@ -134,7 +200,7 @@ public final class JavaControlsConverter {
                     wrote |= writeTarget(new File(activeDir, "horizon-touch.json"), jsonBytes);
                 }
             }
-            return wrote ? customButtons.length() : 0;
+            return wrote ? (customButtons.length() + (joystick != null ? 1 : 0)) : 0;
         } catch (Throwable t) {
             Log.w(TAG, "Failed to sync Java controls to Rust", t);
             return 0;
@@ -159,14 +225,54 @@ public final class JavaControlsConverter {
         }
         try (InputStream is = context.getAssets().open("default.json")) {
             String json = Tools.read(is);
-            return Tools.GLOBAL_GSON.fromJson(json, CustomControls.class);
+            return LayoutConverter.internalLoad(new Point(screenW, screenH), json);
         } catch (Throwable t) {
             Log.w(TAG, "Failed loading default.json", t);
             return null;
         }
     }
 
-    private static JSONObject convertButton(ControlData data, int screenW, int screenH) {
+    private static JSONObject buildJoystickPlacement(
+            ControlJoystickData joystick, int screenW, int screenH, float layoutScale) {
+        try {
+            float widthPx = Math.max(48f, joystick.getWidth() * layoutScale);
+            float heightPx = Math.max(48f, joystick.getHeight() * layoutScale);
+            float xPx = joystick.dynamicX != null && !joystick.dynamicX.isEmpty()
+                    ? joystick.insertDynamicPos(joystick.dynamicX, screenW, screenH)
+                    : screenW * 0.16f;
+            float yPx = joystick.dynamicY != null && !joystick.dynamicY.isEmpty()
+                    ? joystick.insertDynamicPos(joystick.dynamicY, screenW, screenH)
+                    : screenH * 0.70f;
+            float cx = clamp((xPx + widthPx * 0.5f) / (float) screenW, 0.05f, 0.95f);
+            float cy = clamp((yPx + heightPx * 0.5f) / (float) screenH, 0.05f, 0.95f);
+            float size = clamp(Math.max(widthPx, heightPx) / (float) screenH, 0.08f, 0.45f);
+            JSONObject placement = new JSONObject();
+            JSONArray center = new JSONArray();
+            center.put(cx);
+            center.put(cy);
+            placement.put("center", center);
+            placement.put("size", size);
+            placement.put("opacity", clamp(joystick.opacity, 0.2f, 1.0f));
+            placement.put("visible_in_game", joystick.displayInGame);
+            placement.put("visible_in_menu", joystick.displayInMenu);
+            return placement;
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    private static String sanitizeLabel(String raw, List<String> tokens) {
+        if (raw == null) return "";
+        String s = raw.trim();
+        if (s.equals("◇")) return "Inv";
+        if (s.equals("⬛")) return "Shift";
+        if (s.equals("✕")) return "X";
+        s = s.replace("◇", "Inv").replace("⬛", "Shift").replace("✕", "X");
+        return s;
+    }
+
+    private static JSONObject convertButton(
+            ControlData data, int screenW, int screenH, float layoutScale) {
         try {
             List<String> tokens = new ArrayList<>(3);
             if (data.keycodes != null) {
@@ -180,8 +286,8 @@ public final class JavaControlsConverter {
             }
             if (tokens.isEmpty()) return null;
 
-            float widthPx = Math.max(24f, data.getWidth());
-            float heightPx = Math.max(24f, data.getHeight());
+            float widthPx = Math.max(24f, data.getWidth() * layoutScale);
+            float heightPx = Math.max(24f, data.getHeight() * layoutScale);
             float xPx;
             float yPx;
             try {
@@ -207,6 +313,7 @@ public final class JavaControlsConverter {
             float roundness = data.cornerRadius > 0 ? clamp(data.cornerRadius, 0f, 50f) : 4.0f;
 
             boolean isMenuBtn = tokens.contains("key.keyboard.escape")
+                    || tokens.contains("horizon.toggle.controls")
                     || tokens.contains("mouse.virtual.toggle")
                     || tokens.contains("mouse.keyboard")
                     || tokens.contains("key.keyboard.e")
@@ -252,7 +359,7 @@ public final class JavaControlsConverter {
             button.put("key", tokens.get(0));
             button.put("second_key", tokens.size() > 1 ? tokens.get(1) : "");
             button.put("third_key", tokens.size() > 2 ? tokens.get(2) : "");
-            button.put("custom_label", data.name != null ? data.name : "");
+            button.put("custom_label", sanitizeLabel(data.name, tokens));
             button.put("always_visible", data.displayInMenu || isMenuBtn);
             button.put("layouts", layouts);
             return button;
@@ -267,6 +374,7 @@ public final class JavaControlsConverter {
             case ControlData.SPECIALBTN_KEYBOARDPAN:
                 return "mouse.keyboard";
             case ControlData.SPECIALBTN_TOGGLECTRL:
+                return "horizon.toggle.controls";
             case ControlData.SPECIALBTN_MENU:
                 return "key.keyboard.escape";
             case ControlData.SPECIALBTN_MOUSEPRI:

@@ -9,6 +9,7 @@ Android client (`com.nemesis.rust`) with:
 """
 
 import argparse
+import shutil
 from pathlib import Path
 
 
@@ -232,7 +233,27 @@ def patch_updates(root: Path) -> None:
 
 
 def patch_touch_controls(root: Path) -> None:
-    # 1. Hook `mouse.keyboard` in mobile_controls/mod.rs (token already validated in custom.rs).
+    # 1. Hook `mouse.keyboard` and `horizon.toggle.controls` in mobile_controls/mod.rs & custom.rs.
+    custom_rs = root / "crates/horizon-client-render/src/android_controls/custom.rs"
+    replace_exact(
+        custom_rs,
+        '                    | "mouse.look"\n'
+        '                    | "mouse.keyboard"\n'
+        '            )',
+        '                    | "mouse.look"\n'
+        '                    | "mouse.keyboard"\n'
+        '                    | "horizon.toggle.controls"\n'
+        '            )',
+    )
+    replace_exact(
+        custom_rs,
+        '        "mouse.look" => "Mouse Look".into(),\n'
+        '        "mouse.keyboard" => "Keyboard".into(),',
+        '        "mouse.look" => "Mouse Look".into(),\n'
+        '        "mouse.keyboard" => "Keyboard".into(),\n'
+        '        "horizon.toggle.controls" => "GUI".into(),',
+    )
+
     mc_rs = root / "crates/horizon-client/src/game/starling/mobile_controls/mod.rs"
     replace_exact(
         mc_rs,
@@ -249,7 +270,79 @@ def patch_touch_controls(root: Path) -> None:
         '            }\n'
         '            return;\n'
         '        }\n'
+        '        if name == "horizon.toggle.controls" {\n'
+        '            if down {\n'
+        '                let next = if self.mobile.controls.hud_opacity_scale > 0.5 { 0.0 } else { 1.0 };\n'
+        '                self.mobile.controls.hud_opacity_scale = next;\n'
+        '            }\n'
+        '            return;\n'
+        '        }\n'
         '        if name == "mouse.virtual.toggle" {',
+    )
+
+    # 1b. Raise custom button cap from 32 -> 64 and keep Control::Move / Joystick Active Zone
+    #     completely hidden & disabled whenever Move is AlwaysHidden (2) or custom buttons drive HUD.
+    layout_rs = root / "crates/horizon-client-render/src/android_controls/layout.rs"
+    replace_exact(
+        layout_rs,
+        '        self.custom_buttons.truncate(32);',
+        '        self.custom_buttons.truncate(64);',
+    )
+
+    editor_rs = root / "crates/horizon-client-render/src/android_controls/editor.rs"
+    replace_exact(
+        editor_rs,
+        '        let is_default = self.settings.is_default_preset();\n'
+        '        self.editor = Some(Editor {\n'
+        '            selected: Some(Control::Move),\n'
+        '            option: None,\n'
+        '            apply_all: false,\n'
+        '            original: self.settings.clone(),\n'
+        '            drag: None,\n'
+        '            error: None,\n'
+        '            palette: false,\n'
+        '            selected_custom: None,',
+        '        let is_default = self.settings.is_default_preset();\n'
+        '        let move_enabled = self.visible(Control::Move);\n'
+        '        self.editor = Some(Editor {\n'
+        '            selected: if move_enabled { Some(Control::Move) } else { None },\n'
+        '            option: None,\n'
+        '            apply_all: false,\n'
+        '            original: self.settings.clone(),\n'
+        '            drag: None,\n'
+        '            error: None,\n'
+        '            palette: false,\n'
+        '            selected_custom: if !move_enabled && !self.settings.custom_buttons.is_empty() {\n'
+        '                Some(0)\n'
+        '            } else {\n'
+        '                None\n'
+        '            },',
+    )
+
+    ctrl_ui_rs = root / "crates/horizon-client/src/android_control_ui.rs"
+    replace_exact(
+        ctrl_ui_rs,
+        '    // JoystickMoveArea visual zone indicator when Move is selected\n'
+        '    if ed.selected == Some(Control::Move) && ed.selected_custom.is_none() {',
+        '    // JoystickMoveArea visual zone indicator only when Move is actually enabled\n'
+        '    if tc.visible(Control::Move) && ed.selected == Some(Control::Move) && ed.selected_custom.is_none() {',
+    )
+    replace_exact(
+        ctrl_ui_rs,
+        '    for c in Control::ALL {\n'
+        '        if tc.settings.control_style == ControlStyle::GoyControl && c != Control::Move {\n'
+        '            continue;\n'
+        '        }',
+        '    for c in Control::ALL {\n'
+        '        if tc.settings.control_style == ControlStyle::GoyControl && c != Control::Move {\n'
+        '            continue;\n'
+        '        }\n'
+        '        if c == Control::Move\n'
+        '            && tc.settings.button_visibility[Control::Move as usize] == 2\n'
+        '            && !tc.settings.custom_buttons.is_empty()\n'
+        '        {\n'
+        '            continue;\n'
+        '        }',
     )
 
     # 2. Replace GoyControl default layout with Java-launcher-style layout and make fresh installs use it.
@@ -486,8 +579,8 @@ def patch_direct_game_mode(root: Path) -> None:
         '        let _ = call_restart(&horizon_client::lang::get_or(',
     )
 
-    # 4. Completely remove Starling's built-in touch controls, Goy HUD, and floating control hub
-    #    when NEMESIS_DIRECT_GAME=1 so ONLY Nemesis Java custom controls are rendered and used.
+    # 4. Hide Starling's built-in touch controls & floating control hub when NEMESIS_DIRECT_GAME=1
+    #    while ALWAYS rendering custom_buttons via ui::draw_goy_hud during gameplay & in-world menus!
     android_controls_rs = root / "crates/horizon-client-render/src/android_controls.rs"
     replace_exact(
         android_controls_rs,
@@ -496,7 +589,9 @@ def patch_direct_game_mode(root: Path) -> None:
         '            return false;\n'
         '        }',
         '    pub fn visible_for_state(&self, c: Control, in_menu: bool) -> bool {\n'
-        '        if std::env::var_os("NEMESIS_DIRECT_GAME").is_some() {\n'
+        '        if std::env::var_os("NEMESIS_DIRECT_GAME").is_some()\n'
+        '            && !self.settings.custom_buttons.is_empty()\n'
+        '        {\n'
         '            return false;\n'
         '        }\n'
         '        if !self.visible(c) {\n'
@@ -528,7 +623,7 @@ def patch_direct_game_mode(root: Path) -> None:
         '                .ui\n'
         '                .draw_floating_menu(b, &self.gui.atlas, &tc.settings);\n'
         '            area.finish(b);',
-        '            if std::env::var_os("NEMESIS_DIRECT_GAME").is_none() {\n'
+        '            if self.title.is_none() {\n'
         '                ui::draw_goy_hud(\n'
         '                    tc,\n'
         '                    b,\n'
@@ -536,6 +631,8 @@ def patch_direct_game_mode(root: Path) -> None:
         '                    self.pad_in_menu(),\n'
         '                    self.mobile.ui.virtual_mouse,\n'
         '                );\n'
+        '            }\n'
+        '            if std::env::var_os("NEMESIS_DIRECT_GAME").is_none() {\n'
         '                let insets = self.button_safe_insets(b);\n'
         '                let area = hud_room::HudArea::begin(b, insets);\n'
         '                note_hub_layout(\n'
@@ -1030,6 +1127,864 @@ def patch_headless_preparer(root: Path) -> None:
     )
 
 
+def patch_boot_splash(root: Path) -> None:
+    boot_png = Path(__file__).resolve().parent / "boot_splash.png"
+    if not boot_png.is_file():
+        raise RuntimeError(f"Missing boot splash asset: {boot_png}")
+
+    render_src = root / "crates/horizon-client-render/src"
+    shutil.copy2(boot_png, render_src / "boot_splash.png")
+
+    boot_splash_rs = render_src / "boot_splash.rs"
+    boot_splash_rs.write_text(
+        '//! Nemesis minimalist boot splash (`boot_splash.png`).\n\n'
+        'pub const SPRITE: &str = "horizon/boot_splash";\n'
+        'pub const BG_HEX: u32 = 0x0A0B0F;\n'
+        'const PNG: &[u8] = include_bytes!("boot_splash.png");\n\n'
+        'pub fn decoded() -> (u32, u32, Vec<u8>) {\n'
+        '    crate::hud::decode_bytes(PNG).expect("Nemesis boot splash is valid PNG")\n'
+        '}\n\n'
+        '/// Half-resolution (2x2 box-filtered) splash for the runtime HUD atlas.\n'
+        'pub fn image() -> std::iter::Once<(String, u32, u32, Vec<u8>)> {\n'
+        '    let (w, h, rgba) = decoded();\n'
+        '    let hw = (w / 2).max(1);\n'
+        '    let hh = (h / 2).max(1);\n'
+        '    let mut out = vec![0u8; (hw * hh * 4) as usize];\n'
+        '    for y in 0..hh {\n'
+        '        for x in 0..hw {\n'
+        '            let mut acc = [0u32; 4];\n'
+        '            for dy in 0..2 {\n'
+        '                for dx in 0..2 {\n'
+        '                    let sx = (x * 2 + dx).min(w - 1);\n'
+        '                    let sy = (y * 2 + dy).min(h - 1);\n'
+        '                    let i = ((sy * w + sx) * 4) as usize;\n'
+        '                    for c in 0..4 {\n'
+        '                        acc[c] += u32::from(rgba[i + c]);\n'
+        '                    }\n'
+        '                }\n'
+        '            }\n'
+        '            let o = ((y * hw + x) * 4) as usize;\n'
+        '            for c in 0..4 {\n'
+        '                out[o + c] = (acc[c] / 4) as u8;\n'
+        '            }\n'
+        '        }\n'
+        '    }\n'
+        '    std::iter::once((SPRITE.to_owned(), hw, hh, out))\n'
+        '}\n'
+    )
+
+    lib_rs = render_src / "lib.rs"
+    replace_exact(
+        lib_rs,
+        'pub mod mark_sprite;',
+        'pub mod boot_splash;\npub mod mark_sprite;',
+    )
+
+    hud_rs = render_src / "hud.rs"
+    replace_exact(
+        hud_rs,
+        '    pub fn boot() -> Self {\n'
+        '        let (width, height) = (1024, 1024);\n'
+        '        let text_rows = 512;\n'
+        '        let glyph_top = text_rows + 4;\n'
+        '        let mut pixels = vec![0u8; (width * height * 4) as usize];',
+        '    pub fn boot() -> Self {\n'
+        '        let (width, height) = (2048, 2048);\n'
+        '        let text_rows = 512;\n'
+        '        let glyph_top = text_rows + 4;\n'
+        '        let glyph_rows = 508;\n'
+        '        let splash_top = glyph_top + glyph_rows;\n'
+        '        let mut pixels = vec![0u8; (width * height * 4) as usize];',
+    )
+    replace_exact(
+        hud_rs,
+        '        sprites.insert(\n'
+        '            "horizon/ui-text".into(),\n'
+        '            rect(0, 0, width, text_rows, width, text_rows),\n'
+        '        );\n'
+        '        let white = sprites["horizon/white"];\n'
+        '        Self {\n'
+        '            pictures: Default::default(),\n'
+        '            revision: Self::next_revision(),\n'
+        '            font: crate::font::Font::load(\n'
+        '                &crate::resource_source::ResourceSource::default(),\n'
+        '                &sprites,\n'
+        '                &pixels,\n'
+        '                (width, height),\n'
+        '                (glyph_top, height - glyph_top),\n'
+        '                white,\n'
+        '            ),',
+        '        sprites.insert(\n'
+        '            "horizon/ui-text".into(),\n'
+        '            rect(0, 0, 1024, text_rows, 1024, text_rows),\n'
+        '        );\n'
+        '        let (sw, sh, srgba) = crate::boot_splash::decoded();\n'
+        '        let cw = sw.min(width);\n'
+        '        let ch = sh.min(height - splash_top);\n'
+        '        for row in 0..ch {\n'
+        '            let src = (row * sw * 4) as usize;\n'
+        '            let dst = ((splash_top + row) * width * 4) as usize;\n'
+        '            pixels[dst..dst + (cw * 4) as usize].copy_from_slice(&srgba[src..src + (cw * 4) as usize]);\n'
+        '        }\n'
+        '        sprites.insert(\n'
+        '            crate::boot_splash::SPRITE.into(),\n'
+        '            rect(0, splash_top, cw, splash_top + ch, sw, sh),\n'
+        '        );\n'
+        '        let white = sprites["horizon/white"];\n'
+        '        Self {\n'
+        '            pictures: Default::default(),\n'
+        '            revision: Self::next_revision(),\n'
+        '            font: crate::font::Font::load(\n'
+        '                &crate::resource_source::ResourceSource::default(),\n'
+        '                &sprites,\n'
+        '                &pixels,\n'
+        '                (width, height),\n'
+        '                (glyph_top, glyph_rows),\n'
+        '                white,\n'
+        '            ),',
+    )
+    replace_exact(
+        hud_rs,
+        '        for image in crate::pad_glyph::images().chain(crate::mark_sprite::image()) {',
+        '        for image in crate::pad_glyph::images()\n'
+        '            .chain(crate::mark_sprite::image())\n'
+        '            .chain(crate::boot_splash::image())\n'
+        '        {',
+    )
+
+    splash_fn = (
+        '    batch.fill(\n'
+        '        atlas,\n'
+        '        0.0,\n'
+        '        0.0,\n'
+        '        batch.width,\n'
+        '        batch.height,\n'
+        '        color::hex(horizon_client_render::boot_splash::BG_HEX, 255),\n'
+        '    );\n'
+        '    if let Some(sprite) = atlas.sprites.get(horizon_client_render::boot_splash::SPRITE) {\n'
+        '        let aspect = sprite.w as f32 / sprite.h.max(1) as f32;\n'
+        '        let max_w = (batch.width * 0.72).max(160.0);\n'
+        '        let max_h = (batch.height * 0.72).max(90.0);\n'
+        '        let (draw_w, draw_h) = if max_w / max_h > aspect {\n'
+        '            (max_h * aspect, max_h)\n'
+        '        } else {\n'
+        '            (max_w, max_w / aspect)\n'
+        '        };\n'
+        '        let x = ((batch.width - draw_w) * 0.5).round();\n'
+        '        let y = ((batch.height - draw_h) * 0.5).round();\n'
+        '        horizon_client_render::ui::blit_sprite(\n'
+        '            batch,\n'
+        '            atlas,\n'
+        '            horizon_client_render::boot_splash::SPRITE,\n'
+        '            x,\n'
+        '            y,\n'
+        '            draw_w,\n'
+        '            draw_h,\n'
+        '            u32::MAX,\n'
+        '        );\n'
+        '    }'
+    )
+
+    ui_theme_rs = root / "crates/horizon-client/src/ui_theme.rs"
+    replace_exact(
+        ui_theme_rs,
+        'pub fn draw_boot(atlas: &HudAtlas, batch: &mut HudBatch, logs: &[String]) {\n'
+        '    // Pure black under everything: the frame\'s panorama (the title artwork\n'
+        '    // once the bundle is in) must not leak through.\n'
+        '    batch.fill(\n'
+        '        atlas,\n'
+        '        0.0,\n'
+        '        0.0,\n'
+        '        batch.width,\n'
+        '        batch.height,\n'
+        '        color::hex(0x000000, 255),\n'
+        '    );\n'
+        '    wordmark(atlas, batch);\n'
+        '    draw_boot_log(atlas, batch, logs);\n'
+        '}',
+        'pub fn draw_boot(atlas: &HudAtlas, batch: &mut HudBatch, _logs: &[String]) {\n'
+        f'{splash_fn}\n'
+        '}\n\n'
+        '#[allow(dead_code)]',
+    )
+    replace_exact(
+        ui_theme_rs,
+        'pub fn draw_boot_log(atlas: &HudAtlas, batch: &mut HudBatch, logs: &[String]) {\n'
+        '    if logs.is_empty() {\n'
+        '        return;\n'
+        '    }',
+        'pub fn draw_boot_log(_atlas: &HudAtlas, _batch: &mut HudBatch, _logs: &[String]) {\n'
+        '    if true {\n'
+        '        return;\n'
+        '    }',
+    )
+
+    act_rs = root / "crates/horizon-client/src/android_control_theme.rs"
+    replace_exact(
+        act_rs,
+        'pub fn draw_boot(atlas: &HudAtlas, batch: &mut HudBatch, logs: &[String]) {\n'
+        '    // Pure black under everything: the frame\'s panorama (the title artwork\n'
+        '    // once the bundle is in) must not leak through.\n'
+        '    batch.fill(\n'
+        '        atlas,\n'
+        '        0.0,\n'
+        '        0.0,\n'
+        '        batch.width,\n'
+        '        batch.height,\n'
+        '        color::hex(0x000000, 255),\n'
+        '    );\n'
+        '    wordmark(atlas, batch);\n'
+        '    draw_boot_log(atlas, batch, logs);\n'
+        '}',
+        'pub fn draw_boot(atlas: &HudAtlas, batch: &mut HudBatch, _logs: &[String]) {\n'
+        f'{splash_fn}\n'
+        '}\n\n'
+        '#[allow(dead_code)]',
+    )
+    replace_exact(
+        act_rs,
+        'pub fn draw_boot_log(atlas: &HudAtlas, batch: &mut HudBatch, logs: &[String]) {\n'
+        '    if logs.is_empty() {\n'
+        '        return;\n'
+        '    }',
+        'pub fn draw_boot_log(_atlas: &HudAtlas, _batch: &mut HudBatch, _logs: &[String]) {\n'
+        '    if true {\n'
+        '        return;\n'
+        '    }',
+    )
+
+
+def patch_unified_horizon_ui(root: Path) -> None:
+    render_src = root / "crates/horizon-client-render/src"
+    client_src = root / "crates/horizon-client/src"
+
+    ui_rs = render_src / "ui.rs"
+    replace_exact(
+        ui_rs,
+        'pub fn menu_background(\n'
+        '    batch: &mut HudBatch,\n'
+        '    atlas: &HudAtlas,\n'
+        '    x: f32,\n'
+        '    y: f32,\n'
+        '    w: f32,\n'
+        '    h: f32,\n'
+        '    in_world: bool,\n'
+        ') {\n'
+        '    let sprite = if in_world {\n'
+        '        "gui/inworld_menu_background"\n'
+        '    } else {\n'
+        '        "gui/menu_background"\n'
+        '    };\n'
+        '    if atlas.sprites.contains_key(sprite) {\n'
+        '        tiled(batch, atlas, sprite, x, y, w, h, 32.0, u32::MAX);\n'
+        '    } else {\n'
+        '        batch.fill(atlas, x, y, w, h, rgba(0, 0, 0, 160));\n'
+        '    }\n'
+        '}',
+        'pub fn horizon_styled() -> bool {\n'
+        '    crate::menu_style::get().settings.face != crate::menu_style::NEUTRAL.settings.face\n'
+        '}\n\n'
+        'fn is_primary_cta(label: &str) -> bool {\n'
+        '    matches!(\n'
+        '        label.trim(),\n'
+        '        "Done"\n'
+        '            | "Back"\n'
+        '            | "Apply"\n'
+        '            | "Save"\n'
+        '            | "Create"\n'
+        '            | "Create New World"\n'
+        '            | "Play"\n'
+        '            | "Play Selected World"\n'
+        '            | "Sign in"\n'
+        '            | "Add"\n'
+        '            | "Catalog"\n'
+        '            | "Compile"\n'
+        '            | "Install"\n'
+        '    )\n'
+        '}\n\n'
+        'pub fn draw_horizon_button_bg(\n'
+        '    batch: &mut HudBatch,\n'
+        '    atlas: &HudAtlas,\n'
+        '    rect: [f32; 4],\n'
+        '    active: bool,\n'
+        '    hover: bool,\n'
+        '    primary: bool,\n'
+        ') {\n'
+        '    let s = crate::menu_style::get().settings;\n'
+        '    let bg = if !active {\n'
+        '        crate::menu_style::hud_colour(s.page, 120)\n'
+        '    } else if primary {\n'
+        '        crate::menu_style::hud_colour(if hover { s.face_hover } else { s.face }, 255)\n'
+        '    } else if hover {\n'
+        '        crate::menu_style::hud_colour(s.ink, 38)\n'
+        '    } else {\n'
+        '        crate::menu_style::hud_colour(s.page, 180)\n'
+        '    };\n'
+        '    let ring = if !active {\n'
+        '        crate::menu_style::hud_colour(s.ink, 16)\n'
+        '    } else if hover {\n'
+        '        crate::graphics_style::accent()\n'
+        '    } else if primary {\n'
+        '        crate::menu_style::hud_colour(s.ink, 45)\n'
+        '    } else {\n'
+        '        crate::graphics_style::edge()\n'
+        '    };\n'
+        '    crate::graphics_style::fill(batch, atlas, rect, bg);\n'
+        '    crate::graphics_style::ring(batch, atlas, rect, ring);\n'
+        '}\n\n'
+        'pub fn menu_background(\n'
+        '    batch: &mut HudBatch,\n'
+        '    atlas: &HudAtlas,\n'
+        '    x: f32,\n'
+        '    y: f32,\n'
+        '    w: f32,\n'
+        '    h: f32,\n'
+        '    in_world: bool,\n'
+        ') {\n'
+        '    if horizon_styled() {\n'
+        '        let s = crate::menu_style::get().settings;\n'
+        '        let alpha = if in_world { 155 } else { 196 };\n'
+        '        batch.fill(atlas, x, y, w, h, crate::menu_style::hud_colour(s.page, alpha));\n'
+        '        return;\n'
+        '    }\n'
+        '    let sprite = if in_world {\n'
+        '        "gui/inworld_menu_background"\n'
+        '    } else {\n'
+        '        "gui/menu_background"\n'
+        '    };\n'
+        '    if atlas.sprites.contains_key(sprite) {\n'
+        '        tiled(batch, atlas, sprite, x, y, w, h, 32.0, u32::MAX);\n'
+        '    } else {\n'
+        '        batch.fill(atlas, x, y, w, h, rgba(0, 0, 0, 160));\n'
+        '    }\n'
+        '}',
+    )
+    replace_exact(
+        ui_rs,
+        'pub fn separators(\n'
+        '    batch: &mut HudBatch,\n'
+        '    atlas: &HudAtlas,\n'
+        '    header_bottom: f32,\n'
+        '    footer_top: f32,\n'
+        '    in_world: bool,\n'
+        ') {\n'
+        '    let (header, footer) = if in_world {',
+        'pub fn separators(\n'
+        '    batch: &mut HudBatch,\n'
+        '    atlas: &HudAtlas,\n'
+        '    header_bottom: f32,\n'
+        '    footer_top: f32,\n'
+        '    in_world: bool,\n'
+        ') {\n'
+        '    if horizon_styled() {\n'
+        '        let rule = crate::graphics_style::head_rule();\n'
+        '        let w = batch.width;\n'
+        '        batch.fill(atlas, 0.0, header_bottom - 1.0, w, 1.0, rule);\n'
+        '        batch.fill(atlas, 0.0, footer_top, w, 1.0, rule);\n'
+        '        return;\n'
+        '    }\n'
+        '    let (header, footer) = if in_world {',
+    )
+    replace_exact(
+        ui_rs,
+        'pub fn list_background(\n'
+        '    batch: &mut HudBatch,\n'
+        '    atlas: &HudAtlas,\n'
+        '    top: f32,\n'
+        '    bottom: f32,\n'
+        '    in_world: bool,\n'
+        ') {\n'
+        '    let sprite = if in_world {',
+        'pub fn list_background(\n'
+        '    batch: &mut HudBatch,\n'
+        '    atlas: &HudAtlas,\n'
+        '    top: f32,\n'
+        '    bottom: f32,\n'
+        '    in_world: bool,\n'
+        ') {\n'
+        '    if horizon_styled() {\n'
+        '        let s = crate::menu_style::get().settings;\n'
+        '        let alpha = if in_world { 90 } else { 118 };\n'
+        '        batch.fill(atlas, 0.0, top, batch.width, bottom - top, crate::menu_style::hud_colour(s.page, alpha));\n'
+        '        return;\n'
+        '    }\n'
+        '    let sprite = if in_world {',
+    )
+    replace_exact(
+        ui_rs,
+        '    let sprite = button_take(sprite, x.round() as i32, y.round() as i32);\n'
+        '    nine_slice(batch, atlas, &sprite, x, y, w, h, u32::MAX);',
+        '    let sprite = button_take(sprite, x.round() as i32, y.round() as i32);\n'
+        '    if horizon_styled() {\n'
+        '        draw_horizon_button_bg(batch, atlas, [x, y, w, h], active, hover || focused, is_primary_cta(&plain));\n'
+        '    } else {\n'
+        '        nine_slice(batch, atlas, &sprite, x, y, w, h, u32::MAX);\n'
+        '    }',
+    )
+    replace_exact(
+        ui_rs,
+        '    let (track, handle) = slider_sprites_ext(hover, active, focused, can_change_value, dragging);\n'
+        '    nine_slice(batch, atlas, track, x, y, w, 20.0, u32::MAX);\n'
+        '    nine_slice(\n'
+        '        batch,\n'
+        '        atlas,\n'
+        '        handle,\n'
+        '        x + (value.clamp(0.0, 1.0) * (w - 8.0)).floor(),\n'
+        '        y,\n'
+        '        8.0,\n'
+        '        20.0,\n'
+        '        u32::MAX,\n'
+        '    );',
+        '    let (track, handle) = slider_sprites_ext(hover, active, focused, can_change_value, dragging);\n'
+        '    if horizon_styled() {\n'
+        '        let v = value.clamp(0.0, 1.0);\n'
+        '        let s = crate::menu_style::get().settings;\n'
+        '        crate::graphics_style::well(batch, atlas, [x, y, w, 20.0]);\n'
+        '        let fill_w = (v * (w - 2.0)).max(0.0);\n'
+        '        if fill_w > 0.5 {\n'
+        '            batch.fill(\n'
+        '                atlas,\n'
+        '                x + 1.0,\n'
+        '                y + 1.0,\n'
+        '                fill_w,\n'
+        '                18.0,\n'
+        '                crate::menu_style::hud_colour(s.accent, if active { 115 } else { 45 }),\n'
+        '            );\n'
+        '        }\n'
+        '        let ring = if !active {\n'
+        '            crate::menu_style::hud_colour(s.ink, 16)\n'
+        '        } else if hover || focused || dragging {\n'
+        '            crate::graphics_style::accent()\n'
+        '        } else {\n'
+        '            crate::graphics_style::edge()\n'
+        '        };\n'
+        '        crate::graphics_style::ring(batch, atlas, [x, y, w, 20.0], ring);\n'
+        '        let hx = x + (v * (w - 6.0)).floor() + 1.0;\n'
+        '        batch.fill(\n'
+        '            atlas,\n'
+        '            hx,\n'
+        '            y + 2.0,\n'
+        '            4.0,\n'
+        '            16.0,\n'
+        '            if active { crate::graphics_style::accent() } else { crate::menu_style::hud_colour(s.ink, 90) },\n'
+        '        );\n'
+        '    } else {\n'
+        '        nine_slice(batch, atlas, track, x, y, w, 20.0, u32::MAX);\n'
+        '        nine_slice(\n'
+        '            batch,\n'
+        '            atlas,\n'
+        '            handle,\n'
+        '            x + (value.clamp(0.0, 1.0) * (w - 8.0)).floor(),\n'
+        '            y,\n'
+        '            8.0,\n'
+        '            20.0,\n'
+        '            u32::MAX,\n'
+        '        );\n'
+        '    }',
+    )
+    replace_exact(
+        ui_rs,
+        'pub fn scrollbar_sprites(\n'
+        '    batch: &mut HudBatch,\n'
+        '    atlas: &HudAtlas,\n'
+        '    x: f32,\n'
+        '    top: f32,\n'
+        '    bottom: f32,\n'
+        '    content: f32,\n'
+        '    scroll: f32,\n'
+        ') {\n'
+        '    let Some((y, bar)) = scrollbar_thumb(top, bottom, content, scroll) else {\n'
+        '        return;\n'
+        '    };\n'
+        '    let height = bottom - top;',
+        'pub fn scrollbar_sprites(\n'
+        '    batch: &mut HudBatch,\n'
+        '    atlas: &HudAtlas,\n'
+        '    x: f32,\n'
+        '    top: f32,\n'
+        '    bottom: f32,\n'
+        '    content: f32,\n'
+        '    scroll: f32,\n'
+        ') {\n'
+        '    let Some((y, bar)) = scrollbar_thumb(top, bottom, content, scroll) else {\n'
+        '        return;\n'
+        '    };\n'
+        '    let height = bottom - top;\n'
+        '    if horizon_styled() {\n'
+        '        crate::graphics_style::scroller(batch, atlas, [x, top, 4.0, height], [x, y, 4.0, bar]);\n'
+        '        return;\n'
+        '    }',
+    )
+    replace_exact(
+        ui_rs,
+        '        if self.bordered {\n'
+        '            let sprite = skin.unwrap_or(if self.focused {\n'
+        '                "gui/sprites/widget/text_field_highlighted"\n'
+        '            } else {\n'
+        '                "gui/sprites/widget/text_field"\n'
+        '            });\n'
+        '            nine_slice(\n'
+        '                batch,\n'
+        '                atlas,\n'
+        '                sprite,\n'
+        '                self.x,\n'
+        '                self.y,\n'
+        '                self.width,\n'
+        '                self.height,\n'
+        '                u32::MAX,\n'
+        '            );\n'
+        '        }',
+        '        if self.bordered {\n'
+        '            if horizon_styled() {\n'
+        '                let rect = [self.x, self.y, self.width, self.height];\n'
+        '                crate::graphics_style::well(batch, atlas, rect);\n'
+        '                crate::graphics_style::ring(\n'
+        '                    batch,\n'
+        '                    atlas,\n'
+        '                    rect,\n'
+        '                    if self.focused {\n'
+        '                        crate::graphics_style::accent()\n'
+        '                    } else {\n'
+        '                        crate::graphics_style::edge()\n'
+        '                    },\n'
+        '                );\n'
+        '            } else {\n'
+        '                let sprite = skin.unwrap_or(if self.focused {\n'
+        '                    "gui/sprites/widget/text_field_highlighted"\n'
+        '                } else {\n'
+        '                    "gui/sprites/widget/text_field"\n'
+        '                });\n'
+        '                nine_slice(\n'
+        '                    batch,\n'
+        '                    atlas,\n'
+        '                    sprite,\n'
+        '                    self.x,\n'
+        '                    self.y,\n'
+        '                    self.width,\n'
+        '                    self.height,\n'
+        '                    u32::MAX,\n'
+        '                );\n'
+        '            }\n'
+        '        }',
+    )
+
+    sd_rs = render_src / "screen_draw.rs"
+    replace_exact(
+        sd_rs,
+        '                sprite,\n'
+        '                x,\n'
+        '                y,\n'
+        '                w,\n'
+        '                h,\n'
+        '                color,\n'
+        '            } => crate::ui::nine_slice(\n'
+        '                batch,\n'
+        '                atlas,\n'
+        '                &format!("gui/sprites/{sprite}"),\n'
+        '                *x as f32,\n'
+        '                *y as f32,\n'
+        '                *w as f32,\n'
+        '                *h as f32,\n'
+        '                crate::hud_layout::abgr(*color as u32),\n'
+        '            ),',
+        '                sprite,\n'
+        '                x,\n'
+        '                y,\n'
+        '                w,\n'
+        '                h,\n'
+        '                color,\n'
+        '            } => {\n'
+        '                if crate::ui::horizon_styled() {\n'
+        '                    let rect = [*x as f32, *y as f32, *w as f32, *h as f32];\n'
+        '                    let name = sprite.rsplit(\'/\').next().unwrap_or(sprite.as_str());\n'
+        '                    match name {\n'
+        '                        "button" | "button_highlighted" | "button_disabled" => {\n'
+        '                            crate::ui::draw_horizon_button_bg(\n'
+        '                                batch,\n'
+        '                                atlas,\n'
+        '                                rect,\n'
+        '                                name != "button_disabled",\n'
+        '                                name == "button_highlighted",\n'
+        '                                false,\n'
+        '                            );\n'
+        '                            continue;\n'
+        '                        }\n'
+        '                        "text_field" | "text_field_highlighted" => {\n'
+        '                            crate::graphics_style::well(batch, atlas, rect);\n'
+        '                            crate::graphics_style::ring(\n'
+        '                                batch,\n'
+        '                                atlas,\n'
+        '                                rect,\n'
+        '                                if name == "text_field_highlighted" {\n'
+        '                                    crate::graphics_style::accent()\n'
+        '                                } else {\n'
+        '                                    crate::graphics_style::edge()\n'
+        '                                },\n'
+        '                            );\n'
+        '                            continue;\n'
+        '                        }\n'
+        '                        "scroller_background" => {\n'
+        '                            crate::graphics_style::fill(batch, atlas, rect, crate::graphics_style::head_rule());\n'
+        '                            continue;\n'
+        '                        }\n'
+        '                        "scroller" => {\n'
+        '                            crate::graphics_style::fill(batch, atlas, rect, crate::graphics_style::accent());\n'
+        '                            continue;\n'
+        '                        }\n'
+        '                        _ => {}\n'
+        '                    }\n'
+        '                }\n'
+        '                crate::ui::nine_slice(\n'
+        '                    batch,\n'
+        '                    atlas,\n'
+        '                    &format!("gui/sprites/{sprite}"),\n'
+        '                    *x as f32,\n'
+        '                    *y as f32,\n'
+        '                    *w as f32,\n'
+        '                    *h as f32,\n'
+        '                    crate::hud_layout::abgr(*color as u32),\n'
+        '                );\n'
+        '            }',
+    )
+    replace_exact(
+        sd_rs,
+        '                let color = crate::hud_layout::abgr(*color as u32);\n'
+        '                if src[0] == tex[0] && src[1] == tex[1]',
+        '                let color = crate::hud_layout::abgr(*color as u32);\n'
+        '                if crate::ui::horizon_styled() {\n'
+        '                    if texture.ends_with("menu_list_background.png") {\n'
+        '                        crate::graphics_style::panel(batch, atlas, [*x as f32, *y as f32, *w as f32, *h as f32]);\n'
+        '                        continue;\n'
+        '                    }\n'
+        '                    if texture.ends_with("header_separator.png") || texture.ends_with("footer_separator.png") {\n'
+        '                        batch.fill(\n'
+        '                            atlas,\n'
+        '                            *x as f32,\n'
+        '                            *y as f32,\n'
+        '                            *w as f32,\n'
+        '                            1.0,\n'
+        '                            crate::graphics_style::head_rule(),\n'
+        '                        );\n'
+        '                        continue;\n'
+        '                    }\n'
+        '                }\n'
+        '                if src[0] == tex[0] && src[1] == tex[1]',
+    )
+
+    opt_draw_rs = render_src / "options_ui/draw.rs"
+    replace_exact(
+        opt_draw_rs,
+        '            let layout = self.built_layout(s, w, h);\n'
+        '            let (_, top, bottom, _) = layout.parts();\n'
+        '            self.size = (w, h);\n'
+        '            ui::menu_background(batch, atlas, 0.0, 0.0, w, h, in_world);\n'
+        '            if bottom > top {\n'
+        '                ui::list_background(batch, atlas, top, bottom, in_world);\n'
+        '            }\n'
+        '            FrameDraw::Standard(layout)',
+        '            let layout = self.built_layout(s, w, h);\n'
+        '            let (_, top, bottom, _) = layout.parts();\n'
+        '            self.size = (w, h);\n'
+        '            ui::menu_background(batch, atlas, 0.0, 0.0, w, h, in_world);\n'
+        '            if bottom > top {\n'
+        '                ui::list_background(batch, atlas, top, bottom, in_world);\n'
+        '                if ui::horizon_styled() {\n'
+        '                    let card_w = (w - 28.0).min(460.0).max(260.0);\n'
+        '                    let card_x = ((w - card_w) * 0.5).floor();\n'
+        '                    crate::graphics_style::panel(\n'
+        '                        batch,\n'
+        '                        atlas,\n'
+        '                        [card_x, (top - 2.0).max(0.0), card_w, (bottom - top) + 4.0],\n'
+        '                    );\n'
+        '                }\n'
+        '            }\n'
+        '            FrameDraw::Standard(layout)',
+    )
+    replace_exact(
+        opt_draw_rs,
+        '                    if *selected || is_focused {\n'
+        '                        batch.fill(atlas, wd.x, wd.y, wd.w, wd.h, u32::MAX);\n'
+        '                        batch.fill(\n'
+        '                            atlas,\n'
+        '                            wd.x + 1.0,\n'
+        '                            wd.y + 1.0,\n'
+        '                            wd.w - 2.0,\n'
+        '                            wd.h - 2.0,\n'
+        '                            rgba(0, 0, 0, 255),\n'
+        '                        );\n'
+        '                    }',
+        '                    if *selected || is_focused {\n'
+        '                        if ui::horizon_styled() {\n'
+        '                            crate::graphics_style::fill(batch, atlas, [wd.x, wd.y, wd.w, wd.h], crate::graphics_style::open());\n'
+        '                            crate::graphics_style::ring(\n'
+        '                                batch,\n'
+        '                                atlas,\n'
+        '                                [wd.x, wd.y, wd.w, wd.h],\n'
+        '                                crate::graphics_style::accent(),\n'
+        '                            );\n'
+        '                        } else {\n'
+        '                            batch.fill(atlas, wd.x, wd.y, wd.w, wd.h, u32::MAX);\n'
+        '                            batch.fill(\n'
+        '                                atlas,\n'
+        '                                wd.x + 1.0,\n'
+        '                                wd.y + 1.0,\n'
+        '                                wd.w - 2.0,\n'
+        '                                wd.h - 2.0,\n'
+        '                                rgba(0, 0, 0, 255),\n'
+        '                            );\n'
+        '                        }\n'
+        '                    }',
+    )
+    replace_exact(
+        opt_draw_rs,
+        '            batch.fill(atlas, x, y, width, 3.0, 0xFF55_5555);\n'
+        '            batch.fill(\n'
+        '                atlas,\n'
+        '                x + position * (width - segment),\n'
+        '                y,\n'
+        '                segment,\n'
+        '                3.0,\n'
+        '                u32::MAX,\n'
+        '            );',
+        '            if ui::horizon_styled() {\n'
+        '                crate::graphics_style::well(batch, atlas, [x, y, width, 3.0]);\n'
+        '                batch.fill(atlas, x + position * (width - segment), y, segment, 3.0, crate::graphics_style::accent());\n'
+        '            } else {\n'
+        '                batch.fill(atlas, x, y, width, 3.0, 0xFF55_5555);\n'
+        '                batch.fill(\n'
+        '                    atlas,\n'
+        '                    x + position * (width - segment),\n'
+        '                    y,\n'
+        '                    segment,\n'
+        '                    3.0,\n'
+        '                    u32::MAX,\n'
+        '                );\n'
+        '            }',
+    )
+    replace_exact(
+        opt_draw_rs,
+        '        if let Some([left, top, right, bottom]) = self.wardrobe_preview_rect(w, h) {\n'
+        '            batch.fill(atlas, left, top, right - left, bottom - top, 0xFF55_5555);\n'
+        '            batch.fill(\n'
+        '                atlas,\n'
+        '                left + 1.0,\n'
+        '                top + 1.0,\n'
+        '                right - left - 2.0,\n'
+        '                bottom - top - 2.0,\n'
+        '                0xFF16_1616,\n'
+        '            );\n'
+        '        }',
+        '        if let Some([left, top, right, bottom]) = self.wardrobe_preview_rect(w, h) {\n'
+        '            if ui::horizon_styled() {\n'
+        '                let rect = [left, top, right - left, bottom - top];\n'
+        '                crate::graphics_style::well(batch, atlas, rect);\n'
+        '                crate::graphics_style::ring(batch, atlas, rect, crate::graphics_style::edge());\n'
+        '            } else {\n'
+        '                batch.fill(atlas, left, top, right - left, bottom - top, 0xFF55_5555);\n'
+        '                batch.fill(\n'
+        '                    atlas,\n'
+        '                    left + 1.0,\n'
+        '                    top + 1.0,\n'
+        '                    right - left - 2.0,\n'
+        '                    bottom - top - 2.0,\n'
+        '                    0xFF16_1616,\n'
+        '                );\n'
+        '            }\n'
+        '        }',
+    )
+
+    title_draw_rs = client_src / "title/draw.rs"
+    replace_exact(
+        title_draw_rs,
+        '            crate::ui::nine_slice(batch, atlas, sprite, b.x, b.y, b.w, 20.0, u32::MAX);',
+        '            if crate::ui::horizon_styled() {\n'
+        '                let primary = b.id == 1;\n'
+        '                crate::ui::draw_horizon_button_bg(batch, atlas, [b.x, b.y, b.w, 20.0], b.enabled, hover, primary);\n'
+        '            } else {\n'
+        '                crate::ui::nine_slice(batch, atlas, sprite, b.x, b.y, b.w, 20.0, u32::MAX);\n'
+        '            }',
+    )
+
+    title_acc_rs = client_src / "title/account.rs"
+    replace_exact(
+        title_acc_rs,
+        '        let (w, h) = (batch.width.ceil(), batch.height.ceil());\n'
+        '        crate::ui::menu_background(batch, atlas, 0.0, 0.0, w, h, false);\n'
+        '        centered(atlas, batch, &tr("title"), 20.0, u32::MAX);',
+        '        let (w, h) = (batch.width.ceil(), batch.height.ceil());\n'
+        '        crate::ui::menu_background(batch, atlas, 0.0, 0.0, w, h, false);\n'
+        '        if crate::ui::horizon_styled() {\n'
+        '            let card_w = (w - 28.0).min(340.0).max(240.0);\n'
+        '            let card_x = ((w - card_w) * 0.5).floor();\n'
+        '            crate::graphics_style::panel(batch, atlas, [card_x, 12.0, card_w, (h - 24.0).max(160.0)]);\n'
+        '            let title = tr("title");\n'
+        '            let tw = atlas.font.width(&title);\n'
+        '            batch.fill(atlas, ((w - tw) * 0.5).floor() - 11.0, 21.0, 6.0, 6.0, crate::graphics_style::accent());\n'
+        '        }\n'
+        '        centered(atlas, batch, &tr("title"), 20.0, u32::MAX);',
+    )
+
+    catalog_rs = client_src / "game/starling/mod_catalog.rs"
+    replace_exact(
+        catalog_rs,
+        '        let mut drawn = Vec::new();\n'
+        '        ui.fill(0.0, 0.0, w, h, color::bg());\n'
+        '        draw_list(&mut ui, card, &shared, edge, &mut drawn);\n'
+        '        // The rows go under these two.\n'
+        '        ui.fill(0.0, 0.0, w, HEAD_H, color::bg());\n'
+        '        ui.fill(0.0, h - FOOT_H, w, FOOT_H, color::bg());',
+        '        let mut drawn = Vec::new();\n'
+        '        let glass = color::hex(0x0F0D17, 224);\n'
+        '        let bar = color::hex(0x0F0D17, 240);\n'
+        '        ui.fill(0.0, 0.0, w, h, glass);\n'
+        '        draw_list(&mut ui, card, &shared, edge, &mut drawn);\n'
+        '        // The rows go under these two.\n'
+        '        ui.fill(0.0, 0.0, w, HEAD_H, bar);\n'
+        '        ui.fill(0.0, h - FOOT_H, w, FOOT_H, bar);\n'
+        '        ui.fill(0.0, HEAD_H - 1.0, w, 1.0, color::hex(0xECEDF3, 31));\n'
+        '        ui.fill(0.0, h - FOOT_H, w, 1.0, color::hex(0xECEDF3, 31));',
+    )
+    replace_exact(
+        catalog_rs,
+        '        let row = ROW_H - ROW_GAP;\n'
+        '        ui.rounded(MARGIN, y, row_w, row, 12.0, color::raised());',
+        '        let row = ROW_H - ROW_GAP;\n'
+        '        ui.fill(MARGIN, y, row_w, row, color::hex(0xECEDF3, 12));\n'
+        '        ui.fill(MARGIN, y, row_w, 1.0, color::hex(0xECEDF3, 24));\n'
+        '        ui.fill(MARGIN, y + row - 1.0, row_w, 1.0, color::hex(0xECEDF3, 24));',
+    )
+    replace_exact(
+        catalog_rs,
+        'fn plate(ui: &mut Ui<\'_>, rect: [f32; 4], text: &str, lit: bool) {\n'
+        '    let (fill, ink) = if lit {\n'
+        '        (color::ACCENT, color::ON_ACCENT)\n'
+        '    } else {\n'
+        '        (color::raised(), color::text())\n'
+        '    };\n'
+        '    ui.rounded(rect[0], rect[1], rect[2], rect[3], 10.0, fill);\n'
+        '    label(ui, rect, ink, text);\n'
+        '}',
+        'fn plate(ui: &mut Ui<\'_>, rect: [f32; 4], text: &str, lit: bool) {\n'
+        '    let bg = if lit {\n'
+        '        color::hex(0x5B3FD6, 255)\n'
+        '    } else {\n'
+        '        color::hex(0xECEDF3, 18)\n'
+        '    };\n'
+        '    let border = if lit {\n'
+        '        color::hex(0x9A86FF, 255)\n'
+        '    } else {\n'
+        '        color::hex(0xECEDF3, 32)\n'
+        '    };\n'
+        '    ui.fill(rect[0], rect[1], rect[2], rect[3], bg);\n'
+        '    ui.fill(rect[0], rect[1], rect[2], 1.0, border);\n'
+        '    ui.fill(rect[0], rect[1] + rect[3] - 1.0, rect[2], 1.0, border);\n'
+        '    ui.fill(rect[0], rect[1], 1.0, rect[3], border);\n'
+        '    ui.fill(rect[0] + rect[2] - 1.0, rect[1], 1.0, rect[3], border);\n'
+        '    label(ui, rect, color::text(), text);\n'
+        '}',
+    )
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("starling_dir", type=Path)
@@ -1044,6 +1999,8 @@ def main() -> None:
     patch_touch_controls(root)
     patch_direct_game_mode(root)
     patch_headless_preparer(root)
+    patch_boot_splash(root)
+    patch_unified_horizon_ui(root)
     print(f"Successfully patched Starling at {root} -> Rust {args.version} (code {args.version_code})")
 
 

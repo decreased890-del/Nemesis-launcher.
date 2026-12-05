@@ -162,7 +162,8 @@
             android:paddingStart="12dp"
             android:paddingTop="12dp"
             android:paddingEnd="12dp"
-            android:paddingBottom="12dp">
+            android:paddingBottom="12dp"
+            android:tag="dark_box">
 
             <git.artdeell.nemesis.skins.CapePreviewView
                 android:id="@+id/skins_preview_image"

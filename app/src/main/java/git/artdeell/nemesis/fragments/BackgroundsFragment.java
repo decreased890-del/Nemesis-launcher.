@@ -616,6 +616,7 @@ public class BackgroundsFragment extends Fragment {
                     mProgress.setVisibility(View.GONE);
                     mBadge.setVisibility(View.GONE);
                 }
+                WallpaperTheme.applyToViewTree(itemView, WallpaperTheme.current(ctx));
             }
 
             void bind(Wallpaper wallpaper) {

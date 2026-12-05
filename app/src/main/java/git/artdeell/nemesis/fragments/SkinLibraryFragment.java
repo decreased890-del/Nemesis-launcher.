@@ -37,6 +37,7 @@ import git.artdeell.nemesis.R;
 import git.artdeell.nemesis.Tools;
 import git.artdeell.nemesis.authenticator.accounts.Account;
 import git.artdeell.nemesis.authenticator.accounts.Accounts;
+import git.artdeell.nemesis.backgrounds.WallpaperTheme;
 import git.artdeell.nemesis.modding.modpacks.imagecache.ImageReceiver;
 import git.artdeell.nemesis.modding.modpacks.imagecache.ModIconCache;
 import git.artdeell.nemesis.skins.CapePreviewView;
@@ -233,6 +234,9 @@ public class SkinLibraryFragment extends Fragment {
             chip.setVisibility(labels[i] == 0 ? View.GONE : View.VISIBLE);
             if (labels[i] != 0) chip.setText(labels[i]);
             chip.setSelected(i == mSort);
+        }
+        if (getView() != null) {
+            WallpaperTheme.applyToViewTree(getView(), WallpaperTheme.current(requireContext()));
         }
     }
 
@@ -555,6 +559,9 @@ public class SkinLibraryFragment extends Fragment {
     private void updateModelChips() {
         mModelClassic.setSelected(!mSlim);
         mModelSlim.setSelected(mSlim);
+        if (getView() != null) {
+            WallpaperTheme.applyToViewTree(getView(), WallpaperTheme.current(requireContext()));
+        }
     }
 
     private void apply() {
@@ -687,6 +694,7 @@ public class SkinLibraryFragment extends Fragment {
                 mImage.setLayoutParams(params);
                 mName.setText(item.name == null ? getString(R.string.skins_unnamed) : item.name);
                 itemView.setSelected(item == mSelected);
+                WallpaperTheme.applyToViewTree(itemView, WallpaperTheme.current(itemView.getContext()));
                 if (item.localFile != null) {
                     final Object tag = new Object();
                     mImage.setTag(tag);
