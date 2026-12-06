@@ -107,12 +107,14 @@ public final class JavaControlsConverter {
             int safeH = Math.max(240, screenH - cutoutTop - cutoutBottom);
 
             CustomControls controls = loadJavaControls(context, safeW, safeH);
-            if (controls == null || controls.mControlDataList == null) return 0;
+            if (controls == null) return 0;
 
             float layoutScale = controls.scaledAt > 0f ? controls.scaledAt : 100f;
             float buttonScale = clamp(LauncherPreferences.PREF_BUTTONSIZE / layoutScale, 0.25f, 4.0f);
 
-            List<ControlData> flatButtons = new ArrayList<>(controls.mControlDataList);
+            List<ControlData> flatButtons = controls.mControlDataList != null
+                    ? new ArrayList<>(controls.mControlDataList)
+                    : new ArrayList<>();
             if (controls.mDrawerDataList != null) {
                 for (ControlDrawerData drawer : controls.mDrawerDataList) {
                     if (drawer != null && drawer.buttonProperties != null) {
@@ -247,7 +249,11 @@ public final class JavaControlsConverter {
                 try {
                     CustomControls loaded = LayoutConverter.loadAndConvertIfNecessary(
                             new Point(safeW, safeH), customPath);
-                    if (loaded != null && loaded.mControlDataList != null && !loaded.mControlDataList.isEmpty()) {
+                    boolean hasButtons = loaded != null
+                            && loaded.mControlDataList != null && !loaded.mControlDataList.isEmpty();
+                    boolean hasJoystick = loaded != null
+                            && loaded.mJoystickDataList != null && !loaded.mJoystickDataList.isEmpty();
+                    if (hasButtons || hasJoystick) {
                         return loaded;
                     }
                 } catch (Throwable t) {
