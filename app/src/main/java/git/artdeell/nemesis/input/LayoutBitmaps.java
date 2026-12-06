@@ -105,11 +105,11 @@ public class LayoutBitmaps {
         // BOM flavours
         if (bytes.length >= 4 && bytes[0] == (byte) 0xFF && bytes[1] == (byte) 0xFE
                 && bytes[2] == 0x00 && bytes[3] == 0x00) {
-            return new String(bytes, 4, bytes.length - 4, StandardCharsets.UTF_32LE);
+            return new String(bytes, 4, bytes.length - 4, Charset.forName("UTF-32LE"));
         }
         if (bytes.length >= 4 && bytes[0] == 0x00 && bytes[1] == 0x00
                 && bytes[2] == (byte) 0xFE && bytes[3] == (byte) 0xFF) {
-            return new String(bytes, 4, bytes.length - 4, StandardCharsets.UTF_32BE);
+            return new String(bytes, 4, bytes.length - 4, Charset.forName("UTF-32BE"));
         }
         if (bytes.length >= 2 && bytes[0] == (byte) 0xFF && bytes[1] == (byte) 0xFE) {
             return new String(bytes, 2, bytes.length - 2, StandardCharsets.UTF_16LE);
