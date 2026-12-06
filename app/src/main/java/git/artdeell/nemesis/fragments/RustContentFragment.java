@@ -196,7 +196,10 @@ public class RustContentFragment extends Fragment {
                     }
                     long sz = f.isDirectory() ? dirSize(f, 0) : f.length();
                     String meta = (f.isDirectory() ? "Folder" : "Archive") + " · " + formatBytes(sz);
-                    found.add(new ContentItem(f, stripExt(fname), meta));
+                    // World folders may contain dots in their names; only packs lose their extension
+                    String display = (!worlds && fname.toLowerCase(Locale.ROOT).endsWith(".zip"))
+                            ? stripExt(fname) : fname;
+                    found.add(new ContentItem(f, display, meta));
                 }
             }
             List<ContentItem> counts = found;
