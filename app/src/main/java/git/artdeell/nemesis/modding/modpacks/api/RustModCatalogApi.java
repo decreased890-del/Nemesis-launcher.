@@ -36,13 +36,12 @@ import git.artdeell.nemesis.modding.modpacks.models.SearchResult;
  */
 public class RustModCatalogApi implements ModpackApi {
     private static final String TAG = "RustModCatalogApi";
-    // The index is deployed to Pages on every registry publish and kept on the "versions"
-    // branch of horizon-rust/horizon-mods - the raw branch mirror and the jsDelivr CDN of that
-    // same branch back the Pages site up when Pages itself is unreachable.
+    // The registry publishes index.json to Pages (via horizon-rust/horizon-mods); the raw
+    // branch file and the jsDelivr CDN of the same default branch back it up when Pages is down.
     private static final String[] INDEX_URLS = {
             "https://horizon-rust.github.io/horizon-mods/index.json",
-            "https://raw.githubusercontent.com/horizon-rust/horizon-mods/versions/index.json",
-            "https://cdn.jsdelivr.net/gh/horizon-rust/horizon-mods@versions/index.json"
+            "https://raw.githubusercontent.com/horizon-rust/horizon-mods/main/index.json",
+            "https://cdn.jsdelivr.net/gh/horizon-rust/horizon-mods@main/index.json"
     };
     private static final long CACHE_TTL_MS = 5 * 60 * 1000L;
 
