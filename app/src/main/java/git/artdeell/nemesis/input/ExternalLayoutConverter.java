@@ -87,6 +87,12 @@ public final class ExternalLayoutConverter {
         return null;
     }
 
+    /** Same as {@link #fail(String)} but for converters that return a {@link JSONObject}. */
+    private static JSONObject failJson(String reason) {
+        sLastError = reason;
+        return null;
+    }
+
     /** Compact list of a JSON object's keys, for diagnosing unexpected layout formats. */
     private static String describeKeys(JSONObject root) {
         if (root == null) return "no keys";
@@ -1021,7 +1027,7 @@ public final class ExternalLayoutConverter {
     private static JSONObject finish(JSONArray buttons, JSONArray joysticks, ConversionStats stats) throws JSONException {
         if (buttons.length() == 0 && joysticks.length() == 0) {
             Log.w(TAG, "External layout produced no controls");
-            return fail("the layout converted but contains no buttons or joysticks");
+            return failJson("the layout converted but contains no buttons or joysticks");
         }
         JSONObject root = new JSONObject();
         root.put("version", 9);
@@ -1171,7 +1177,7 @@ public final class ExternalLayoutConverter {
         JSONArray groups = root.optJSONArray("viewGroups");
         if (groups == null || groups.length() == 0) {
             Log.w(TAG, "FCL layout has no viewGroups");
-            return fail("FCL layout: expected a non-empty 'viewGroups' array (top-level keys: "
+            return failJson("FCL layout: expected a non-empty 'viewGroups' array (top-level keys: "
                     + describeKeys(root) + ")");
         }
 
@@ -1457,7 +1463,7 @@ public final class ExternalLayoutConverter {
         JSONArray layers = root.optJSONArray("layers");
         if (layers == null || layers.length() == 0) {
             Log.w(TAG, "ZL layout has no layers");
-            return fail("ZL layout: expected a non-empty 'layers' array (top-level keys: "
+            return failJson("ZL layout: expected a non-empty 'layers' array (top-level keys: "
                     + describeKeys(root) + ")");
         }
 
