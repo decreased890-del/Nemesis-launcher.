@@ -12,7 +12,6 @@ import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 
 import com.kdt.pickafile.FileListView;
-import com.kdt.pickafile.FileSelectedListener;
 
 import java.io.File;
 import java.io.FileOutputStream;
@@ -232,21 +231,28 @@ public class RustSettingsControlsFragment extends RustSettingsBaseFragment {
             ctrlDir.mkdirs();
         }
         builder.setNegativeButton(android.R.string.cancel, null);
+        builder.setPositiveButton(R.string.global_select, null);
         androidx.appcompat.app.AlertDialog dialog = builder.create();
         FileListView flv = new FileListView(dialog, "json");
+        flv.setSelectionMode(true);
         flv.listFileAt(ctrlDir);
-        flv.setFileSelectedListener(new FileSelectedListener() {
-            @Override
-            public void onFileSelected(File file, String path) {
+        dialog.setView(flv);
+        dialog.setOnShowListener(d -> {
+            android.widget.Button select = dialog.getButton(androidx.appcompat.app.AlertDialog.BUTTON_POSITIVE);
+            select.setEnabled(false);
+            flv.setSelectionChangeListener(selected -> select.setEnabled(selected != null));
+            select.setOnClickListener(v -> {
+                File selected = flv.getSelectedFile();
+                if (selected == null) return;
+                String path = selected.getAbsolutePath();
                 dialog.dismiss();
                 LauncherPreferences.DEFAULT_PREF.edit()
                         .putString("defaultCtrl", path).apply();
                 LauncherPreferences.loadPreferences(requireContext());
-                if (mLayoutValue != null) mLayoutValue.setText(file.getName());
+                if (mLayoutValue != null) mLayoutValue.setText(selected.getName());
                 syncNowAsync();
-            }
+            });
         });
-        dialog.setView(flv);
         dialog.show();
     }
 

@@ -51,6 +51,8 @@ import git.artdeell.nemesis.fragments.InstanceEditorFragment;
 import git.artdeell.nemesis.fragments.InstanceListFragment;
 import git.artdeell.nemesis.fragments.InstanceManageFragment;
 import git.artdeell.nemesis.fragments.MainMenuFragment;
+import git.artdeell.nemesis.fragments.RustContentFragment;
+import git.artdeell.nemesis.fragments.InstallTargetFragment;
 import git.artdeell.nemesis.fragments.ModDetailFragment;
 import git.artdeell.nemesis.fragments.ModpackVersionsFragment;
 import git.artdeell.nemesis.fragments.ModVersionListFragment;
@@ -729,7 +731,9 @@ public class LauncherActivity extends BaseActivity {
                 || fragment instanceof SkinLibraryFragment
                 || fragment instanceof BackgroundsFragment
                 || fragment instanceof InstanceListFragment
-                || fragment instanceof InstanceManageFragment;
+                || fragment instanceof InstanceManageFragment
+                || fragment instanceof RustContentFragment
+                || fragment instanceof InstallTargetFragment;
         int homeVisibility = isHome || modal ? View.VISIBLE : View.GONE;
         mWordmark.setVisibility(homeVisibility);
         if(mLaunchWithRustPill != null) {
@@ -914,6 +918,8 @@ public class LauncherActivity extends BaseActivity {
                 || fragment instanceof ModpackVersionsFragment || fragment instanceof ModVersionListFragment)
             return R.drawable.bg_discover;
         if(fragment instanceof SkinLibraryFragment) return R.drawable.bg_instances;
+        if(fragment instanceof RustContentFragment || fragment instanceof InstallTargetFragment)
+            return R.drawable.bg_instances;
         return R.drawable.bg_settings;
     }
 
@@ -1067,7 +1073,8 @@ public class LauncherActivity extends BaseActivity {
         if (rustMode && (current instanceof InstanceListFragment
                 || current instanceof ProfileTypeSelectFragment
                 || current instanceof InstanceEditorFragment
-                || current instanceof InstanceManageFragment)) {
+                || current instanceof InstanceManageFragment
+                || current instanceof RustContentFragment)) {
             Tools.backToMainMenu(this);
             return;
         }

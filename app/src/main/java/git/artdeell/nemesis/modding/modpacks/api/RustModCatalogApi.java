@@ -36,9 +36,13 @@ import git.artdeell.nemesis.modding.modpacks.models.SearchResult;
  */
 public class RustModCatalogApi implements ModpackApi {
     private static final String TAG = "RustModCatalogApi";
+    // The index is deployed to Pages on every registry publish and kept on the "versions"
+    // branch of horizon-rust/horizon-mods - the raw branch mirror and the jsDelivr CDN of that
+    // same branch back the Pages site up when Pages itself is unreachable.
     private static final String[] INDEX_URLS = {
             "https://horizon-rust.github.io/horizon-mods/index.json",
-            "https://raw.githubusercontent.com/horizon-rust/horizon-mods/main/index.json"
+            "https://raw.githubusercontent.com/horizon-rust/horizon-mods/versions/index.json",
+            "https://cdn.jsdelivr.net/gh/horizon-rust/horizon-mods@versions/index.json"
     };
     private static final long CACHE_TTL_MS = 5 * 60 * 1000L;
 
@@ -109,12 +113,13 @@ public class RustModCatalogApi implements ModpackApi {
             return sCache;
         }
         String body = null;
+        IOException lastError = null;
         for (String candidateUrl : INDEX_URLS) {
             HttpURLConnection conn = null;
             try {
                 conn = (HttpURLConnection) new URL(candidateUrl).openConnection();
                 conn.setConnectTimeout(12000);
-                conn.setReadTimeout(15000);
+                conn.setReadTimeout(20000);
                 conn.setRequestProperty("Accept", "application/json");
                 conn.setRequestProperty("User-Agent", "Nemesis-Launcher-Rust-Catalog");
                 int code = conn.getResponseCode();
@@ -128,17 +133,19 @@ public class RustModCatalogApi implements ModpackApi {
                     }
                     break;
                 }
-            } catch (IOException ignored) {
-                // try next mirror
+                Log.w(TAG, "Horizon registry answered HTTP " + code + " for " + candidateUrl);
+                lastError = new IOException("HTTP " + code + " from " + candidateUrl);
+            } catch (IOException e) {
+                Log.w(TAG, "Horizon registry unreachable at " + candidateUrl, e);
+                lastError = e;
             } finally {
                 if (conn != null) conn.disconnect();
             }
         }
         if (body == null) {
+            // A stale cache is better than no list at all; only a cold start surfaces the error
             if (sCache != null) return sCache;
-            sCache = Collections.emptyList();
-            sCacheTimeMs = now;
-            return sCache;
+            throw new IOException("Could not load the Horizon mod registry", lastError);
         }
         List<CachedProject> parsed = parseIndex(body);
         sCache = parsed;

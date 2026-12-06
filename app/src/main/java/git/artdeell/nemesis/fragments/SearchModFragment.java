@@ -409,7 +409,8 @@ public class SearchModFragment extends Fragment implements ModItemAdapter.Search
         switch (error) {
             case ERROR_INTERNAL:
                 mStatusTextView.setTextColor(getResources().getColor(R.color.ui_danger));
-                mStatusTextView.setText(R.string.search_content_error);
+                mStatusTextView.setText(mSearchFilters.rustMode
+                        ? R.string.search_content_error_rust : R.string.search_content_error);
                 break;
             case ERROR_NO_RESULTS:
                 mStatusTextView.setTextColor(getResources().getColor(R.color.ui_text_secondary));
@@ -433,7 +434,7 @@ public class SearchModFragment extends Fragment implements ModItemAdapter.Search
     public void onModItemInstallClicked(ModItem item) {
         if(!ProgressLayout.ensureNoOngoingTasks(requireContext())) return;
         if (!item.isModpack) {
-            SmartInstallDialogFragment.show(requireActivity(), item);
+            ModpackVersionsFragment.open(requireActivity(), item, null);
             return;
         }
         installLatest(item);

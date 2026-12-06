@@ -32,6 +32,18 @@ public class FileListView extends LinearLayout
     private boolean showFiles = true;
     private boolean showFolders = true;
 
+    //Tick-to-select mode: tapping a file toggles its tick instead of picking it right away.
+    //Used by the control-file pickers, where the user confirms with an explicit SELECT button.
+    private boolean selectionMode;
+    private File selectedFile;
+    private SelectionChangeListener selectionChangeListener;
+    private EntryAdapter currentAdapter;
+
+    /** Called when the ticked file changes; {@link File#equals} might compare paths. */
+    public interface SelectionChangeListener {
+        void onSelectionChanged(File selected);
+    }
+
     public FileListView(AlertDialog build) {
         this(build.getContext(), null, new String[0]);
         dialogToTitleListener(build);
@@ -81,9 +93,13 @@ public class FileListView extends LinearLayout
 
         mainLv.setOnItemClickListener((p1, p2, p3, p4) -> {
             // TODO: Implement this method
-            File mainFile = new File(p1.getItemAtPosition(p3).toString());
+            Object item = p1.getItemAtPosition(p3);
+            if (item == null) return;
+            File mainFile = new File(item.toString());
             if (p3 == 0 && !lockPath.equals(fullPath)) {
                 parentDir();
+            } else if (selectionMode && !mainFile.isDirectory()) {
+                toggleSelection(mainFile);
             } else {
                 listFileAt(mainFile);
             }
@@ -91,7 +107,9 @@ public class FileListView extends LinearLayout
 
         mainLv.setOnItemLongClickListener((p1, p2, p3, p4) -> {
             // TODO: Implement this method
-            File mainFile = new File(p1.getItemAtPosition(p3).toString());
+            Object longItem = p1.getItemAtPosition(p3);
+            if (longItem == null || fileSelectedListener == null) return false;
+            File mainFile = new File(longItem.toString());
             if (mainFile.isFile()) {
                 fileSelectedListener.onFileLongClick(mainFile, mainFile.getAbsolutePath());
                 return true;
@@ -108,6 +126,35 @@ public class FileListView extends LinearLayout
     {
         this.fileSelectedListener = listener;
     }
+
+    /** Enables tick-to-select rows: files toggle a tick, confirming happens via the dialog button. */
+    public void setSelectionMode(boolean selectionMode) {
+        this.selectionMode = selectionMode;
+    }
+
+    /** The ticked file, or null when nothing is ticked yet. */
+    public File getSelectedFile() {
+        return selectedFile;
+    }
+
+    public void setSelectionChangeListener(SelectionChangeListener listener) {
+        this.selectionChangeListener = listener;
+    }
+
+    /** Ticks (or unticks) the given file and notifies the listener. */
+    private void toggleSelection(File file) {
+        File next = file.equals(selectedFile) ? null : file;
+        selectedFile = next;
+        if (currentAdapter != null) currentAdapter.notifyDataSetChanged();
+        if (selectionChangeListener != null) selectionChangeListener.onSelectionChanged(next);
+    }
+
+    /** Clears the tick; used when navigating to another folder. */
+    private void clearSelection() {
+        if (selectedFile == null) return;
+        selectedFile = null;
+        if (selectionChangeListener != null) selectionChangeListener.onSelectionChanged(null);
+    }
     public void setDialogTitleListener(DialogTitleListener listener) {
         this.dialogTitleListener = listener;
     }
@@ -117,9 +164,11 @@ public class FileListView extends LinearLayout
             if(path.exists()){
                 if(path.isDirectory()){
                     fullPath = path;
+                    clearSelection();
 
                     File[] listFile = path.listFiles();
                     EntryAdapter fileAdapter = new EntryAdapter(context);
+                    currentAdapter = fileAdapter;
                     if(!path.equals(lockPath)){
                         fileAdapter.add(new File(path, ".."));
                     }
@@ -151,7 +200,13 @@ public class FileListView extends LinearLayout
                     mainLv.setAdapter(fileAdapter);
                     if(dialogTitleListener != null) dialogTitleListener.onChangeDialogTitle(path.getAbsolutePath());
                 } else {
-                    fileSelectedListener.onFileSelected(path, path.getAbsolutePath());
+                    if (selectionMode) {
+                        selectedFile = path;
+                        if (selectionChangeListener != null) selectionChangeListener.onSelectionChanged(path);
+                        if (currentAdapter != null) currentAdapter.notifyDataSetChanged();
+                    } else if (fileSelectedListener != null) {
+                        fileSelectedListener.onFileSelected(path, path.getAbsolutePath());
+                    }
                 }
             } else {
                 Toast.makeText(context, "This folder (or file) doesn't exist", Toast.LENGTH_SHORT).show();
@@ -190,7 +245,7 @@ public class FileListView extends LinearLayout
     }
 
     /** Row of the folder browser: icon, name and the number of items (folders) or the size (files). */
-    private static class EntryAdapter extends BaseAdapter {
+    private class EntryAdapter extends BaseAdapter {
         private final Context context;
         private final ArrayList<File> files = new ArrayList<>();
 
@@ -228,6 +283,17 @@ public class FileListView extends LinearLayout
             ((TextView) view.findViewById(R.id.entry_name)).setText(file.getName());
             ((ImageView) view.findViewById(R.id.entry_icon)).setImageResource(
                     directory ? R.drawable.ic_ui_folder_outline : R.drawable.ic_ui_file);
+            ImageView tick = view.findViewById(R.id.entry_tick);
+            if (tick != null) {
+                if (selectionMode && !directory) {
+                    boolean ticked = selectedFile != null && selectedFile.equals(file);
+                    tick.setVisibility(View.VISIBLE);
+                    tick.setImageResource(ticked
+                            ? R.drawable.ic_ui_check_circle : R.drawable.ic_ui_circle_outline);
+                } else {
+                    tick.setVisibility(View.GONE);
+                }
+            }
             String meta;
             if (directory) {
                 File[] children = file.listFiles();

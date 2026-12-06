@@ -665,6 +665,7 @@
     <string name="search_modpack_download_error">Failed to download modpack metadata</string>
     <string name="search_content_no_result">No results found</string>
     <string name="search_content_error">Failed to load the results</string>
+    <string name="search_content_error_rust">Could not reach the Horizon registry — check your connection and try again</string>
     <string name="search_content_download_error">Failed to download the project details</string>
     <string name="content_download_downloading">Downloading (%.2f MB / %.2f MB)</string>
     <string name="content_install_download_failed">Failed to download the file</string>
@@ -1193,17 +1194,23 @@
     <string name="instance_empty_items">Nothing installed in this folder yet.</string>
     <string name="instance_playtime_format">%1$s played</string>
 
-    <!-- Smart Mod Install Popup -->
-    <string name="smart_install_detected_target">Auto-Detected Target</string>
-    <string name="smart_install_required_deps">Required Dependencies</string>
-    <string name="smart_install_optional_mods">Optional Mods</string>
-    <string name="smart_install_incompatible">Incompatible</string>
-    <string name="smart_install_status_installed">Installed</string>
-    <string name="smart_install_status_will_install">Will Install</string>
-    <string name="smart_install_status_incompatible">Incompatible</string>
-    <string name="smart_install_confirm">Install Selected</string>
-    <string name="smart_install_loading_deps">Checking dependencies &amp; conflicts…</string>
-    <string name="smart_install_no_deps">No additional dependencies required.</string>
+    <!-- Install target picker -->
+    <string name="install_target_title">Select Instance</string>
+    <string name="install_target_rust_name">Rust Edition</string>
+    <string name="install_target_rust_meta">Horizon 1.21.11 · Rust</string>
+    <string name="install_target_empty">No instances yet. Create one from the Instances tab first.</string>
+    <string name="install_target_download">Download</string>
+    <string name="install_target_download_toast">Downloading %1$s…</string>
+
+    <!-- Rust Library -->
+    <string name="rust_library_title">Rust Library</string>
+    <string name="rust_library_subtitle">Starling game folder</string>
+    <string name="rust_library_empty">Nothing here yet — tap the + button to add one.</string>
+    <string name="rust_library_toast_imported">Imported %1$s</string>
+    <string name="rust_library_toast_world">World imported</string>
+    <string name="rust_library_toast_error">Import failed</string>
+    <string name="rust_library_remove_title">Remove %1$s</string>
+    <string name="rust_library_remove_message">Delete %1$s from the Starling game folder?</string>
 
     <!-- Expanded Settings & Game Booster -->
     <string name="settings_tab_game_booster">Game Booster</string>

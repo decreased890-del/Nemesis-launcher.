@@ -35,7 +35,8 @@ public class LayoutConverter {
 
     public static CustomControls internalLoad(Point size, String jsonLayoutData) throws JsonSyntaxException {
         try {
-            JSONObject layoutJobj = new JSONObject(ExternalLayoutConverter.stripJsonPreamble(jsonLayoutData));
+            String stripped = ExternalLayoutConverter.stripJsonPreamble(jsonLayoutData);
+            JSONObject layoutJobj = new JSONObject(stripped);
 
             if (!layoutJobj.has("version")) {
                 // Fixed conversion, layout object is completely rebuilt
@@ -51,7 +52,7 @@ public class LayoutConverter {
             // On version 3 and above, the data structure is pretty much fixed. Changes were
             // only made to fix bugs or improve scalability.
 
-            CustomControls layout = Tools.GLOBAL_GSON.fromJson(jsonLayoutData, CustomControls.class);
+            CustomControls layout = Tools.GLOBAL_GSON.fromJson(stripped, CustomControls.class);
 
             if(layout.version > TARGET_VERSION)
                 throw new JsonSyntaxException("Layout version " +layout.version+ " is too new, only up to "+TARGET_VERSION +" is supported");

@@ -147,13 +147,7 @@ public class ModDetailFragment extends Fragment {
         selectTab(0);
 
         mInstall.setEnabled(false);
-        mInstall.setOnClickListener(v -> {
-            if (!mItem.isModpack) {
-                SmartInstallDialogFragment.show(requireActivity(), mItem);
-            } else {
-                openVersionPicker();
-            }
-        });
+        mInstall.setOnClickListener(v -> openVersionPicker());
 
         NemesisApplication.sExecutorService.execute(() -> {
             ModDetail detail = mApi.getModDetails(mItem);
@@ -229,7 +223,7 @@ public class ModDetailFragment extends Fragment {
         if (mGalleryRow.getChildCount() == 0) mGalleryScroll.setVisibility(View.GONE);
     }
 
-    /** Opens the version picker, where a single tap installs the chosen version. */
+    /** Opens the version picker; tapping a version leads to the install target picker for mods. */
     private void openVersionPicker() {
         if (!ProgressLayout.ensureNoOngoingTasks(requireContext())) return;
         ModpackVersionsFragment.open(requireActivity(), mItem, mDetail);

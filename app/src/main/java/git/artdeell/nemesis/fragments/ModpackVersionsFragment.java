@@ -247,6 +247,11 @@ public class ModpackVersionsFragment extends Fragment {
     private void install(int versionIndex) {
         if (mDetail == null) return;
         if (!ProgressLayout.ensureNoOngoingTasks(requireContext())) return;
+        if (!mItem.isModpack) {
+            // Mods and other single files: pick where to install before downloading
+            InstallTargetFragment.open(requireActivity(), mItem, mDetail, versionIndex);
+            return;
+        }
         mApi.handleInstallation(requireContext().getApplicationContext(), mDetail, versionIndex);
         // Back to the browser: the installation runs in the background with its progress card
         Tools.removeCurrentFragment(requireActivity());

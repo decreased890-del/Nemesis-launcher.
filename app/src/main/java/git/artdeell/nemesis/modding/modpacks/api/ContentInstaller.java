@@ -316,8 +316,10 @@ public class ContentInstaller {
     /**
      * Extracts a world archive. The archive either holds the world at its root or inside a single
      * directory, the directory the level.dat lives in is used as the destination.
+     *
+     * <p>Exposed so the Rust Library screen can import a world picked by the user.</p>
      */
-    private static File extractWorld(File archive, File savesDirectory, String fileName) throws IOException {
+    public static File extractWorld(File archive, File savesDirectory, String fileName) throws IOException {
         File destination;
         try (ZipFile zipFile = new ZipFile(archive)) {
             String prefix = null;

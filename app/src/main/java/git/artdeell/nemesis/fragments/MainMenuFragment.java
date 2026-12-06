@@ -26,7 +26,6 @@ import git.artdeell.nemesis.extra.ExtraCore;
 import git.artdeell.nemesis.instances.DisplayInstance;
 import git.artdeell.nemesis.instances.Instance;
 import git.artdeell.nemesis.instances.InstanceAdapterExtra;
-import git.artdeell.nemesis.prefs.screens.LauncherPreferenceFragment;
 import git.artdeell.nemesis.rust.RustClientManager;
 
 import java.io.File;
@@ -81,15 +80,15 @@ public class MainMenuFragment extends Fragment {
 
         mPlayButton.setOnClickListener(v -> onPlayClicked());
         mInstanceButton.setOnClickListener(v -> {
-            if (isRustMode()) openRustSettings();
+            if (isRustMode()) openRustLibrary();
             else openInstanceList();
         });
         mName.setOnClickListener(v -> {
-            if (isRustMode()) openRustSettings();
+            if (isRustMode()) openRustLibrary();
             else openInstanceList();
         });
         mInstanceSettingsButton.setOnClickListener(v -> {
-            if (isRustMode()) openRustSettings();
+            if (isRustMode()) openRustLibrary();
             else openInstanceManagement();
         });
 
@@ -187,12 +186,9 @@ public class MainMenuFragment extends Fragment {
         Tools.swapFragment(requireActivity(), InstanceManageFragment.class, InstanceManageFragment.TAG, args);
     }
 
-    private void openRustSettings() {
-        Bundle args = new Bundle();
-        args.putInt(LauncherPreferenceFragment.ARG_INITIAL_TAB,
-                LauncherPreferenceFragment.TAB_RUST_VIDEO);
-        Tools.swapFragment(requireActivity(), LauncherPreferenceFragment.class,
-                LauncherPreferenceFragment.TAG, args);
+    /** Opens the Rust Library: worlds, resource packs and shader packs of the Starling game folder. */
+    private void openRustLibrary() {
+        Tools.swapFragment(requireActivity(), RustContentFragment.class, RustContentFragment.TAG, null);
     }
 
     private void bind(Object selection) {

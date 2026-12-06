@@ -117,20 +117,33 @@ public final class ExternalLayoutConverter {
     }
 
     /**
-     * Strip a leading UTF-8 BOM and any leading blank characters. ZL2 and FCL layout files
-     * saved by desktop editors frequently start with a BOM, which org.json rejects with
-     * "A JSONObject text must begin with '{'" - reported upstream as opaque "import failed".
+     * Strip a leading UTF-8 BOM and any leading blank characters, and cut anything before the
+     * first '{' and after the last '}' of the text. ZL2 and FCL layout files saved by desktop
+     * editors frequently start with a BOM or a header line and occasionally carry trailing junk,
+     * all of which org.json rejects with an opaque "corrupted" message.
      */
     public static String stripJsonPreamble(String json) {
         if (json == null) return null;
+        int len = json.length();
         int i = 0;
-        while (i < json.length()) {
+        while (i < len) {
             char c = json.charAt(i);
             if (c == '\uFEFF') { i++; continue; }
             if (c <= ' ') { i++; continue; }
             break;
         }
-        return json.substring(i);
+        // Anything before the first '{' (BOMs already skipped) is not part of the layout object
+        if (i < len && json.charAt(i) != '{') {
+            int first = json.indexOf('{', i);
+            if (first > i) i = first;
+        }
+        String trimmed = json.substring(i);
+        // And anything after the last '}' cannot belong to the layout object either
+        int last = trimmed.lastIndexOf('}');
+        if (last >= 0 && last < trimmed.length() - 1) {
+            trimmed = trimmed.substring(0, last + 1);
+        }
+        return trimmed;
     }
 
     /**

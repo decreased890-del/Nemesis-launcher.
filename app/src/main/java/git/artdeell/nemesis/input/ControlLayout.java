@@ -23,7 +23,6 @@ import androidx.appcompat.app.AlertDialog;
 
 import com.google.gson.JsonSyntaxException;
 import com.kdt.pickafile.FileListView;
-import com.kdt.pickafile.FileSelectedListener;
 
 import git.artdeell.nemesis.game.GameView;
 
@@ -556,50 +555,61 @@ public class ControlLayout extends FrameLayout {
 	public void openLoadDialog() {
 		AlertDialog.Builder builder = new AlertDialog.Builder(getContext());
 		builder.setTitle(R.string.global_load);
-		builder.setPositiveButton(android.R.string.cancel, null);
+		builder.setNegativeButton(android.R.string.cancel, null);
+		builder.setPositiveButton(R.string.global_select, null);
 
 		final AlertDialog dialog = builder.create();
 		FileListView flv = new FileListView(dialog, "json");
+		flv.setSelectionMode(true);
 		if(Build.VERSION.SDK_INT < 29)flv.listFileAt(new File(Tools.CTRLMAP_PATH));
 		else flv.lockPathAt(new File(Tools.CTRLMAP_PATH));
-		flv.setFileSelectedListener(new FileSelectedListener(){
-
-			@Override
-			public void onFileSelected(File file, String path) {
+		dialog.setView(flv);
+		dialog.setOnShowListener(d -> {
+			android.widget.Button select = dialog.getButton(AlertDialog.BUTTON_POSITIVE);
+			select.setEnabled(false);
+			flv.setSelectionChangeListener(selected -> select.setEnabled(selected != null));
+			select.setOnClickListener(v -> {
+				File selected = flv.getSelectedFile();
+				if (selected == null) return;
 				try {
-					loadLayout(path);
+					loadLayout(selected.getAbsolutePath());
 				}catch (IOException e) {
 					Tools.showError(getContext(), e);
 				}
 				dialog.dismiss();
-			}
+			});
 		});
-		dialog.setView(flv);
 		dialog.show();
 	}
 
 	public void openSetDefaultDialog() {
 		AlertDialog.Builder builder = new AlertDialog.Builder(getContext());
 		builder.setTitle(R.string.customctrl_selectdefault);
-		builder.setPositiveButton(android.R.string.cancel, null);
+		builder.setNegativeButton(android.R.string.cancel, null);
+		builder.setPositiveButton(R.string.global_select, null);
 
 		final AlertDialog dialog = builder.create();
 		FileListView flv = new FileListView(dialog, "json");
+		flv.setSelectionMode(true);
 		flv.lockPathAt(new File(Tools.CTRLMAP_PATH));
-		flv.setFileSelectedListener(new FileSelectedListener(){
-
-			@Override
-			public void onFileSelected(File file, String path) {
+		dialog.setView(flv);
+		dialog.setOnShowListener(d -> {
+			android.widget.Button select = dialog.getButton(AlertDialog.BUTTON_POSITIVE);
+			select.setEnabled(false);
+			flv.setSelectionChangeListener(selected -> select.setEnabled(selected != null));
+			select.setOnClickListener(v -> {
+				File selected = flv.getSelectedFile();
+				if (selected == null) return;
 				try {
-					LauncherPreferences.DEFAULT_PREF.edit().putString("defaultCtrl", path).apply();
-					LauncherPreferences.PREF_DEFAULTCTRL_PATH = path;loadLayout(path);
+					LauncherPreferences.DEFAULT_PREF.edit().putString("defaultCtrl", selected.getAbsolutePath()).apply();
+					LauncherPreferences.PREF_DEFAULTCTRL_PATH = selected.getAbsolutePath();
+					loadLayout(selected.getAbsolutePath());
 				}catch (IOException|JsonSyntaxException e) {
 					Tools.showError(getContext(), e);
 				}
 				dialog.dismiss();
-			}
+			});
 		});
-		dialog.setView(flv);
 		dialog.show();
 	}
 
