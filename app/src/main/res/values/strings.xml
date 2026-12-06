@@ -665,7 +665,7 @@
     <string name="search_modpack_download_error">Failed to download modpack metadata</string>
     <string name="search_content_no_result">No results found</string>
     <string name="search_content_error">Failed to load the results</string>
-    <string name="search_content_error_rust">Could not reach the Sunrise registry — check your connection and try again</string>
+    <string name="search_content_error_rust">The Sunrise registry moved to a signed index that this launcher can\'t read yet. Browse Rust mods in-game instead: Options &gt; Mods &gt; Browse.</string>
     <string name="search_content_download_error">Failed to download the project details</string>
     <string name="content_download_downloading">Downloading (%.2f MB / %.2f MB)</string>
     <string name="content_install_download_failed">Failed to download the file</string>
