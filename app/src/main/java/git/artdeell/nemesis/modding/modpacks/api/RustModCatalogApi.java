@@ -281,7 +281,8 @@ public class RustModCatalogApi implements ModpackApi {
             boolean allowNative = supportsNativeMods();
             List<CachedProject> matched = new ArrayList<>();
             for (CachedProject p : all) {
-                if (!allowNative && "native-mod".equals(p.kind)) continue;
+                String kindLower = p.kind == null ? "" : p.kind.toLowerCase(Locale.ROOT);
+                if (!allowNative && kindLower.contains("native")) continue;
                 if (!matchesType(p.kind, searchFilters.contentType)) continue;
                 if (!matchesWords(p, words)) continue;
                 if (!matchesCategories(p, searchFilters.categories)) continue;
@@ -317,7 +318,8 @@ public class RustModCatalogApi implements ModpackApi {
                 ModItem item = new ModItem(Constants.SOURCE_HORIZON, false, p.id, p.name, p.summary, p.icon);
                 item.author = p.authors;
                 item.downloads = p.downloads;
-                item.loader = "native-mod".equals(p.kind) ? "Native Mod" : "Rust";
+                item.loader = p.kind != null && p.kind.toLowerCase(Locale.ROOT).contains("native")
+                        ? "Native Mod" : "Rust";
                 item.gallery = p.screenshots;
                 item.contentType = searchFilters.contentType;
                 items[i] = item;
@@ -341,14 +343,19 @@ public class RustModCatalogApi implements ModpackApi {
     }
 
     private static boolean matchesType(String kind, int contentType) {
+        if (kind == null) return false;
+        String k = kind.toLowerCase(Locale.ROOT);
+        // Be liberal about how the registry spells its kinds: "mod", "native-mod", "rust-mod",
+        // "hmod", "hnmod" all denote mod content; "modpack", "shaderpack", "resourcepack" do not.
         if (contentType == SearchFilters.CONTENT_MOD) {
-            return "mod".equals(kind) || "native-mod".equals(kind);
+            return k.contains("mod") && !k.contains("modpack")
+                    && !k.contains("resourcepack") && !k.contains("shaderpack");
         }
         if (contentType == SearchFilters.CONTENT_SHADER) {
-            return "shader".equals(kind) || "shaderpack".equals(kind) || "shader-pack".equals(kind);
+            return k.contains("shader");
         }
         if (contentType == SearchFilters.CONTENT_RESOURCEPACK) {
-            return "resourcepack".equals(kind) || "resource-pack".equals(kind);
+            return k.contains("resource") && k.contains("pack");
         }
         return false;
     }
