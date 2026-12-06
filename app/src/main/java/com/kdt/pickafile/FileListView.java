@@ -184,6 +184,11 @@ public class FileListView extends LinearLayout
                             }
 
                             if(showFiles){
+                                // Hidden files (e.g. .tmp_import_*.json leftovers) are never
+                                // valid user picks; keeping them selectable only ever produced
+                                // "cannot load" errors.
+                                if(!file.isDirectory() && file.getName().startsWith("."))
+                                    continue;
                                 if(fileSuffixes.length > 0){
                                     for(String suffix : fileSuffixes){
                                         if(file.getName().endsWith("." + suffix)){

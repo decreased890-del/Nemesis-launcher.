@@ -163,26 +163,41 @@ public class AccountSpinner extends AppCompatSpinner implements LoginListener, A
             try {
                 Accounts accounts = Accounts.load();
                 Tools.runOnUiThread(()->refresh(accounts));
-            } catch (IOException e) {
-                 throw new RuntimeException(e);
+            } catch (Throwable e) {
+                // Never take down the home screen because the account cache could not be read;
+                // keep showing the last state and log the reason for diagnosis.
+                android.util.Log.w("AccountSpinner", "Failed to reload accounts; keeping previous state", e);
             }
         });
     }
 
     private void refresh(Accounts accounts) {
-        mAdapter.setNotifyOnChange(false);
-        mAdapter.clear();
-        mAdapter.add(null);
-        mAdapter.setNotifyOnChange(true);
-        mAdapter.addAll(accounts.accounts);
+        if (accounts == null) return;
+        try {
+            mAdapter.setNotifyOnChange(false);
+            mAdapter.clear();
+            mAdapter.add(null);
+            mAdapter.setNotifyOnChange(true);
+            mAdapter.addAll(accounts.accounts);
 
-        if(accounts.accounts.isEmpty()) {
-            mAdapter.mSelectedPosition = 0;
-            setSelection(0);
-        } else {
-            mAdapter.mSelectedPosition = accounts.selectionIndex + 1;
-            setSelection(accounts.selectionIndex + 1);
-            refreshAccount(Objects.requireNonNull((Account) getSelectedItem()));
+            if (accounts.accounts.isEmpty()) {
+                mAdapter.mSelectedPosition = 0;
+                setSelection(0);
+                return;
+            }
+            // Clamp: a stale selectionIndex in the accounts cache must not crash the chip.
+            int index = Math.max(0, Math.min(accounts.selectionIndex + 1, accounts.accounts.size()));
+            mAdapter.mSelectedPosition = index;
+            setSelection(index);
+            Object selected = getSelectedItem();
+            if (selected instanceof Account) {
+                refreshAccount((Account) selected);
+            } else {
+                android.util.Log.w("AccountSpinner",
+                        "Selected account missing at position " + index + "; skipping refresh");
+            }
+        } catch (Throwable e) {
+            android.util.Log.w("AccountSpinner", "Failed to refresh account spinner; keeping previous state", e);
         }
     }
 
@@ -190,12 +205,16 @@ public class AccountSpinner extends AppCompatSpinner implements LoginListener, A
         // Wait until all tasks (including other possible login tasks) are done before
         // attempting to refresh the account.
         ProgressKeeper.waitUntilDone(()->{
-            // Reload the account data before attempting to refresh (what if it was already refreshed in the background?)
-            Account refreshAccount = account.reload();
-            if(refreshAccount == null) return;
-            AuthType authType = refreshAccount.authType;
-            if(authType.requiresLogin() && System.currentTimeMillis() > refreshAccount.expiresAt) {
-                authType.createAuth().refreshAccount(this, refreshAccount);
+            try {
+                // Reload the account data before attempting to refresh (what if it was already refreshed in the background?)
+                Account refreshAccount = account.reload();
+                if(refreshAccount == null) return;
+                AuthType authType = refreshAccount.authType;
+                if(authType.requiresLogin() && System.currentTimeMillis() > refreshAccount.expiresAt) {
+                    authType.createAuth().refreshAccount(this, refreshAccount);
+                }
+            } catch (Throwable e) {
+                android.util.Log.w("AccountSpinner", "Failed to refresh account token; will retry on next refresh", e);
             }
         });
     }

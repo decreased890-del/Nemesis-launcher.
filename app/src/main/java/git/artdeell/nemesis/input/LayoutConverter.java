@@ -26,7 +26,11 @@ public class LayoutConverter {
         LayoutBitmaps layoutBitmaps = container.mLayoutZip;
         // Transparently support external (FCL/ZL) control files: convert to native v9 on the fly.
         String nativeJson = ExternalLayoutConverter.ensureNativeJson(container.mControlsJson);
-        if(nativeJson == null) throw new IOException("Unsupported control layout version");
+        if(nativeJson == null) {
+            String reason = ExternalLayoutConverter.lastError();
+            throw new IOException("Unsupported control layout version"
+                    + (reason != null ? ": " + reason : ""));
+        }
         CustomControls controls = internalLoad(size, nativeJson);
         if(controls == null) throw new IOException("Unsupported control layout version");
         controls.mLayoutBitmaps = layoutBitmaps;

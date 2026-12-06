@@ -47,10 +47,12 @@ public class RustSettingsControlsFragment extends RustSettingsBaseFragment {
         if (uri == null || !isAdded()) return;
         Context app = requireContext().getApplicationContext();
         NemesisApplication.sExecutorService.execute(() -> {
+            File tmpFile = null;
             try {
                 File dir = new File(Tools.CTRLMAP_PATH);
                 if (!dir.isDirectory()) //noinspection ResultOfMethodCallIgnored
                     dir.mkdirs();
+                ExternalLayoutConverter.sweepStaleImportTemps();
 
                 String rawName = Tools.getFileName(app, uri);
                 if (rawName == null || rawName.trim().isEmpty()) {
@@ -63,7 +65,7 @@ public class RustSettingsControlsFragment extends RustSettingsBaseFragment {
                         .trim();
                 if (baseName.isEmpty()) baseName = "imported_controls";
 
-                File tmpFile = new File(dir, ".tmp_import_" + System.currentTimeMillis() + ".json");
+                tmpFile = new File(dir, ".tmp_import_" + System.currentTimeMillis() + ".json");
                 try (InputStream is = app.getContentResolver().openInputStream(uri);
                      OutputStream os = new FileOutputStream(tmpFile)) {
                     if (is == null) throw new java.io.IOException("Unable to read selected file");
@@ -113,6 +115,10 @@ public class RustSettingsControlsFragment extends RustSettingsBaseFragment {
                             Toast.LENGTH_SHORT).show();
                 });
             } catch (Throwable t) {
+                if (tmpFile != null) {
+                    //noinspection ResultOfMethodCallIgnored
+                    tmpFile.delete();
+                }
                 Tools.runOnUiThread(() -> {
                     if (isAdded()) {
                         Toast.makeText(requireContext(), R.string.import_control_invalid_file, Toast.LENGTH_SHORT).show();
@@ -245,6 +251,18 @@ public class RustSettingsControlsFragment extends RustSettingsBaseFragment {
                 File selected = flv.getSelectedFile();
                 if (selected == null) return;
                 String path = selected.getAbsolutePath();
+                // Refuse to point the active layout at a file we cannot parse: without this the
+                // preferences would hold a broken path and the editor would fail on open.
+                try {
+                    git.artdeell.nemesis.input.LayoutConverter
+                            .loadAndConvertIfNecessary(new android.graphics.Point(1920, 1080), path);
+                } catch (java.io.IOException | com.google.gson.JsonSyntaxException e) {
+                    android.util.Log.w("ControlImport", "Rejected layout pick: " + path, e);
+                    Toast.makeText(requireContext(),
+                            getString(R.string.import_control_invalid_file) + " (" + e.getMessage() + ")",
+                            Toast.LENGTH_LONG).show();
+                    return;
+                }
                 dialog.dismiss();
                 LauncherPreferences.DEFAULT_PREF.edit()
                         .putString("defaultCtrl", path).apply();

@@ -72,12 +72,66 @@ public final class ExternalLayoutConverter {
 
     private static final String TAG = "ExternalLayoutConverter";
 
+    /** Why the last {@link #ensureNativeJson} call returned null (or threw); null when it succeeded.
+     * Surfaced in the "unsupported layout" error so a failing import says exactly what was wrong
+     * instead of a bare version complaint. */
+    private static volatile String sLastError;
+
+    /** The reason for the last conversion failure, for error messages; never null after a failure. */
+    public static String lastError() {
+        return sLastError;
+    }
+
+    private static String fail(String reason) {
+        sLastError = reason;
+        return null;
+    }
+
+    /** Compact list of a JSON object's keys, for diagnosing unexpected layout formats. */
+    private static String describeKeys(JSONObject root) {
+        if (root == null) return "no keys";
+        StringBuilder sb = new StringBuilder();
+        org.json.JSONArray names = root.names();
+        if (names == null) return "no keys";
+        for (int i = 0; i < names.length(); i++) {
+            if (i > 0) sb.append(", ");
+            if (i >= 12) { sb.append("…"); break; }
+            sb.append(names.optString(i));
+        }
+        return sb.toString();
+    }
+
     public static final int FORMAT_UNKNOWN = -1;
     public static final int FORMAT_NATIVE = 0;
     public static final int FORMAT_FCL = 1;
     public static final int FORMAT_ZL = 2;
 
     private ExternalLayoutConverter() {}
+
+    /**
+     * Deletes the {@code .tmp_import_*.json} leftovers that a failed control import can leave
+     * behind in the control map directory. They are not valid layouts, and the in-game picker
+     * would otherwise offer them (and they accumulate on every retry).
+     */
+    public static void sweepStaleImportTemps() {
+        try {
+            long cutoff = System.currentTimeMillis() - 10 * 60 * 1000L;
+            File dir = new File(Tools.CTRLMAP_PATH);
+            File[] children = dir.listFiles();
+            if (children == null) return;
+            for (File file : children) {
+                String name = file.getName();
+                // Only files clearly too old to belong to an in-flight import are removed.
+                if (file.isFile() && name.startsWith(".tmp_import_") && name.endsWith(".json")
+                        && file.lastModified() < cutoff) {
+                    //noinspection ResultOfMethodCallIgnored
+                    file.delete();
+                }
+            }
+        } catch (Throwable ignored) {
+            // best effort: pickers must not depend on cleanup succeeding
+        }
+    }
 
     /** Detect the layout format. Only meaningful for parsed JSON objects. */
     public static int detectFormat(JSONObject root) {
@@ -97,12 +151,13 @@ public final class ExternalLayoutConverter {
      */
     public static String ensureNativeJson(String json) {
         json = stripJsonPreamble(json);
-        if (json == null) return null;
+        if (json == null) return fail("the file is empty");
+        sLastError = null;
         final JSONObject root;
         try {
             root = new JSONObject(json);
         } catch (JSONException e) {
-            return null;
+            return fail("not a JSON object: " + e.getMessage());
         }
         switch (detectFormat(root)) {
             case FORMAT_NATIVE:
@@ -112,7 +167,7 @@ public final class ExternalLayoutConverter {
             case FORMAT_ZL:
                 return safeConvert(() -> convertZl(root), "ZL");
             default:
-                return null;
+                return fail("unknown control layout format (top-level keys: " + describeKeys(root) + ")");
         }
     }
 
@@ -182,11 +237,19 @@ public final class ExternalLayoutConverter {
     private static String safeConvert(ThrowingSupplier supplier, String what) {
         try {
             JSONObject converted = supplier.get();
-            return converted != null ? converted.toString() : null;
+            if (converted == null) {
+                // The converters explain themselves via fail(); if they returned null without
+                // noting a reason, say something useful rather than a bare null.
+                if (sLastError == null) {
+                    sLastError = what + " layout: produced no controls (nothing to import)";
+                }
+                return null;
+            }
+            return converted.toString();
         } catch (Exception e) {
             // JSONException (checked), NumberFormatException, ArithmeticException and friends
             Log.w(TAG, "Failed to convert " + what + " layout", e);
-            return null;
+            return fail(what + " layout: " + e);
         }
     }
 
@@ -958,7 +1021,7 @@ public final class ExternalLayoutConverter {
     private static JSONObject finish(JSONArray buttons, JSONArray joysticks, ConversionStats stats) throws JSONException {
         if (buttons.length() == 0 && joysticks.length() == 0) {
             Log.w(TAG, "External layout produced no controls");
-            return null;
+            return fail("the layout converted but contains no buttons or joysticks");
         }
         JSONObject root = new JSONObject();
         root.put("version", 9);
@@ -1108,7 +1171,8 @@ public final class ExternalLayoutConverter {
         JSONArray groups = root.optJSONArray("viewGroups");
         if (groups == null || groups.length() == 0) {
             Log.w(TAG, "FCL layout has no viewGroups");
-            return null;
+            return fail("FCL layout: expected a non-empty 'viewGroups' array (top-level keys: "
+                    + describeKeys(root) + ")");
         }
 
         for (int gi = 0; gi < groups.length(); gi++) {
@@ -1393,7 +1457,8 @@ public final class ExternalLayoutConverter {
         JSONArray layers = root.optJSONArray("layers");
         if (layers == null || layers.length() == 0) {
             Log.w(TAG, "ZL layout has no layers");
-            return null;
+            return fail("ZL layout: expected a non-empty 'layers' array (top-level keys: "
+                    + describeKeys(root) + ")");
         }
 
         for (int li = 0; li < layers.length(); li++) {

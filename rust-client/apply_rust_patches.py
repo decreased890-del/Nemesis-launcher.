@@ -6,6 +6,8 @@ Android client (`com.nemesis.rust`) with:
   2. Independent signed update checks against decreased890-del/Nemesis-launcher. `rust-latest`.
   3. Java-launcher-style default touch controls (GoyControl D-pad cross + PRI/SEC/Sneak/Jump/top bar)
      and working `mouse.keyboard` dispatch in mobile_controls.
+  4. Options > Main: the vanilla Video row is removed (video lives on the launcher's own Nemesis
+     settings); the Sunrise Settings row reads Nemesis Settings.
 """
 
 import argparse
@@ -1598,6 +1600,44 @@ def patch_starling_catalog(root: Path) -> None:
     # upstream rewrite (MOD_PAGES.page) and is unnecessary.
     return
 
+def patch_options_main_page(root: Path) -> None:
+    """Nemesis changes to the Options > Main page of the Rust edition.
+
+    - The vanilla Video Settings row is removed: video is configured on the launcher's own
+      Nemesis settings (the Sodium-style screens), not in two competing places.
+    - The Sunrise Settings row is relabelled to Nemesis Settings; the page itself is unchanged.
+    """
+    layout = root / "crates/sunrise-client-render/src/options_ui/layout.rs"
+    replace_exact(
+        layout,
+        '                    // OptionsScreen\'s Video Settings button: VideoSettingsScreen. Sunrise\'s\n'
+        '                    // graphics settings are on Sunrise Settings.\n'
+        '                    ("options.video", Some(Page::Video)),\n',
+        '                    // Nemesis: the vanilla Video row is not shown; video is configured\n'
+        '                    // on the launcher\'s own Nemesis settings (Sodium), not twice.\n',
+    )
+
+    import re
+
+    lang_dir = root / "crates/sunrise-client/assets/sunrise/lang"
+    key_pattern = re.compile(r'("sunrise\.pages\.open\.sunrise_settings":\s*")([^"]*)(")')
+    for lang_file in sorted(lang_dir.glob("*.json")):
+        text = lang_file.read_text(encoding="utf-8")
+        m = key_pattern.search(text)
+        if m is None:
+            raise RuntimeError(f"sunrise_settings lang key not found in {lang_file}")
+        value = m.group(2)
+        if "Sunrise" in value:
+            new_value = value.replace("Sunrise", "Nemesis")
+        elif lang_file.name == "hi_in.json":
+            # Hindi used the old Horizon branding translated to Devanagari
+            new_value = "Nemesis सेटिंग्स..."
+        else:
+            new_value = "Nemesis Settings..."
+        text = text[: m.start(2)] + new_value + text[m.end(2):]
+        lang_file.write_text(text, encoding="utf-8")
+
+
 def patch_browse_label(root: Path) -> None:
     """Rename the in-game mods/packs "Catalog" button to "Browse".
 
@@ -2229,6 +2269,7 @@ def main() -> None:
     patch_accounts_sync(root)
     patch_starling_catalog(root)
     patch_browse_label(root)
+    patch_options_main_page(root)
     patch_catalog_overhaul(root)
     patch_wavy_capes_and_elyby_cape(root)
     print(f"Successfully patched Starling at {root} -> Rust {args.version} (code {args.version_code})")

@@ -601,6 +601,9 @@ public class ControlLayout extends FrameLayout {
 				File selected = flv.getSelectedFile();
 				if (selected == null) return;
 				try {
+					// Validate before making it the default: a broken layout must not wedge the
+					// editor and every future launch behind a dialog.
+					LayoutConverter.loadAndConvertIfNecessary(new Point(1920, 1080), selected.getAbsolutePath());
 					LauncherPreferences.DEFAULT_PREF.edit().putString("defaultCtrl", selected.getAbsolutePath()).apply();
 					LauncherPreferences.PREF_DEFAULTCTRL_PATH = selected.getAbsolutePath();
 					loadLayout(selected.getAbsolutePath());

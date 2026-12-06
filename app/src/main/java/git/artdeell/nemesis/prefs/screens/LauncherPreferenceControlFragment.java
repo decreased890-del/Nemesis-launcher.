@@ -50,10 +50,12 @@ public class LauncherPreferenceControlFragment extends SettingsTabFragment {
         if (uri == null || !isAdded()) return;
         Context app = requireContext().getApplicationContext();
         NemesisApplication.sExecutorService.execute(() -> {
+            File tmpFile = null;
             try {
                 File dir = new File(Tools.CTRLMAP_PATH);
                 if (!dir.isDirectory()) //noinspection ResultOfMethodCallIgnored
                     dir.mkdirs();
+                git.artdeell.nemesis.input.ExternalLayoutConverter.sweepStaleImportTemps();
 
                 String rawName = Tools.getFileName(app, uri);
                 if (rawName == null || rawName.trim().isEmpty()) {
@@ -66,7 +68,7 @@ public class LauncherPreferenceControlFragment extends SettingsTabFragment {
                         .trim();
                 if (baseName.isEmpty()) baseName = "imported_controls";
 
-                File tmpFile = new File(dir, ".tmp_import_" + System.currentTimeMillis() + ".json");
+                tmpFile = new File(dir, ".tmp_import_" + System.currentTimeMillis() + ".json");
                 try (InputStream is = app.getContentResolver().openInputStream(uri);
                      OutputStream os = new FileOutputStream(tmpFile)) {
                     if (is == null) throw new java.io.IOException("Unable to read selected file");
@@ -117,6 +119,10 @@ public class LauncherPreferenceControlFragment extends SettingsTabFragment {
                     }
                 });
             } catch (Throwable t) {
+                if (tmpFile != null) {
+                    //noinspection ResultOfMethodCallIgnored
+                    tmpFile.delete();
+                }
                 Tools.runOnUiThread(() -> {
                     if (isAdded()) {
                         Toast.makeText(requireContext(), R.string.import_control_invalid_file, Toast.LENGTH_SHORT).show();
