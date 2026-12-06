@@ -96,6 +96,7 @@ public final class ExternalLayoutConverter {
      * Returns {@code null} when the input is not a supported control layout.
      */
     public static String ensureNativeJson(String json) {
+        json = stripJsonPreamble(json);
         if (json == null) return null;
         final JSONObject root;
         try {
@@ -113,6 +114,23 @@ public final class ExternalLayoutConverter {
             default:
                 return null;
         }
+    }
+
+    /**
+     * Strip a leading UTF-8 BOM and any leading blank characters. ZL2 and FCL layout files
+     * saved by desktop editors frequently start with a BOM, which org.json rejects with
+     * "A JSONObject text must begin with '{'" - reported upstream as opaque "import failed".
+     */
+    public static String stripJsonPreamble(String json) {
+        if (json == null) return null;
+        int i = 0;
+        while (i < json.length()) {
+            char c = json.charAt(i);
+            if (c == '\uFEFF') { i++; continue; }
+            if (c <= ' ') { i++; continue; }
+            break;
+        }
+        return json.substring(i);
     }
 
     /**
@@ -228,6 +246,156 @@ public final class ExternalLayoutConverter {
     // ---------------------------------------------------------------------------
     // Keycode mapping
     // ---------------------------------------------------------------------------
+
+    /**
+     * Horizon-style key tokens (as written by ZL2 layouts that were imported from or synced
+     * with Starling/Horizon) to GLFW key names. Derived from the reference converter's
+     * ZL_KEY_ALIASES table. GLFW_KEY_ and MOUSE_ tokens are passed through verbatim; this map
+     * only applies to the lowercase token namespace.
+     */
+    private static final Map<String, String> ZL_KEY_ALIASES = new HashMap<>();
+
+    static {
+        zlAlias("key.mouse.left", "GLFW_MOUSE_BUTTON_LEFT");
+        zlAlias("key.mouse.right", "GLFW_MOUSE_BUTTON_RIGHT");
+        zlAlias("key.mouse.middle", "GLFW_MOUSE_BUTTON_MIDDLE");
+        zlAlias("key.mouse.4", "GLFW_MOUSE_BUTTON_4");
+        zlAlias("key.mouse.5", "GLFW_MOUSE_BUTTON_5");
+        zlAlias("key.mouse.6", "GLFW_MOUSE_BUTTON_6");
+        zlAlias("key.mouse.7", "GLFW_MOUSE_BUTTON_7");
+        zlAlias("key.mouse.8", "GLFW_MOUSE_BUTTON_8");
+        zlAlias("key.keyboard.unknown", "GLFW_KEY_UNKNOWN");
+        zlAlias("key.keyboard.num.lock", "GLFW_KEY_NUM_LOCK");
+        zlAlias("key.keyboard.keypad.0", "GLFW_KEY_KP_0");
+        zlAlias("key.keyboard.keypad.1", "GLFW_KEY_KP_1");
+        zlAlias("key.keyboard.keypad.2", "GLFW_KEY_KP_2");
+        zlAlias("key.keyboard.keypad.3", "GLFW_KEY_KP_3");
+        zlAlias("key.keyboard.keypad.4", "GLFW_KEY_KP_4");
+        zlAlias("key.keyboard.keypad.5", "GLFW_KEY_KP_5");
+        zlAlias("key.keyboard.keypad.6", "GLFW_KEY_KP_6");
+        zlAlias("key.keyboard.keypad.7", "GLFW_KEY_KP_7");
+        zlAlias("key.keyboard.keypad.8", "GLFW_KEY_KP_8");
+        zlAlias("key.keyboard.keypad.9", "GLFW_KEY_KP_9");
+        zlAlias("key.keyboard.keypad.add", "GLFW_KEY_KP_ADD");
+        zlAlias("key.keyboard.keypad.decimal", "GLFW_KEY_KP_DECIMAL");
+        zlAlias("key.keyboard.keypad.enter", "GLFW_KEY_KP_ENTER");
+        zlAlias("key.keyboard.keypad.equal", "GLFW_KEY_KP_EQUAL");
+        zlAlias("key.keyboard.keypad.multiply", "GLFW_KEY_KP_MULTIPLY");
+        zlAlias("key.keyboard.keypad.divide", "GLFW_KEY_KP_DIVIDE");
+        zlAlias("key.keyboard.keypad.subtract", "GLFW_KEY_KP_SUBTRACT");
+        zlAlias("key.keyboard.down", "GLFW_KEY_DOWN");
+        zlAlias("key.keyboard.left", "GLFW_KEY_LEFT");
+        zlAlias("key.keyboard.right", "GLFW_KEY_RIGHT");
+        zlAlias("key.keyboard.up", "GLFW_KEY_UP");
+        zlAlias("key.keyboard.apostrophe", "GLFW_KEY_APOSTROPHE");
+        zlAlias("key.keyboard.backslash", "GLFW_KEY_BACKSLASH");
+        zlAlias("key.keyboard.comma", "GLFW_KEY_COMMA");
+        zlAlias("key.keyboard.equal", "GLFW_KEY_EQUAL");
+        zlAlias("key.keyboard.grave.accent", "GLFW_KEY_GRAVE_ACCENT");
+        zlAlias("key.keyboard.left.bracket", "GLFW_KEY_LEFT_BRACKET");
+        zlAlias("key.keyboard.minus", "GLFW_KEY_MINUS");
+        zlAlias("key.keyboard.period", "GLFW_KEY_PERIOD");
+        zlAlias("key.keyboard.right.bracket", "GLFW_KEY_RIGHT_BRACKET");
+        zlAlias("key.keyboard.semicolon", "GLFW_KEY_SEMICOLON");
+        zlAlias("key.keyboard.slash", "GLFW_KEY_SLASH");
+        zlAlias("key.keyboard.space", "GLFW_KEY_SPACE");
+        zlAlias("key.keyboard.tab", "GLFW_KEY_TAB");
+        zlAlias("key.keyboard.left.alt", "GLFW_KEY_LEFT_ALT");
+        zlAlias("key.keyboard.left.control", "GLFW_KEY_LEFT_CONTROL");
+        zlAlias("key.keyboard.left.shift", "GLFW_KEY_LEFT_SHIFT");
+        zlAlias("key.keyboard.left.win", "GLFW_KEY_LEFT_SUPER");
+        zlAlias("key.keyboard.left.super", "GLFW_KEY_LEFT_SUPER");
+        zlAlias("key.keyboard.left.meta", "GLFW_KEY_LEFT_SUPER");
+        zlAlias("key.keyboard.right.alt", "GLFW_KEY_RIGHT_ALT");
+        zlAlias("key.keyboard.right.control", "GLFW_KEY_RIGHT_CONTROL");
+        zlAlias("key.keyboard.right.shift", "GLFW_KEY_RIGHT_SHIFT");
+        zlAlias("key.keyboard.right.win", "GLFW_KEY_RIGHT_SUPER");
+        zlAlias("key.keyboard.right.super", "GLFW_KEY_RIGHT_SUPER");
+        zlAlias("key.keyboard.right.meta", "GLFW_KEY_RIGHT_SUPER");
+        zlAlias("key.keyboard.enter", "GLFW_KEY_ENTER");
+        zlAlias("key.keyboard.escape", "GLFW_KEY_ESCAPE");
+        zlAlias("key.keyboard.backspace", "GLFW_KEY_BACKSPACE");
+        zlAlias("key.keyboard.delete", "GLFW_KEY_DELETE");
+        zlAlias("key.keyboard.end", "GLFW_KEY_END");
+        zlAlias("key.keyboard.home", "GLFW_KEY_HOME");
+        zlAlias("key.keyboard.insert", "GLFW_KEY_INSERT");
+        zlAlias("key.keyboard.page.down", "GLFW_KEY_PAGE_DOWN");
+        zlAlias("key.keyboard.page.up", "GLFW_KEY_PAGE_UP");
+        zlAlias("key.keyboard.caps.lock", "GLFW_KEY_CAPS_LOCK");
+        zlAlias("key.keyboard.pause", "GLFW_KEY_PAUSE");
+        zlAlias("key.keyboard.scroll.lock", "GLFW_KEY_SCROLL_LOCK");
+        zlAlias("key.keyboard.menu", "GLFW_KEY_MENU");
+        zlAlias("key.keyboard.print.screen", "GLFW_KEY_PRINT_SCREEN");
+        zlAlias("key.keyboard.world.1", "GLFW_KEY_WORLD_1");
+        zlAlias("key.keyboard.world.2", "GLFW_KEY_WORLD_2");
+        zlAlias("key.keyboard.keypad.separator", "GLFW_KEY_KP_DECIMAL");
+        zlAlias("key.keyboard.0", "GLFW_KEY_0");
+        zlAlias("key.keyboard.1", "GLFW_KEY_1");
+        zlAlias("key.keyboard.2", "GLFW_KEY_2");
+        zlAlias("key.keyboard.3", "GLFW_KEY_3");
+        zlAlias("key.keyboard.4", "GLFW_KEY_4");
+        zlAlias("key.keyboard.5", "GLFW_KEY_5");
+        zlAlias("key.keyboard.6", "GLFW_KEY_6");
+        zlAlias("key.keyboard.7", "GLFW_KEY_7");
+        zlAlias("key.keyboard.8", "GLFW_KEY_8");
+        zlAlias("key.keyboard.9", "GLFW_KEY_9");
+        zlAlias("key.keyboard.a", "GLFW_KEY_A");
+        zlAlias("key.keyboard.b", "GLFW_KEY_B");
+        zlAlias("key.keyboard.c", "GLFW_KEY_C");
+        zlAlias("key.keyboard.d", "GLFW_KEY_D");
+        zlAlias("key.keyboard.e", "GLFW_KEY_E");
+        zlAlias("key.keyboard.f", "GLFW_KEY_F");
+        zlAlias("key.keyboard.g", "GLFW_KEY_G");
+        zlAlias("key.keyboard.h", "GLFW_KEY_H");
+        zlAlias("key.keyboard.i", "GLFW_KEY_I");
+        zlAlias("key.keyboard.j", "GLFW_KEY_J");
+        zlAlias("key.keyboard.k", "GLFW_KEY_K");
+        zlAlias("key.keyboard.l", "GLFW_KEY_L");
+        zlAlias("key.keyboard.m", "GLFW_KEY_M");
+        zlAlias("key.keyboard.n", "GLFW_KEY_N");
+        zlAlias("key.keyboard.o", "GLFW_KEY_O");
+        zlAlias("key.keyboard.p", "GLFW_KEY_P");
+        zlAlias("key.keyboard.q", "GLFW_KEY_Q");
+        zlAlias("key.keyboard.r", "GLFW_KEY_R");
+        zlAlias("key.keyboard.s", "GLFW_KEY_S");
+        zlAlias("key.keyboard.t", "GLFW_KEY_T");
+        zlAlias("key.keyboard.u", "GLFW_KEY_U");
+        zlAlias("key.keyboard.v", "GLFW_KEY_V");
+        zlAlias("key.keyboard.w", "GLFW_KEY_W");
+        zlAlias("key.keyboard.x", "GLFW_KEY_X");
+        zlAlias("key.keyboard.y", "GLFW_KEY_Y");
+        zlAlias("key.keyboard.z", "GLFW_KEY_Z");
+        zlAlias("key.keyboard.f1", "GLFW_KEY_F1");
+        zlAlias("key.keyboard.f2", "GLFW_KEY_F2");
+        zlAlias("key.keyboard.f3", "GLFW_KEY_F3");
+        zlAlias("key.keyboard.f4", "GLFW_KEY_F4");
+        zlAlias("key.keyboard.f5", "GLFW_KEY_F5");
+        zlAlias("key.keyboard.f6", "GLFW_KEY_F6");
+        zlAlias("key.keyboard.f7", "GLFW_KEY_F7");
+        zlAlias("key.keyboard.f8", "GLFW_KEY_F8");
+        zlAlias("key.keyboard.f9", "GLFW_KEY_F9");
+        zlAlias("key.keyboard.f10", "GLFW_KEY_F10");
+        zlAlias("key.keyboard.f11", "GLFW_KEY_F11");
+        zlAlias("key.keyboard.f12", "GLFW_KEY_F12");
+        zlAlias("key.keyboard.f13", "GLFW_KEY_F13");
+        zlAlias("key.keyboard.f14", "GLFW_KEY_F14");
+        zlAlias("key.keyboard.f15", "GLFW_KEY_F15");
+        zlAlias("key.keyboard.f16", "GLFW_KEY_F16");
+        zlAlias("key.keyboard.f17", "GLFW_KEY_F17");
+        zlAlias("key.keyboard.f18", "GLFW_KEY_F18");
+        zlAlias("key.keyboard.f19", "GLFW_KEY_F19");
+        zlAlias("key.keyboard.f20", "GLFW_KEY_F20");
+        zlAlias("key.keyboard.f21", "GLFW_KEY_F21");
+        zlAlias("key.keyboard.f22", "GLFW_KEY_F22");
+        zlAlias("key.keyboard.f23", "GLFW_KEY_F23");
+        zlAlias("key.keyboard.f24", "GLFW_KEY_F24");
+        zlAlias("key.keyboard.f25", "GLFW_KEY_F25");
+    }
+
+    private static void zlAlias(String horizon, String glfw) {
+        ZL_KEY_ALIASES.put(horizon, glfw);
+    }
+
 
     /** FCL codes that live outside the GLFW range: mouse buttons and the scroll wheel. */
     private static final int FCL_MOUSE_LEFT = 1000;
@@ -527,6 +695,10 @@ public final class ExternalLayoutConverter {
         if (upper.startsWith("GLFW_") || upper.startsWith("MOUSE_")) {
             key = upper;
         } else {
+            String aliased = ZL_KEY_ALIASES.get(key);
+            if (aliased != null) {
+                key = aliased;
+            }
             switch (key) {
                 case "key.mouse.left":
                     key = "GLFW_MOUSE_BUTTON_LEFT";
@@ -1069,6 +1241,17 @@ public final class ExternalLayoutConverter {
                 break;
             }
             case "launcher_event": {
+                // ZL2 stores mouse-button bindings as launcher_event entries whose key is a
+                // GLFW_MOUSE_* token; they are handled exactly like type=key mouse buttons.
+                if (key.startsWith("GLFW_MOUSE_")) {
+                    int mouse = zlKeyToAndroid(key);
+                    if (mouse == KeyEvent.KEYCODE_UNKNOWN) {
+                        counters[0]++;
+                    } else {
+                        codes.add(mouse);
+                    }
+                    break;
+                }
                 switch (key) {
                     case "launcher.event.switch_ime":
                         codes.add(ControlData.SPECIALBTN_KEYBOARD);
@@ -1308,6 +1491,12 @@ public final class ExternalLayoutConverter {
             if ("key".equals(type)) {
                 code = zlKeyToAndroid(event.optString("key", ""));
             } else if ("launcher_event".equals(type)) {
+                String mouseKey = event.optString("key", "");
+                if (mouseKey.startsWith("GLFW_MOUSE_")) {
+                    code = zlKeyToAndroid(mouseKey);
+                    if (code != KeyEvent.KEYCODE_UNKNOWN) return code;
+                    return fallback;
+                }
                 switch (event.optString("key", "")) {
                     case "launcher.event.switch_ime":
                         code = ControlData.SPECIALBTN_KEYBOARD;

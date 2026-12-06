@@ -35,7 +35,7 @@ public class LayoutConverter {
 
     public static CustomControls internalLoad(Point size, String jsonLayoutData) throws JsonSyntaxException {
         try {
-            JSONObject layoutJobj = new JSONObject(jsonLayoutData);
+            JSONObject layoutJobj = new JSONObject(ExternalLayoutConverter.stripJsonPreamble(jsonLayoutData));
 
             if (!layoutJobj.has("version")) {
                 // Fixed conversion, layout object is completely rebuilt

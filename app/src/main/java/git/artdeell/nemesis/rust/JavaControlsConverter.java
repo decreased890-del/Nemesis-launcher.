@@ -506,7 +506,7 @@ public final class JavaControlsConverter {
             case KeyEvent.KEYCODE_SHIFT_RIGHT: return "key.keyboard.right.shift";
             case KeyEvent.KEYCODE_CTRL_RIGHT: return "key.keyboard.right.control";
             case KeyEvent.KEYCODE_ALT_RIGHT: return "key.keyboard.right.alt";
-            case KeyEvent.KEYCODE_NUMPAD_DOT: return "key.keyboard.keypad.decimal";
+            case KeyEvent.KEYCODE_NUMPAD_DOT: return "key.keyboard.keypad.period";
             case KeyEvent.KEYCODE_NUMPAD_DIVIDE: return "key.keyboard.keypad.divide";
             case KeyEvent.KEYCODE_NUMPAD_MULTIPLY: return "key.keyboard.keypad.multiply";
             case KeyEvent.KEYCODE_NUMPAD_SUBTRACT: return "key.keyboard.keypad.subtract";
@@ -524,6 +524,10 @@ public final class JavaControlsConverter {
                 }
                 if (code >= KeyEvent.KEYCODE_F1 && code <= KeyEvent.KEYCODE_F12) {
                     return "key.keyboard.f" + (1 + (code - KeyEvent.KEYCODE_F1));
+                }
+                // F13-F24 are not sequential with F1-F12 (they start at 326, API 36)
+                if (code >= KeyEvent.KEYCODE_F13 && code <= KeyEvent.KEYCODE_F24) {
+                    return "key.keyboard.f" + (13 + (code - KeyEvent.KEYCODE_F13));
                 }
                 if (code >= KeyEvent.KEYCODE_NUMPAD_0 && code <= KeyEvent.KEYCODE_NUMPAD_9) {
                     return "key.keyboard.keypad." + (code - KeyEvent.KEYCODE_NUMPAD_0);

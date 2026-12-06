@@ -143,14 +143,21 @@ public class ImportControlActivity extends Activity {
      */
     private void importControlFile(){
         InputStream is;
+        File tmp = new File(Tools.CTRLMAP_PATH + "/" + "TMP_IMPORT_FILE" + ".json");
+        // Start from a clean slate: without this, a failed copy could leave a stale file here
+        // from a previous import, which verify() would then wrongly accept.
+        //noinspection ResultOfMethodCallIgnored
+        tmp.delete();
         try {
             is = getContentResolver().openInputStream(mUriData);
-            OutputStream os = new FileOutputStream(Tools.CTRLMAP_PATH + "/" + "TMP_IMPORT_FILE" + ".json");
+            OutputStream os = new FileOutputStream(tmp);
             IOUtils.copy(is, os);
 
             os.close();
             is.close();
         } catch (IOException e) {
+            //noinspection ResultOfMethodCallIgnored
+            tmp.delete();
             e.printStackTrace();
         }
     }
