@@ -216,7 +216,7 @@ public final class RustPrepareService extends Service {
                 : new Notification.Builder(this);
         b.setContentTitle(getString(R.string.rust_preparing_title))
                 .setContentText(text)
-                .setSmallIcon(getApplicationInfo().icon)
+                .setSmallIcon(R.drawable.notif_icon)
                 .setOngoing(true)
                 .setOnlyAlertOnce(true)
                 .addAction(0, getString(android.R.string.cancel), cancelPi);

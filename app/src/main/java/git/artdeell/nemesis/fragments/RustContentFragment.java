@@ -51,43 +51,68 @@ import git.artdeell.nemesis.utils.FileUtils;
 /**
  * Rust Edition content library. Shows the worlds, resource packs and shader packs of the
  * Starling game folder with logos, and lets the user import and remove them — the Rust
- * counterpart of the instance management screen on the Java side (minus the Mods tab,
- * Rust mods are installed through Discover).
+ * counterpart of the instance management screen on the Java side. The Mods tab lists the
+ * native mods bundled with the Rust engine; file-backed sections let the user import and
+ * remove worlds, resource packs and shader packs.
  */
 public class RustContentFragment extends Fragment {
     public static final String TAG = "RustContentFragment";
 
-    public static final int SECTION_WORLDS = 0;
-    public static final int SECTION_RESOURCEPACKS = 1;
-    public static final int SECTION_SHADERPACKS = 2;
+    // Section ids match the tab order: mods, worlds, resource packs, shader packs.
+    public static final int SECTION_MODS = 0;
+    public static final int SECTION_WORLDS = 1;
+    public static final int SECTION_RESOURCEPACKS = 2;
+    public static final int SECTION_SHADERPACKS = 3;
 
     private static final int[] TAB_IDS = {
-            R.id.rust_tab_worlds, R.id.rust_tab_resourcepacks, R.id.rust_tab_shaderpacks
+            R.id.rust_tab_mods, R.id.rust_tab_worlds, R.id.rust_tab_resourcepacks, R.id.rust_tab_shaderpacks
     };
     private static final int[] TAB_LABELS = {
-            R.string.instance_tab_worlds, R.string.instance_tab_resourcepacks, R.string.instance_tab_shaderpacks
+            R.string.instance_tab_mods, R.string.instance_tab_worlds,
+            R.string.instance_tab_resourcepacks, R.string.instance_tab_shaderpacks
     };
+    // Indexed by tab position (mods, worlds, resource packs, shader packs); unused for mods.
     private static final int[] ADD_LABELS = {
-            R.string.instance_add_worlds, R.string.instance_add_resourcepacks, R.string.instance_add_shaderpacks
+            0, R.string.instance_add_worlds, R.string.instance_add_resourcepacks, R.string.instance_add_shaderpacks
     };
 
     private static final String DIR_SAVES = "saves";
     private static final String DIR_RESOURCEPACKS = "resourcepacks";
     private static final String DIR_SHADERPACKS = "shaderpacks";
 
+    /** The native mods that ship inside the Rust engine. */
+    private static final String[] NATIVE_MOD_NAMES = {
+            "Chunksmith Bridge", "Sunny Evolution", "Armor HUD", "Universal Bone Meal"
+    };
+    private static final int[] NATIVE_MOD_ICONS = {
+            R.drawable.ic_native_mod_cb, R.drawable.ic_native_mod_se,
+            R.drawable.ic_native_mod_ah, R.drawable.ic_native_mod_ub
+    };
+
     private static final class ContentItem {
         final File file;
         final String displayName;
         final String meta;
+        /** Drawable for native mods; 0 for file-system items. */
+        final int iconRes;
 
         ContentItem(File file, String displayName, String meta) {
+            this(file, displayName, meta, 0);
+        }
+
+        ContentItem(File file, String displayName, String meta, int iconRes) {
             this.file = file;
             this.displayName = displayName;
             this.meta = meta;
+            this.iconRes = iconRes;
+        }
+
+        boolean isNativeMod() {
+            return iconRes != 0;
         }
     }
 
-    private int mSection = SECTION_WORLDS;
+    private int mSection = SECTION_MODS;
     private TextView mTitleView, mSubtitleView;
     private TextView[] mTabs;
     private EditText mSearchInput;
@@ -160,7 +185,9 @@ public class RustContentFragment extends Fragment {
     private File folderFor(int section) {
         File gameDir = RustClientManager.getActiveGameDir(requireContext());
         String sub = section == SECTION_WORLDS ? DIR_SAVES
-                : section == SECTION_RESOURCEPACKS ? DIR_RESOURCEPACKS : DIR_SHADERPACKS;
+                : section == SECTION_RESOURCEPACKS ? DIR_RESOURCEPACKS
+                : section == SECTION_SHADERPACKS ? DIR_SHADERPACKS
+                : DIR_SAVES; // SECTION_MODS never reaches here (bundled list)
         File dir = new File(gameDir, sub);
         //noinspection ResultOfMethodCallIgnored
         dir.mkdirs();
@@ -172,11 +199,26 @@ public class RustContentFragment extends Fragment {
         for (int i = 0; i < mTabs.length; i++) {
             mTabs[i].setSelected(i == section);
         }
-        mAddButton.setText(ADD_LABELS[section]);
+        if (section == SECTION_MODS) {
+            mAddButton.setVisibility(View.GONE);
+        } else {
+            mAddButton.setVisibility(View.VISIBLE);
+            mAddButton.setText(ADD_LABELS[section]);
+        }
         loadDirectoryItems(section);
     }
 
     private void loadDirectoryItems(int section) {
+        if (section == SECTION_MODS) {
+            mAllItems.clear();
+            for (int i = 0; i < NATIVE_MOD_NAMES.length; i++) {
+                mAllItems.add(new ContentItem(null, NATIVE_MOD_NAMES[i],
+                        getString(R.string.rust_native_mod_meta), NATIVE_MOD_ICONS[i]));
+            }
+            applyFilter();
+            updateTabCounts();
+            return;
+        }
         final File folder = folderFor(section);
         final boolean worlds = section == SECTION_WORLDS;
 
@@ -216,7 +258,9 @@ public class RustContentFragment extends Fragment {
     private void updateTabCounts() {
         if (getView() == null) return;
         File gameDir = RustClientManager.getActiveGameDir(requireContext());
-        int[] counts = new int[3];
+        // Tab order: mods, worlds, resource packs, shader packs
+        int[] counts = new int[4];
+        counts[0] = NATIVE_MOD_NAMES.length;
         String[] subs = {DIR_SAVES, DIR_RESOURCEPACKS, DIR_SHADERPACKS};
         for (int i = 0; i < subs.length; i++) {
             File dir = new File(gameDir, subs[i]);
@@ -230,7 +274,7 @@ public class RustContentFragment extends Fragment {
                             : (f.isDirectory() || fname.toLowerCase(Locale.ROOT).endsWith(".zip"))) n++;
                 }
             }
-            counts[i] = n;
+            counts[i + 1] = n;
         }
         for (int i = 0; i < mTabs.length; i++) {
             mTabs[i].setText(getString(TAB_LABELS[i]) + " (" + counts[i] + ")");
@@ -242,7 +286,7 @@ public class RustContentFragment extends Fragment {
         for (ContentItem item : mAllItems) {
             if (mFilterQuery.isEmpty()
                     || item.displayName.toLowerCase(Locale.ROOT).contains(mFilterQuery)
-                    || item.file.getName().toLowerCase(Locale.ROOT).contains(mFilterQuery)) {
+                    || (item.file != null && item.file.getName().toLowerCase(Locale.ROOT).contains(mFilterQuery))) {
                 mFilteredItems.add(item);
             }
         }
@@ -255,6 +299,7 @@ public class RustContentFragment extends Fragment {
     private void importArchive(@Nullable Uri uri) {
         if (uri == null) return;
         final int section = mSection;
+        if (section == SECTION_MODS) return;
         final File targetDir = folderFor(section);
         final String displayName = queryDisplayName(uri);
 
@@ -349,6 +394,14 @@ public class RustContentFragment extends Fragment {
         return candidate;
     }
 
+    private void showNativeModInfo(ContentItem item) {
+        new AlertDialog.Builder(requireContext())
+                .setTitle(item.displayName)
+                .setMessage(getString(R.string.rust_native_mod_info, item.displayName))
+                .setPositiveButton(android.R.string.ok, null)
+                .show();
+    }
+
     private void deleteItem(ContentItem item) {
         new AlertDialog.Builder(requireContext())
                 .setTitle(getString(R.string.rust_library_remove_title, item.displayName))
@@ -390,8 +443,20 @@ public class RustContentFragment extends Fragment {
             ContentItem item = mFilteredItems.get(position);
             h.name.setText(item.displayName);
             h.meta.setText(item.meta);
-            bindIcon(h.icon, item);
-            h.delete.setOnClickListener(v -> deleteItem(item));
+            if (item.isNativeMod()) {
+                h.delete.setVisibility(View.GONE);
+                h.icon.setImageTintList(null);
+                h.icon.setPadding(0, 0, 0, 0);
+                h.icon.setScaleType(ImageView.ScaleType.CENTER_CROP);
+                h.icon.setImageResource(item.iconRes);
+                h.itemView.setOnClickListener(v -> showNativeModInfo(item));
+            } else {
+                h.delete.setVisibility(View.VISIBLE);
+                h.delete.setOnClickListener(v -> deleteItem(item));
+                h.itemView.setOnClickListener(null);
+                h.itemView.setClickable(false);
+                bindIcon(h.icon, item);
+            }
         }
 
         private void bindIcon(ImageView iconView, ContentItem item) {

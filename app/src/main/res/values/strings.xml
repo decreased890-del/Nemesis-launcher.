@@ -900,10 +900,17 @@
     <string name="warn_auth_type_missing">%s is not available, using local account</string>
     <string name="ui_settings_title">Settings</string>
     <string name="ui_settings_tab_video">Video</string>
+    <string name="ui_settings_renderer_display_card">Renderer &amp; Display</string>
+    <string name="ui_settings_game_graphics_card">Game Graphics</string>
+    <string name="ui_settings_safe_zones_card">Safe Zones</string>
+    <string name="ui_video_search_hint">Search options…</string>
+    <string name="ui_settings_applied">Settings applied</string>
+    <string name="ui_video_apply_caption">Renderer changes apply on next launch.</string>
+    <string name="generic_done">Done</string>
     <string name="ui_settings_tab_controls">Controls</string>
     <string name="ui_settings_tab_java">Java</string>
     <string name="ui_settings_tab_misc">Miscellaneous</string>
-    <string name="ui_settings_video_title">Video Settings</string>
+    <string name="ui_settings_video_title">Nemesis settings</string>
     <string name="ui_settings_controls_title">Controls</string>
     <string name="ui_settings_java_title">Java Settings</string>
     <string name="ui_settings_misc_title">Miscellaneous Settings</string>
@@ -1204,6 +1211,8 @@
 
     <!-- Rust Library -->
     <string name="rust_library_title">Rust Library</string>
+    <string name="rust_native_mod_meta">Native mod · Built-in</string>
+    <string name="rust_native_mod_info">%1$s is a native mod that ships inside the Rust engine itself. It is installed and updated automatically with the engine, and cannot be removed here.</string>
     <string name="rust_library_subtitle">Starling game folder</string>
     <string name="rust_library_empty">Nothing here yet — tap the + button to add one.</string>
     <string name="rust_library_toast_imported">Imported %1$s</string>

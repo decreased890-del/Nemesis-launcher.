@@ -1598,6 +1598,422 @@ def patch_starling_catalog(root: Path) -> None:
     # upstream rewrite (MOD_PAGES.page) and is unnecessary.
     return
 
+def patch_browse_label(root: Path) -> None:
+    """Rename the in-game mods/packs "Catalog" button to "Browse".
+
+    Internal identifiers (Action::Catalog, the Act enum, shader UI items) are left alone;
+    only the user-visible labels change. `tr()` falls back to the key when no lang entry
+    exists (no lang files define "catalog"), so this renders as "Browse" everywhere.
+    """
+    pack_screen = root / "crates/sunrise-client-render/src/pack_screen.rs"
+    replace_all(pack_screen, '"Catalog"', '"Browse"')
+    replace_exact(
+        pack_screen,
+        "// The same 150 from the left of Open Folder to the right of Catalog.",
+        "// The same 150 from the left of Open Folder to the right of Browse.",
+    )
+
+    layout = root / "crates/sunrise-client-render/src/options_ui/layout.rs"
+    replace_exact(layout, 'tr("Catalog"),', 'tr("Browse"),')
+
+    catalog = root / "crates/sunrise-client-gameplay/src/game/starling/mod_catalog.rs"
+    replace_all(catalog, '"Catalog"', '"Browse"')
+
+
+NEW_DRAW_LIST = """/// The projects, two per row, as cards: the monogram tile, the name, what it is, and its action.
+fn draw_list(
+    ui: &mut Ui<'_>,
+    card: &Catalog,
+    shared: &Shared,
+    edge: f32,
+    drawn: &mut Vec<([f32; 4], Act)>,
+) {
+    let content_x = RAIL_W + MARGIN;
+    let (top, bottom) = (HEAD_H + 8.0, ui.h - FOOT_H);
+    let content_w = edge - content_x;
+    let card_w = (content_w - GRID_GAP) / 2.0;
+    let rows = shared.feed.rows();
+    let pairs = rows.len().div_ceil(2);
+    let scrolled = card.list.offset;
+    for pair in list::rows_shown(scrolled, bottom - top, GRID_ROW_H, pairs) {
+        for slot in 0..2usize {
+            let i = pair * 2 + slot;
+            if i >= rows.len() {
+                break;
+            }
+            let project = &rows[i];
+            let x = content_x + slot as f32 * (card_w + GRID_GAP);
+            let y = top + pair as f32 * GRID_ROW_H - scrolled;
+            ui.rounded(x, y, card_w, CARD_H, 14.0, color::raised());
+            // The monogram tile.
+            let mut hash: u32 = 5381;
+            for b in project.title.bytes() {
+                hash = hash.wrapping_mul(33).wrapping_add(b as u32);
+            }
+            let tile = [x + 14.0, y + 14.0, 76.0, 76.0];
+            ui.rounded(tile[0], tile[1], tile[2], tile[3], 16.0, TILES[hash as usize % TILES.len()]);
+            let initials: String = {
+                let mut words = project.title.split_whitespace();
+                match (words.next(), words.next()) {
+                    (Some(a), Some(b)) => {
+                        let mut s = String::new();
+                        if let Some(c) = a.chars().next() {
+                            s.push(c.to_ascii_uppercase());
+                        }
+                        if let Some(c) = b.chars().next() {
+                            s.push(c.to_ascii_uppercase());
+                        }
+                        s
+                    }
+                    (Some(a), None) => a.chars().take(2).map(|c| c.to_ascii_uppercase()).collect(),
+                    (None, _) => "?".to_owned(),
+                }
+            };
+            ui.text_centered(
+                Face::Semibold,
+                30.0,
+                tile[0] + tile[2] / 2.0,
+                tile[1] + 21.0,
+                color::WHITE,
+                &initials,
+            );
+            // The name and what it is, beside the tile.
+            let text_w = card_w - 118.0;
+            let full_title = if starling_catalog::is_native_mod(project) {
+                format!("{} (native mod)", project.title)
+            } else {
+                project.title.clone()
+            };
+            let name = fitted(ui, Face::Semibold, 21.0, text_w, &full_title);
+            ui.text(Face::Semibold, 21.0, x + 104.0, y + 12.0, color::text(), &name);
+            let about = starling_catalog::caution(project)
+                .unwrap_or_else(|| project.summary.clone());
+            let mut line_y = y + 40.0;
+            for line in fitted_lines(ui, Face::Regular, 15.5, text_w, 2, &about) {
+                ui.text(Face::Regular, 15.5, x + 104.0, line_y, color::MUTED, &line);
+                line_y += 21.0;
+            }
+            // The action, along the bottom of the card.
+            let action = [x + 14.0, y + CARD_H - 52.0, card_w - 28.0, 42.0];
+            if shared.installing.as_deref() == Some(project.title.as_str()) {
+                label(ui, action, color::MUTED, "Installing");
+            } else if card.installed.contains(&project.id) {
+                let gap = 10.0;
+                let state_w = (action[2] - gap) * 0.62;
+                let state_rect = [action[0], action[1], state_w, action[3]];
+                let remove_rect =
+                    [action[0] + state_w + gap, action[1], action[2] - state_w - gap, action[3]];
+                if shared.updates.contains(&project.id) {
+                    plate(ui, state_rect, "Update", true);
+                    if let Some(part) = list::shown_part(state_rect, top, bottom) {
+                        drawn.push((part, Act::Update(i)));
+                    }
+                } else {
+                    ui.rounded(state_rect[0], state_rect[1], state_rect[2], state_rect[3],
+                        10.0, color::raised());
+                    label(ui, state_rect, color::MUTED, "Installed");
+                }
+                ui.rounded(remove_rect[0], remove_rect[1], remove_rect[2], remove_rect[3],
+                    10.0, color::hover());
+                label(ui, remove_rect, color::text(), "Remove");
+                if let Some(part) = list::shown_part(remove_rect, top, bottom) {
+                    drawn.push((part, Act::Remove(i)));
+                }
+            } else {
+                ui.rounded(action[0], action[1], action[2], action[3], 12.0, CRIMSON);
+                label(ui, action, color::WHITE, "Install");
+                if let Some(part) = list::shown_part(action, top, bottom) {
+                    drawn.push((part, Act::Install(i)));
+                }
+            }
+        }
+    }
+
+    let y = top + content_h(rows.len()) - END_H - scrolled;
+    if y >= bottom {
+        return;
+    }
+    let (line, ink) = match shared.feed.tail() {
+        Tail::Loading => (loading_line(card.shelf, rows.is_empty()), color::MUTED),
+        Tail::More => (loading_line(card.shelf, false), color::MUTED),
+        Tail::End if rows.is_empty() => ("Nothing found.".to_owned(), color::MUTED),
+        Tail::End => ("That's all of them.".to_owned(), color::MUTED),
+        Tail::Failed(why) => (why.clone(), color::text()),
+    };
+    let text_w = (content_w - 20.0).max(0.0);
+    let lines = fitted_lines(ui, Face::Regular, BODY_TEXT, text_w, 2, &line);
+    let mut line_y = y + (END_H - lines.len() as f32 * BODY_LINE) / 2.0;
+    for line in lines {
+        ui.text(Face::Regular, BODY_TEXT, content_x + 4.0, line_y, ink, &line);
+        line_y += BODY_LINE;
+    }
+    if matches!(shared.feed.tail(), Tail::Failed(_)) {
+        let rect = [
+            edge - ROW_BUTTON_W,
+            y + (END_H - ROW_BUTTON_H) / 2.0,
+            ROW_BUTTON_W,
+            ROW_BUTTON_H,
+        ];
+        plate(ui, rect, "Try again", false);
+        if let Some(part) = list::shown_part(rect, top, bottom) {
+            drawn.push((part, Act::Retry));
+        }
+    }
+}
+
+"""
+NEW_DRAW_HEAD_AND_RAIL = """/// The search box and the Done button, above the grid.
+fn draw_head(ui: &mut Ui<'_>, card: &Catalog, edge: f32, drawn: &mut Vec<([f32; 4], Act)>) {
+    let content_x = RAIL_W + MARGIN;
+    let done_w = 150.0;
+    let right = edge - done_w - 12.0;
+    let search = [content_x, 15.0, (right - content_x).max(140.0), 62.0];
+    ui.rounded(
+        search[0],
+        search[1],
+        search[2],
+        search[3],
+        10.0,
+        color::raised(),
+    );
+    if card.typing {
+        ui.border(
+            search[0],
+            search[1],
+            search[2],
+            search[3],
+            10.0,
+            color::ACCENT,
+        );
+    }
+    let (typed, ink) = if card.query.is_empty() && !card.typing {
+        ("Search...", color::MUTED)
+    } else {
+        (card.query.as_str(), color::text())
+    };
+    let typed = fitted(
+        ui,
+        Face::Regular,
+        BODY_TEXT,
+        search[2] - 32.0 - CLEAR_W,
+        typed,
+    );
+    ui.text_line(
+        Face::Regular,
+        BODY_TEXT,
+        search[3],
+        search[0] + 16.0,
+        search[1],
+        ink,
+        &typed,
+    );
+    if card.typing {
+        let end = search[0] + 16.0 + ui.measure(Face::Regular, BODY_TEXT, &typed);
+        ui.fill(end + 1.0, search[1] + 18.0, 2.0, 36.0, color::ACCENT);
+    }
+    if !card.query.is_empty() {
+        let clear = [
+            search[0] + search[2] - CLEAR_W,
+            search[1],
+            CLEAR_W,
+            search[3],
+        ];
+        label(ui, clear, color::MUTED, "Clear");
+        drawn.push((clear, Act::Clear));
+    }
+    drawn.push((search, Act::Search));
+    // Done, in crimson.
+    let done = [edge - done_w, 15.0, done_w, 62.0];
+    ui.rounded(done[0], done[1], done[2], done[3], 12.0, CRIMSON);
+    label(ui, done, color::WHITE, "Done");
+    drawn.push((done, Act::Close));
+}
+
+/// The left rail: the three shelves, and the wordmark at its foot.
+fn draw_rail(
+    ui: &mut Ui<'_>,
+    card: &Catalog,
+    drawn: &mut Vec<([f32; 4], Act)>,
+) {
+    ui.text_line(Face::Semibold, 15.0, 20.0, MARGIN + 2.0, MARGIN, color::MUTED, "BROWSE");
+    let mut y = 54.0;
+    for (shelf, name) in SHELVES {
+        let lit = card.shelf == shelf;
+        if lit {
+            ui.rounded(MARGIN, y, RAIL_W - MARGIN * 2.0, RAIL_ITEM_H, 12.0, color::raised());
+            ui.fill(MARGIN, y + 12.0, 5.0, RAIL_ITEM_H - 24.0, CRIMSON);
+        }
+        let ink = if lit { color::text() } else { color::MUTED };
+        let name = fitted(ui, Face::Semibold, BODY_TEXT, RAIL_W - MARGIN * 2.0 - 44.0, name);
+        ui.text_line(
+            Face::Semibold,
+            BODY_TEXT,
+            RAIL_ITEM_H,
+            MARGIN + 24.0,
+            y,
+            ink,
+            &name,
+        );
+        drawn.push(([MARGIN, y, RAIL_W - MARGIN * 2.0, RAIL_ITEM_H], Act::Shelf(shelf)));
+        y += RAIL_ITEM_H + 6.0;
+    }
+    // The wordmark, just above the footer.
+    let base = ui.h - FOOT_H;
+    let tile = 44.0;
+    let ty = base - tile - 18.0;
+    ui.rounded(MARGIN, ty, tile, tile, 10.0, CRIMSON);
+    ui.text_centered(Face::Semibold, 24.0, MARGIN + tile / 2.0, ty + 9.0, color::WHITE, "N");
+    ui.text_line(
+        Face::Semibold,
+        16.0,
+        24.0,
+        MARGIN + tile + 12.0,
+        ty + 10.0,
+        color::hex(0x24a5f5, 255),
+        "NEMESIS",
+    );
+}
+
+"""
+
+def replace_span(path: Path, start: str, end: str, new: str) -> None:
+    text = path.read_text(encoding="utf-8")
+    i = text.index(start)
+    j = text.index(end, i)
+    path.write_text(text[:i] + new + text[j:], encoding="utf-8")
+
+
+def patch_catalog_overhaul(root: Path) -> None:
+    """The mock-approved catalog (design/catalog-overhaul.png): left shelf rail, search + crimson
+    Done on top, two-column cards with monogram tiles and crimson Install, a status line at the
+    foot, over a dimmed view of the game."""
+    rs = root / "crates/sunrise-client-gameplay/src/game/starling/mod_catalog.rs"
+
+    replace_exact(rs,
+        "use super::native_builds::{density, wrapped};",
+        "use super::native_builds::{density, running as running_native, wrapped};")
+
+    replace_exact(rs,
+        "const MARGIN: f32 = 16.0;\n"
+        "/// What's above and below the list.\n"
+        "const HEAD_H: f32 = 158.0;\n"
+        "const FOOT_H: f32 = 78.0;\n"
+        "/// A row and the gap under it: three and a half rows show on a phone.\n"
+        "const ROW_H: f32 = 132.0;\n"
+        "const ROW_GAP: f32 = 12.0;\n"
+        "/// A row's button.\n"
+        "const ROW_BUTTON_W: f32 = 190.0;",
+        "const MARGIN: f32 = 16.0;\n"
+        "/// The left rail's width.\n"
+        "const RAIL_W: f32 = 236.0;\n"
+        "/// What's above and below the grid.\n"
+        "const HEAD_H: f32 = 92.0;\n"
+        "const FOOT_H: f32 = 84.0;\n"
+        "/// A card and the gap under it: two cards per row.\n"
+        "const GRID_ROW_H: f32 = 196.0;\n"
+        "const GRID_GAP: f32 = 14.0;\n"
+        "/// A card's height.\n"
+        "const CARD_H: f32 = 182.0;\n"
+        "/// A shelf in the left rail.\n"
+        "const RAIL_ITEM_H: f32 = 64.0;\n"
+        "/// A row's button.\n"
+        "const ROW_BUTTON_W: f32 = 190.0;")
+
+    # Grid constants for the mock's crimson accent and monogram tiles.
+    replace_exact(rs,
+        "const CONFIRM_H: f32 = 270.0;\n",
+        "const CONFIRM_H: f32 = 270.0;\n"
+        "/// Crimson for the primary action (Done / Install): #E0243C, in the HUD's byte order.\n"
+        "const CRIMSON: u32 = color::hex(0x3c24e0, 255);\n"
+        "/// The monogram tiles, picked by a hash of the title.\n"
+        "const TILES: [u32; 4] = [\n"
+        "    color::hex(0x2b56e2, 255), // ember\n"
+        "    color::hex(0x3bb9e8, 255), // gold\n"
+        "    color::hex(0x8e6e4e, 255), // steel\n"
+        "    color::hex(0x3b7d2f, 255), // leaf\n"
+        "];\n")
+
+    # draw_confirm still sets the question in TITLE_TEXT; the grid uses its own sizes.
+    replace_exact(rs, "const NEAR_END: f32 = 3.0 * ROW_H;", "const NEAR_END: f32 = 2.0 * GRID_ROW_H;")
+
+    replace_exact(rs,
+        "/// The list's height with `rows` rows and its last line.\n"
+        "fn content_h(rows: usize) -> f32 {\n"
+        "    rows as f32 * ROW_H + END_H\n"
+        "}",
+        "/// The grid's height with `rows` entries two per row, and its last line.\n"
+        "fn content_h(rows: usize) -> f32 {\n"
+        "    rows.div_ceil(2) as f32 * GRID_ROW_H + END_H\n"
+        "}")
+
+    # Installed pill splitter no longer used by the grid.
+    replace_span(rs,
+        "fn installed_parts(",
+        "\n/// The question over everything while the player is asked",
+        "")
+
+    # The cards, two per row.
+    replace_span(rs,
+        "fn draw_list(",
+        "\n/// The title, Close, the three shelves and the search box.",
+        NEW_DRAW_LIST)
+
+    # Search + Done on top, and the new rail.
+    replace_span(rs,
+        "fn draw_head(",
+        "\n/// The versions toggle on its shelf",
+        NEW_DRAW_HEAD_AND_RAIL)
+
+    # The foot: the toggles stay; the status text becomes the mock's caption when idle.
+    replace_exact(rs,
+        "        let mut y = foot;\n"
+        "        for line in fitted_lines(ui, Face::Regular, BODY_TEXT, status_w, 2, notice) {\n"
+        "            ui.text(Face::Regular, BODY_TEXT, MARGIN, y, ink, &line);\n"
+        "            y += BODY_LINE;\n"
+        "        }\n"
+        "    }\n"
+        "}",
+        "        let mut y = foot;\n"
+        "        for line in fitted_lines(ui, Face::Regular, BODY_TEXT, status_w, 2, notice) {\n"
+        "            ui.text(Face::Regular, BODY_TEXT, MARGIN, y, ink, &line);\n"
+        "            y += BODY_LINE;\n"
+        "        }\n"
+        "    } else {\n"
+        "        let caption = if running_native().is_some() {\n"
+        "            \"Now: a build with your native mods.\"\n"
+        "        } else {\n"
+        "            \"Now: Rust from the APK, without native mods.\"\n"
+        "        };\n"
+        "        let line = fitted(ui, Face::Regular, BODY_TEXT, status_w, caption);\n"
+        "        ui.text(Face::Regular, BODY_TEXT, MARGIN, foot, color::MUTED, &line);\n"
+        "    }\n"
+        "}",
+    )
+
+    # The frame: dim the game underneath, draw the rail.
+    replace_exact(rs,
+        "        ui.fill(0.0, 0.0, w, h, color::bg());\n"
+        "        draw_list(&mut ui, card, &shared, edge, &mut drawn);\n"
+        "        // The rows go under these two.\n"
+        "        ui.fill(0.0, 0.0, w, HEAD_H, color::bg());\n"
+        "        ui.fill(0.0, h - FOOT_H, w, FOOT_H, color::bg());\n"
+        "        draw_head(&mut ui, card, edge, &mut drawn);",
+        "        ui.fill(0.0, 0.0, w, h, color::with_alpha(color::bg(), 0.78));\n"
+        "        draw_list(&mut ui, card, &shared, edge, &mut drawn);\n"
+        "        // The grid goes under these two.\n"
+        "        ui.fill(0.0, 0.0, w, HEAD_H, color::with_alpha(color::bg(), 0.88));\n"
+        "        ui.fill(0.0, h - FOOT_H, w, FOOT_H, color::with_alpha(color::bg(), 0.88));\n"
+        "        draw_rail(&mut ui, card, &mut drawn);\n"
+        "        draw_head(&mut ui, card, edge, &mut drawn);",
+    )
+
+    # native_builds: let the screen see which build it runs.
+    nb = root / "crates/sunrise-client-gameplay/src/game/starling/native_builds.rs"
+    replace_exact(nb,
+        "/// The build this game runs, when it is one (StarlingActivity names it).\n"
+        "fn running() -> Option<String> {",
+        "/// The build this game runs, when it is one (StarlingActivity names it).\n"
+        "pub(super) fn running() -> Option<String> {")
 
 def patch_wavy_capes_and_elyby_cape(root: Path) -> None:
     # 1. Sync in-launcher equipped cape (`nemesis-cape.png`) cleanly into Starling's wardrobe
@@ -1812,6 +2228,8 @@ def main() -> None:
     patch_boot_splash(root)
     patch_accounts_sync(root)
     patch_starling_catalog(root)
+    patch_browse_label(root)
+    patch_catalog_overhaul(root)
     patch_wavy_capes_and_elyby_cape(root)
     print(f"Successfully patched Starling at {root} -> Rust {args.version} (code {args.version_code})")
 

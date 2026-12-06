@@ -9,6 +9,8 @@ import android.content.Intent;
 import android.content.pm.ServiceInfo;
 import android.os.Build;
 import android.os.IBinder;
+
+import git.artdeell.nemesis.R;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
@@ -82,7 +84,7 @@ public final class WorkService extends Service {
             builder = new Notification.Builder(this);
         }
         Notification notification = builder
-                .setSmallIcon(getApplicationInfo().icon)
+                .setSmallIcon(R.drawable.notif_icon)
                 .setContentTitle("Rust")
                 .setContentText(line())
                 .setOngoing(true)

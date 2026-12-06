@@ -5,7 +5,9 @@ import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.EditText;
 import android.widget.LinearLayout;
+import android.widget.Toast;
 
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.annotation.NonNull;
@@ -16,6 +18,7 @@ import git.artdeell.nemesis.R;
 import git.artdeell.nemesis.contracts.OpenDocumentWithExtension;
 import git.artdeell.nemesis.game.renderer.RendererCache;
 import git.artdeell.nemesis.game.renderer.extra.GLESProvider;
+import git.artdeell.nemesis.Tools;
 import git.artdeell.nemesis.prefs.LauncherPreferences;
 import git.artdeell.nemesis.utils.GpuUtils;
 import git.artdeell.nemesis.vulkan.DriverInstaller;
@@ -48,6 +51,23 @@ public class LauncherPreferenceVideoFragment extends SettingsTabFragment {
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
         LinearLayout rows = view.findViewById(R.id.settings_video_rows);
+
+        EditText search = view.findViewById(R.id.video_search);
+        search.addTextChangedListener(new android.text.TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+            @Override public void onTextChanged(CharSequence s, int start, int before, int count) {}
+            @Override public void afterTextChanged(android.text.Editable s) {
+                SettingsSearchFilter.apply(rows, s, 0);
+                updateDriverRow();
+            }
+        });
+        view.findViewById(R.id.video_apply).setOnClickListener(v -> {
+            reloadPreferences();
+            Toast.makeText(requireContext(), R.string.ui_settings_applied, Toast.LENGTH_SHORT).show();
+        });
+        view.findViewById(R.id.video_done).setOnClickListener(v -> {
+            if (isAdded()) Tools.backToMainMenu(requireActivity());
+        });
 
         // Renderer
         RendererCache renderers = RendererCache.getCompatibleRenderers(requireContext());

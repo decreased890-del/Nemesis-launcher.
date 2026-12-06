@@ -77,6 +77,19 @@
         android:orientation="horizontal">
 
         <TextView
+            android:id="@+id/rust_tab_mods"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:background="@drawable/bg_segment"
+            android:clickable="true"
+            android:focusable="true"
+            android:gravity="center"
+            android:text="@string/instance_tab_mods"
+            android:textColor="@color/ui_segment_text"
+            android:textSize="10.5sp" />
+
+        <TextView
             android:id="@+id/rust_tab_worlds"
             android:layout_width="0dp"
             android:layout_height="match_parent"
