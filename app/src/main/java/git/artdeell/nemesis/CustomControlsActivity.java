@@ -136,10 +136,33 @@ public class CustomControlsActivity extends BaseActivity implements EditorExitab
 			try {
 				mControlLayout.loadLayout(LauncherPreferences.PREF_DEFAULTCTRL_PATH);
 			} catch (IOException | JsonSyntaxException e) {
+				// A configured default that cannot load (e.g. a truncated import) would otherwise
+				// fail identically on every single open. Fall back to the built-in layout and only
+				// clear the preference; the broken file is left untouched for the user to inspect.
+				if (recoverBrokenDefault()) {
+					try {
+						mControlLayout.loadLayout(Tools.CTRLDEF_FILE);
+					} catch (IOException | JsonSyntaxException ignored) {
+						// the built-in default failing is not recoverable here
+					}
+				}
 				Tools.showError(this, e);
 			}
 			updateTitle();
 		});
+	}
+
+	/** Clears a configured default-layout preference whose file cannot be loaded. */
+	private boolean recoverBrokenDefault() {
+		String configured = LauncherPreferences.PREF_DEFAULTCTRL_PATH;
+		String stored = LauncherPreferences.DEFAULT_PREF.getString("defaultCtrl", null);
+		if (stored == null || configured == null || configured.equals(Tools.CTRLDEF_FILE)) {
+			return false;
+		}
+		LauncherPreferences.DEFAULT_PREF.edit().remove("defaultCtrl").apply();
+		LauncherPreferences.PREF_DEFAULTCTRL_PATH = Tools.CTRLDEF_FILE;
+		LauncherPreferences.loadPreferences(this);
+		return true;
 	}
 
 	public void startCropping(CropperUtils.CropperReceiver cropperReceiver) {

@@ -36,12 +36,15 @@ import git.artdeell.nemesis.utils.FileUtils;
 /**
  * Puts a skin or a cape on the selected account.
  * Microsoft accounts upload skins to Mojang, while capes (and Ely.by / Offline skins & capes)
- * are equipped seamlessly inside the launcher for both Rust (wardrobe + wavy cape) and Java (CustomSkinLoader).
+ * are equipped seamlessly inside the launcher for both Rust (wardrobe, local skin fallback +
+ * wavy cape) and Java (CustomSkinLoader).
  */
 public class SkinApplier {
     private static final String SKIN_UPLOAD_URL = "https://api.minecraftservices.com/minecraft/profile/skins";
     private static final String CUSTOM_SKIN_LOADER = "CustomSkinLoader";
     public static final String RUST_CAPE_FILE = "nemesis-cape.png";
+    /** The skin file the Rust edition reads from `skins/` (the global fallback choice, see SkinChoice). */
+    public static final String RUST_SKIN_FILE = "nemesis-skin.png";
 
     /** Called on the main thread when the operation is over. */
     public interface Callback {
@@ -125,6 +128,14 @@ public class SkinApplier {
                 outputStream.write((slim ? "slim" : "classic").getBytes(StandardCharsets.UTF_8));
             }
             account.setSkinFaceFromTexture(BitmapFactory.decodeByteArray(png, 0, png.length));
+            // The Rust edition reads a global fallback skin from `skins/` (per-account wardrobe
+            // choices made in-game take precedence over this one). Best effort: a failure here
+            // must not fail the skin apply itself.
+            try {
+                syncSkinBytesToRust(context, png, slim);
+            } catch (Throwable t) {
+                android.util.Log.w("SkinApplier", "Could not sync equipped skin to Rust", t);
+            }
         } else {
             syncCapeBytesToRust(context, png);
         }
@@ -160,6 +171,111 @@ public class SkinApplier {
             try (FileOutputStream fos = new FileOutputStream(cfg)) {
                 fos.write(json.getBytes(StandardCharsets.UTF_8));
             }
+        } catch (Throwable ignored) {}
+    }
+
+    /** Syncs the current account's locally equipped skin (if any) into Rust's player directories. */
+    public static void syncActiveSkinToRust(Context context) {
+        try {
+            Account account = Accounts.getCurrent();
+            if (account == null) return;
+            File skinsDir = new File(Tools.DIR_DATA, "skins");
+            String key = account.getStorageKey();
+            File stored = new File(skinsDir, key + ".png");
+            File modelFile = new File(skinsDir, key + ".model");
+            if (stored.isFile()) {
+                byte[] bytes = org.apache.commons.io.FileUtils.readFileToByteArray(stored);
+                boolean slim = false;
+                if (modelFile.isFile()) {
+                    try {
+                        slim = new String(org.apache.commons.io.FileUtils.readFileToByteArray(modelFile),
+                                StandardCharsets.UTF_8).trim().equalsIgnoreCase("slim");
+                    } catch (Throwable ignored) {
+                        // fall back to classic
+                    }
+                }
+                syncSkinBytesToRust(context, bytes, slim);
+                return;
+            }
+            removeRustSkinFile(context.getFilesDir());
+            removeRustSkinFile(new File(context.getFilesDir(), "starling"));
+            removeRustSkinFile(RustClientManager.sharedRustFolder(context));
+            removeRustSkinFile(RustClientManager.getActiveGameDir(context));
+        } catch (Throwable ignored) {}
+    }
+
+    private static void syncSkinBytesToRust(Context context, byte[] png, boolean slim) throws IOException {
+        writeSkinFile(context.getFilesDir(), png, slim);
+        writeSkinFile(new File(context.getFilesDir(), "starling"), png, slim);
+        writeSkinFile(RustClientManager.sharedRustFolder(context), png, slim);
+        writeSkinFile(RustClientManager.getActiveGameDir(context), png, slim);
+    }
+
+    private static void writeSkinFile(File dir, byte[] png, boolean slim) throws IOException {
+        if (dir == null) return;
+        FileUtils.ensureDirectory(dir);
+        File skinsDir = new File(dir, "skins");
+        FileUtils.ensureDirectory(skinsDir);
+        org.apache.commons.io.FileUtils.writeByteArrayToFile(new File(skinsDir, RUST_SKIN_FILE), png);
+        writeSunrisePlayerSkin(dir, slim);
+    }
+
+    /** Sets the global fallback skin choice in sunrise-player.txt (`key:value` lines, no spaces). */
+    private static void writeSunrisePlayerSkin(File dir, boolean slim) throws IOException {
+        File target = new File(dir, "sunrise-player.txt");
+        java.util.List<String> kept = new java.util.ArrayList<>();
+        if (target.isFile()) {
+            try (java.io.BufferedReader reader = new java.io.BufferedReader(
+                    new java.io.InputStreamReader(new FileInputStream(target), StandardCharsets.UTF_8))) {
+                String line;
+                while ((line = reader.readLine()) != null) {
+                    String l = line.trim();
+                    if (l.startsWith("skin:") || l.startsWith("model:")) continue;
+                    if (!l.isEmpty()) kept.add(l);
+                }
+            }
+        }
+        kept.add("skin:" + RUST_SKIN_FILE);
+        kept.add("model:" + (slim ? "slim" : "classic"));
+        File tmp = new File(dir, "sunrise-player.txt.part");
+        try (FileOutputStream fos = new FileOutputStream(tmp)) {
+            for (String line : kept) {
+                fos.write((line + "\n").getBytes(StandardCharsets.UTF_8));
+            }
+        }
+        //noinspection ResultOfMethodCallIgnored
+        tmp.renameTo(target);
+    }
+
+    private static void removeRustSkinFile(File dir) {
+        if (dir == null) return;
+        File target = new File(new File(dir, "skins"), RUST_SKIN_FILE);
+        if (target.exists()) //noinspection ResultOfMethodCallIgnored
+            target.delete();
+        // Drop only the global skin line when it is exactly ours; keep everything else.
+        File playerTxt = new File(dir, "sunrise-player.txt");
+        try {
+            if (!playerTxt.isFile()) return;
+            java.util.List<String> kept = new java.util.ArrayList<>();
+            boolean changed = false;
+            try (java.io.BufferedReader reader = new java.io.BufferedReader(
+                    new java.io.InputStreamReader(new FileInputStream(playerTxt), StandardCharsets.UTF_8))) {
+                String line;
+                while ((line = reader.readLine()) != null) {
+                    String l = line.trim();
+                    if (l.equals("skin:" + RUST_SKIN_FILE)) { changed = true; continue; }
+                    if (!l.isEmpty()) kept.add(l);
+                }
+            }
+            if (!changed) return;
+            File tmp = new File(dir, "sunrise-player.txt.part");
+            try (FileOutputStream fos = new FileOutputStream(tmp)) {
+                for (String line : kept) {
+                    fos.write((line + "\n").getBytes(StandardCharsets.UTF_8));
+                }
+            }
+            //noinspection ResultOfMethodCallIgnored
+            tmp.renameTo(playerTxt);
         } catch (Throwable ignored) {}
     }
 

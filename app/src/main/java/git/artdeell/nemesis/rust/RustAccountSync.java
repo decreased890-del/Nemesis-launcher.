@@ -92,6 +92,7 @@ public final class RustAccountSync {
             int total = onlineArr.size() + offlineArr.size();
             GameBoosterEngine.markAccountSynced(context, total);
             git.artdeell.nemesis.skins.SkinApplier.syncActiveCapeToRust(context);
+            git.artdeell.nemesis.skins.SkinApplier.syncActiveSkinToRust(context);
             RustConfigStore configStore = new RustConfigStore(context);
             RustConfigStore.syncWavyCapesFlag(context, configStore.isWavyCapesEnabled());
             Log.i(TAG, "Synced " + onlineArr.size() + " online + " + offlineArr.size() + " offline accounts to Rust");
