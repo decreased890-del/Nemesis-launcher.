@@ -180,7 +180,7 @@
                 android:value="This application is intended to run a 3rd-party piece of software which cannot be managed using the activity's saved instance state. This service is used for background persistence of this piece of software."/>
         </service>
 
-        <!-- Embedded Rust Edition (Starling / Horizon engine) -->
+        <!-- Embedded Rust Edition (Starling / Sunrise engine) -->
         <activity
             android:name="io.github.juanluci.starling.GameActivity"
             android:exported="false"
@@ -190,7 +190,7 @@
             android:resizeableActivity="false"
             android:theme="@style/Starling.Game"
             android:configChanges="mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|screenLayout|fontScale|uiMode|orientation|density|screenSize|smallestScreenSize|layoutDirection|colorMode|fontWeightAdjustment|grammaticalGender">
-            <meta-data android:name="android.app.lib_name" android:value="horizon_android" />
+            <meta-data android:name="android.app.lib_name" android:value="sunrise_android" />
             <meta-data android:name="android.app.func_name" android:value="starling_on_create" />
         </activity>
 
@@ -255,5 +255,7 @@
         <package android:name="git.artdeell.mojo.debug"/>
         <package android:name="git.artdeell.mojo.pub"/>
         <package android:name="git.mojo.natives"/>
+        <!-- Sunrise Android (the upstream engine's own app; its worlds import over) -->
+        <package android:name="dev.sunrise.android"/>
     </queries>
 </manifest>

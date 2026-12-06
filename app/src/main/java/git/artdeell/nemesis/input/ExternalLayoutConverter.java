@@ -27,7 +27,7 @@ import git.artdeell.nemesis.Tools;
  * <p>Nemesis only loads its own layout schema, which is why importing an FCL or ZL file used to
  * fail with "import failed". External layouts are translated ahead of time into v9 JSON; the
  * result can then flow through the regular layout loader, the control editor and the Rust
- * horizon-touch.json sync like any native layout.</p>
+ * sunrise-touch.json sync like any native layout.</p>
  *
  * <p>Supported input:</p>
  * <ul>
@@ -261,8 +261,8 @@ public final class ExternalLayoutConverter {
     // ---------------------------------------------------------------------------
 
     /**
-     * Horizon-style key tokens (as written by ZL2 layouts that were imported from or synced
-     * with Starling/Horizon) to GLFW key names. Derived from the reference converter's
+     * Sunrise-style key tokens (as written by ZL2 layouts that were imported from or synced
+     * with Starling/Sunrise) to GLFW key names. Derived from the reference converter's
      * ZL_KEY_ALIASES table. GLFW_KEY_ and MOUSE_ tokens are passed through verbatim; this map
      * only applies to the lowercase token namespace.
      */
@@ -405,8 +405,8 @@ public final class ExternalLayoutConverter {
         zlAlias("key.keyboard.f25", "GLFW_KEY_F25");
     }
 
-    private static void zlAlias(String horizon, String glfw) {
-        ZL_KEY_ALIASES.put(horizon, glfw);
+    private static void zlAlias(String token, String glfw) {
+        ZL_KEY_ALIASES.put(token, glfw);
     }
 
 

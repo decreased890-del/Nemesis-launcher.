@@ -40,7 +40,7 @@ import git.artdeell.nemesis.utils.lifecycle.ContextExecutor;
 /**
  * The step between picking a version and downloading it: every instance is listed with its
  * logo and name, the user ticks one, and the Download button installs the chosen version there.
- * In Rust mode (or for Horizon registry items) the only target is the Rust Edition.
+ * In Rust mode (or for Sunrise registry items) the only target is the Rust Edition.
  */
 public class InstallTargetFragment extends Fragment {
     public static final String TAG = "InstallTargetFragment";
@@ -158,7 +158,7 @@ public class InstallTargetFragment extends Fragment {
     private List<Target> loadTargets(android.content.Context app, android.content.res.Resources res) {
         List<Target> targets = new ArrayList<>();
         boolean rustMode = RustClientManager.isRustMode(app)
-                || mItem.apiSource == Constants.SOURCE_HORIZON;
+                || mItem.apiSource == Constants.SOURCE_SUNRISE;
         if (rustMode) {
             Drawable icon = androidx.core.content.ContextCompat.getDrawable(
                     app, R.drawable.ic_nav_rust);

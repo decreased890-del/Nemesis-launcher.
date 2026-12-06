@@ -63,7 +63,7 @@ public final class RustClientManager {
 
     private static final String[] RUST_SUBFOLDERS = {
             "saves", "backups", "resourcepacks", "datapacks",
-            "shaderpacks", "horizon-mods", "horizon-native-mods",
+            "shaderpacks", "sunrise-mods", "sunrise-native-mods",
             "screenshots", "logs", "crash-reports", "profiles"
     };
 
@@ -109,14 +109,14 @@ public final class RustClientManager {
     }
 
     public static boolean hasEmbeddedLibrary(Context context) {
-        if (findOtaHorizonLib(context) != null) return true;
+        if (findOtaSunriseLib(context) != null) return true;
         String nativeDir = context.getApplicationInfo().nativeLibraryDir;
         if (nativeDir == null) return false;
-        return new File(nativeDir, "libhorizon_android.so").isFile();
+        return new File(nativeDir, "libsunrise_android.so").isFile();
     }
 
     public static boolean isResourcesPrepared(Context context) {
-        return new File(context.getFilesDir(), "resources/horizon-resources.json").isFile();
+        return new File(context.getFilesDir(), "resources/sunrise-resources.json").isFile();
     }
 
     public static boolean isPreparing() {
@@ -146,7 +146,7 @@ public final class RustClientManager {
     public static String getInstalledVersion(Context context) {
         String otaVer = context.getSharedPreferences("rust_client", Context.MODE_PRIVATE)
                 .getString("ota_version", null);
-        if (otaVer != null && !otaVer.isEmpty() && findOtaHorizonLib(context) != null) {
+        if (otaVer != null && !otaVer.isEmpty() && findOtaSunriseLib(context) != null) {
             return "OTA (" + otaVer + ")";
         }
         return isInstalled(context) ? ("Built-in (" + BuildConfig.VERSION_NAME + ")") : null;
@@ -226,12 +226,12 @@ public final class RustClientManager {
 
     public static String portJavaMod(Context context, File jarFile) throws java.io.IOException {
         if (!sPortNativeLoaded) {
-            File otaLib = findOtaHorizonLib(context);
+            File otaLib = findOtaSunriseLib(context);
             try {
                 if (otaLib != null && otaLib.isFile()) {
                     System.load(otaLib.getAbsolutePath());
                 } else {
-                    System.loadLibrary("horizon");
+                    System.loadLibrary("sunrise_android");
                 }
                 sPortNativeLoaded = true;
             } catch (Throwable t) {
@@ -326,9 +326,9 @@ public final class RustClientManager {
     }
 
     @Nullable
-    public static File findOtaHorizonLib(Context context) {
+    public static File findOtaSunriseLib(Context context) {
         String abi = primaryAbi();
-        File f = new File(context.getFilesDir(), "rust-ota/" + abi + "/libhorizon_android.so");
+        File f = new File(context.getFilesDir(), "rust-ota/" + abi + "/libsunrise_android.so");
         return f.isFile() && f.length() > 1024 * 1024 ? f : null;
     }
 

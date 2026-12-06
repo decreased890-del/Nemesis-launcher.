@@ -17,11 +17,11 @@ public class SettingsNetworkFragment extends SettingsBaseGlassFragment {
                     LauncherPreferences.PREF_VERIFY_MANIFEST = v;
                     LauncherPreferences.DEFAULT_PREF.edit().putBoolean("verifyManifest", v).apply();
                 });
-        addSwitch(root, "Force Modrinth + Horizon Rust Catalog",
-                "Combine Horizon native catalog with Modrinth mods in Rust Discover.",
+        addSwitch(root, "Force Modrinth + Sunrise Rust Catalog",
+                "Combine Sunrise native catalog with Modrinth mods in Rust Discover.",
                 LauncherPreferences.DEFAULT_PREF.getBoolean("rustCombinedCatalog", true),
                 v -> LauncherPreferences.DEFAULT_PREF.edit().putBoolean("rustCombinedCatalog", v).apply());
-        addInfoRow(root, "Mod Repositories", "Modrinth · CurseForge · Horizon");
+        addInfoRow(root, "Mod Repositories", "Modrinth · CurseForge · Sunrise");
         addInfoRow(root, "Skin & Cape Services", "Microsoft · Ely.by · KLauncher");
     }
 }

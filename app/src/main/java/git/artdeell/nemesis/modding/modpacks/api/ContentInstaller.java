@@ -73,7 +73,7 @@ public class ContentInstaller {
         ProgressLayout.setTitle(ProgressLayout.INSTALL_MODPACK, detail.title);
         NemesisApplication.sExecutorService.execute(() -> {
             try {
-                if (detail.apiSource == Constants.SOURCE_HORIZON || RustClientManager.isRustMode(context)) {
+                if (detail.apiSource == Constants.SOURCE_SUNRISE || RustClientManager.isRustMode(context)) {
                     String importedName = installIntoRust(context, detail, versionIndex);
                     ContextExecutor.executeActivity(activity -> Toast.makeText(activity,
                             activity.getString(R.string.rust_handing_to_client, importedName),
@@ -138,13 +138,13 @@ public class ContentInstaller {
         }
 
         if (detail.contentType == SearchFilters.CONTENT_MOD
-                && detail.apiSource != Constants.SOURCE_HORIZON
+                && detail.apiSource != Constants.SOURCE_SUNRISE
                 && fileName.toLowerCase(java.util.Locale.ROOT).endsWith(".jar")) {
             File tmpJar = new File(new File(Tools.DIR_CACHE, "rust-port"), fileName);
             try {
                 download(url, hash, tmpJar, buffer);
                 String modId = RustClientManager.portJavaMod(context, tmpJar);
-                return "horizon-mods/" + modId;
+                return "sunrise-mods/" + modId;
             } finally {
                 //noinspection ResultOfMethodCallIgnored
                 tmpJar.delete();
@@ -157,14 +157,14 @@ public class ContentInstaller {
         } else if (detail.contentType == SearchFilters.CONTENT_SHADER) {
             subDir = DIR_SHADERPACKS;
         } else if ("Native Mod".equals(detail.loader) || fileName.endsWith(".hnmod")) {
-            subDir = "horizon-native-mods";
+            subDir = "sunrise-native-mods";
         } else {
-            subDir = "horizon-mods";
+            subDir = "sunrise-mods";
         }
 
         File destination = new File(new File(gameDir, subDir), fileName);
         FileUtils.ensureParentDirectory(destination);
-        if (detail.apiSource == Constants.SOURCE_HORIZON) {
+        if (detail.apiSource == Constants.SOURCE_SUNRISE) {
             DownloadUtils.downloadFileMonitored(url, destination, buffer,
                     new DownloaderProgressWrapper(R.string.content_download_downloading,
                             ProgressLayout.INSTALL_MODPACK));
@@ -202,7 +202,7 @@ public class ContentInstaller {
     public static String installIntoTarget(android.content.Context context,
                                            @androidx.annotation.Nullable Instance targetInstance,
                                            ModDetail detail, int versionIndex) throws IOException {
-        if (targetInstance == null || detail.apiSource == Constants.SOURCE_HORIZON) {
+        if (targetInstance == null || detail.apiSource == Constants.SOURCE_SUNRISE) {
             return installIntoRust(context, detail, versionIndex);
         }
         if (detail.versionUrls == null || detail.versionUrls.length == 0) {

@@ -30,14 +30,16 @@ import git.artdeell.nemesis.modding.modpacks.models.SearchFilters;
 import git.artdeell.nemesis.modding.modpacks.models.SearchResult;
 
 /**
- * Queries Starling / Horizon's official Rust mod registry
- * ({@code https://horizon-rust.github.io/horizon-mods/index.json}) for Rust mods,
- * native mods, and shaders.
+ * Queries the Rust mod registry for Rust mods, native mods, and shaders.
+ *
+ * <p>Note: this reads the legacy unsigned {@code index.json}. The registry stopped serving it on
+ * 2026-11-26 in favour of Sunrise's signed v2 index (see sunrise-client's
+ * {@code ha_launcher/browser/sunrise.rs}); until this catalog speaks v2 (and its minisign
+ * signature), the Rust mod browser may fail to load. Kept as-is deliberately.
  */
 public class RustModCatalogApi implements ModpackApi {
     private static final String TAG = "RustModCatalogApi";
-    // The registry publishes index.json to Pages (via horizon-rust/horizon-mods); the raw
-    // branch file and the jsDelivr CDN of the same default branch back it up when Pages is down.
+    // Legacy unsigned index.json locations (see the class javadoc).
     private static final String[] INDEX_URLS = {
             "https://horizon-rust.github.io/horizon-mods/index.json",
             "https://raw.githubusercontent.com/horizon-rust/horizon-mods/main/index.json",
@@ -132,10 +134,10 @@ public class RustModCatalogApi implements ModpackApi {
                     }
                     break;
                 }
-                Log.w(TAG, "Horizon registry answered HTTP " + code + " for " + candidateUrl);
+                Log.w(TAG, "Rust registry answered HTTP " + code + " for " + candidateUrl);
                 lastError = new IOException("HTTP " + code + " from " + candidateUrl);
             } catch (IOException e) {
-                Log.w(TAG, "Horizon registry unreachable at " + candidateUrl, e);
+                Log.w(TAG, "Rust registry unreachable at " + candidateUrl, e);
                 lastError = e;
             } finally {
                 if (conn != null) conn.disconnect();
@@ -144,7 +146,7 @@ public class RustModCatalogApi implements ModpackApi {
         if (body == null) {
             // A stale cache is better than no list at all; only a cold start surfaces the error
             if (sCache != null) return sCache;
-            throw new IOException("Could not load the Horizon mod registry", lastError);
+            throw new IOException("Could not load the Rust mod registry", lastError);
         }
         List<CachedProject> parsed = parseIndex(body);
         sCache = parsed;
@@ -250,7 +252,7 @@ public class RustModCatalogApi implements ModpackApi {
             }
             return list;
         } catch (Exception e) {
-            throw new IOException("Failed to parse Horizon mod registry", e);
+            throw new IOException("Failed to parse the Rust mod registry", e);
         }
     }
 
@@ -267,7 +269,7 @@ public class RustModCatalogApi implements ModpackApi {
     @Override
     public SearchResult searchMod(SearchFilters searchFilters, SearchResult previousPageResult) {
         if (previousPageResult != null) {
-            // All Horizon registry results fit in a single page; return empty so paging finishes cleanly.
+            // All Rust registry results fit in a single page; return empty so paging finishes cleanly.
             SearchResult end = new SearchResult();
             end.results = new ModItem[0];
             end.totalResultCount = previousPageResult.totalResultCount;
@@ -315,7 +317,7 @@ public class RustModCatalogApi implements ModpackApi {
             ModItem[] items = new ModItem[matched.size()];
             for (int i = 0; i < matched.size(); i++) {
                 CachedProject p = matched.get(i);
-                ModItem item = new ModItem(Constants.SOURCE_HORIZON, false, p.id, p.name, p.summary, p.icon);
+                ModItem item = new ModItem(Constants.SOURCE_SUNRISE, false, p.id, p.name, p.summary, p.icon);
                 item.author = p.authors;
                 item.downloads = p.downloads;
                 item.loader = p.kind != null && p.kind.toLowerCase(Locale.ROOT).contains("native")
@@ -329,7 +331,7 @@ public class RustModCatalogApi implements ModpackApi {
             res.totalResultCount = items.length;
             return res;
         } catch (IOException e) {
-            Log.w(TAG, "Failed to query Horizon registry", e);
+            Log.w(TAG, "Failed to query the Rust registry", e);
             return null;
         }
     }
@@ -414,7 +416,7 @@ public class RustModCatalogApi implements ModpackApi {
                 sizes[i] = v.size;
                 downloads[i] = found.downloads;
             }
-            ModItem copy = new ModItem(Constants.SOURCE_HORIZON, false, found.id, found.name,
+            ModItem copy = new ModItem(Constants.SOURCE_SUNRISE, false, found.id, found.name,
                     found.description, found.icon);
             copy.author = found.authors;
             copy.downloads = found.downloads;

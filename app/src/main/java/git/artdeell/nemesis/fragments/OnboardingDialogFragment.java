@@ -134,7 +134,7 @@ public class OnboardingDialogFragment extends DialogFragment {
                 + "• Game Ownership & Licenses: You are responsible for complying with the Minecraft EULA and "
                 + "applicable server rules when connecting to multiplayer servers.\n"
                 + "• Open-Source Components: Nemesis integrates open-source Java/Android launcher components "
-                + "and the Starling / Horizon Rust engine."));
+                + "and the Starling / Sunrise Rust engine."));
 
         view.findViewById(R.id.onboarding_read_online).setOnClickListener(v -> showPolicy(
                 getString(R.string.onboarding_online_title),

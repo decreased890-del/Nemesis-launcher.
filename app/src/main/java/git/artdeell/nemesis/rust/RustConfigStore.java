@@ -25,7 +25,7 @@ import git.artdeell.nemesis.utils.FileUtils;
 
 /**
  * Reads and writes Starling/Rust's native configuration files ({@code android-launcher.json},
- * {@code options.txt}, {@code horizon-graphics.txt}, and {@code horizon-touch.json}) cleanly
+ * {@code options.txt}, {@code sunrise-graphics.txt}, and {@code sunrise-touch.json}) cleanly
  * across both private app storage and shared {@code /sdcard/Rust} storage.
  */
 public final class RustConfigStore {
@@ -362,7 +362,7 @@ public final class RustConfigStore {
         tmp.renameTo(target);
     }
 
-    // ---- options.txt & horizon-graphics.txt ----
+    // ---- options.txt & sunrise-graphics.txt ----
 
     public String getOption(String key, String def) {
         return readKvFile("options.txt").getOrDefault(key, def);
@@ -389,11 +389,11 @@ public final class RustConfigStore {
     }
 
     public String getGraphicsValue(String key, String def) {
-        return readKvFile("horizon-graphics.txt").getOrDefault(key, def);
+        return readKvFile("sunrise-graphics.txt").getOrDefault(key, def);
     }
 
     public void setGraphicsValue(String key, String value) {
-        writeKvFile("horizon-graphics.txt", key, value);
+        writeKvFile("sunrise-graphics.txt", key, value);
     }
 
     private Map<String, String> readKvFile(String name) {
@@ -441,11 +441,11 @@ public final class RustConfigStore {
         return map;
     }
 
-    // ---- horizon-touch.json ----
+    // ---- sunrise-touch.json ----
 
     private JSONObject readTouchJson() {
         for (File dir : activeGameDirs()) {
-            File f = new File(dir, "horizon-touch.json");
+            File f = new File(dir, "sunrise-touch.json");
             if (f.isFile()) {
                 try {
                     return new JSONObject(readUtf8(f));
@@ -465,7 +465,7 @@ public final class RustConfigStore {
                 //noinspection ResultOfMethodCallIgnored
                 dir.mkdirs();
             }
-            File f = new File(dir, "horizon-touch.json");
+            File f = new File(dir, "sunrise-touch.json");
             JSONObject obj = new JSONObject();
             if (f.isFile()) {
                 try {
@@ -476,7 +476,7 @@ public final class RustConfigStore {
                 mutator.apply(obj);
                 atomicWrite(f, obj.toString(2).getBytes(StandardCharsets.UTF_8));
             } catch (Throwable t) {
-                Log.w(TAG, "Failed updating horizon-touch.json", t);
+                Log.w(TAG, "Failed updating sunrise-touch.json", t);
             }
         }
     }

@@ -36,7 +36,7 @@
     <string name="rust_home_title">Rust Edition</string>
     <string name="rust_home_subtitle_installed">Rust client v%1$s installed</string>
     <string name="rust_home_subtitle_missing">Not installed — tap Play to install</string>
-    <string name="rust_home_engine">Horizon Rust Engine</string>
+    <string name="rust_home_engine">Sunrise Rust Engine</string>
     <string name="rust_home_chip_engine">Rust</string>
     <string name="rust_status_checking">Checking Rust and launcher versions…</string>
     <string name="rust_status_summary">Installed Rust: %1$s  •  Latest: %2$s\nLauncher: %3$s</string>
@@ -665,7 +665,7 @@
     <string name="search_modpack_download_error">Failed to download modpack metadata</string>
     <string name="search_content_no_result">No results found</string>
     <string name="search_content_error">Failed to load the results</string>
-    <string name="search_content_error_rust">Could not reach the Horizon registry — check your connection and try again</string>
+    <string name="search_content_error_rust">Could not reach the Sunrise registry — check your connection and try again</string>
     <string name="search_content_download_error">Failed to download the project details</string>
     <string name="content_download_downloading">Downloading (%.2f MB / %.2f MB)</string>
     <string name="content_install_download_failed">Failed to download the file</string>
@@ -1113,7 +1113,7 @@
     <string name="ui_accounts_title">Accounts</string>
     <string name="rust_requires_android_8">Rust Edition requires Android 8.0 (API 26) or newer.</string>
     <string name="rust_settings_heading">Rust Edition (Built-in)</string>
-    <string name="rust_settings_description">Runs Minecraft directly inside Nemesis Launcher using the built-in Horizon Rust engine. No separate Rust APK is needed.</string>
+    <string name="rust_settings_description">Runs Minecraft directly inside Nemesis Launcher using the built-in Sunrise Rust engine. No separate Rust APK is needed.</string>
     <string name="rust_sync_controls_title">Use Java launcher controls</string>
     <string name="rust_sync_controls_summary">Automatically converts your active Nemesis custom control layout for Rust Edition on launch.</string>
     <string name="rust_sync_controls_now">Sync Controls Now</string>
@@ -1197,7 +1197,7 @@
     <!-- Install target picker -->
     <string name="install_target_title">Select Instance</string>
     <string name="install_target_rust_name">Rust Edition</string>
-    <string name="install_target_rust_meta">Horizon 1.21.11 · Rust</string>
+    <string name="install_target_rust_meta">Sunrise 1.21.11 · Rust</string>
     <string name="install_target_empty">No instances yet. Create one from the Instances tab first.</string>
     <string name="install_target_download">Download</string>
     <string name="install_target_download_toast">Downloading %1$s…</string>
@@ -1251,6 +1251,6 @@
     <string name="ely_totp_required">Two-factor authentication is active on this account. Enter your 6-digit code.</string>
     <string name="ely_error_generic">Failed to authenticate with Ely.by.</string>
 
-    <!-- Discover Rust / Horizon -->
-    <string name="search_mod_chip_horizon">Horizon</string>
+    <!-- Discover Rust / Sunrise -->
+    <string name="search_mod_chip_horizon">Sunrise</string>
 </resources>

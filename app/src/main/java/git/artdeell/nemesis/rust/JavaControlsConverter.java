@@ -33,7 +33,7 @@ import git.artdeell.nemesis.prefs.LauncherPreferences;
 /**
  * Converts Nemesis Java launcher touch control layouts ({@code default.json} or the user's
  * selected custom layout in {@link LauncherPreferences#PREF_DEFAULTCTRL_PATH}) into Starling's
- * {@code horizon-touch.json} so Rust Edition stays 1:1 aligned with Java launcher controls.
+ * {@code sunrise-touch.json} so Rust Edition stays 1:1 aligned with Java launcher controls.
  */
 public final class JavaControlsConverter {
     private static final String TAG = "JavaControlsConverter";
@@ -66,7 +66,7 @@ public final class JavaControlsConverter {
                 .edit().putBoolean(KEY_SYNC_JAVA_CONTROLS, enabled).apply();
     }
 
-    /** Synchronizes the active Java control layout into Rust's {@code horizon-touch.json} if enabled. */
+    /** Synchronizes the active Java control layout into Rust's {@code sunrise-touch.json} if enabled. */
     public static boolean syncIfEnabled(Context context) {
         if (!isSyncEnabled(context)) return false;
         return syncNow(context);
@@ -224,14 +224,14 @@ public final class JavaControlsConverter {
 
             byte[] jsonBytes = root.toString(2).getBytes(StandardCharsets.UTF_8);
             boolean wrote = false;
-            wrote |= writeTarget(new File(context.getFilesDir(), "horizon-touch.json"), jsonBytes);
+            wrote |= writeTarget(new File(context.getFilesDir(), "sunrise-touch.json"), jsonBytes);
 
             File shared = sharedRustFolder(context);
             if (shared != null) {
-                wrote |= writeTarget(new File(shared, "horizon-touch.json"), jsonBytes);
+                wrote |= writeTarget(new File(shared, "sunrise-touch.json"), jsonBytes);
                 File activeDir = store.activeGameDir();
                 if (!activeDir.equals(shared) && !activeDir.equals(context.getFilesDir())) {
-                    wrote |= writeTarget(new File(activeDir, "horizon-touch.json"), jsonBytes);
+                    wrote |= writeTarget(new File(activeDir, "sunrise-touch.json"), jsonBytes);
                 }
             }
             return wrote ? (customButtons.length() + (joystick != null ? 1 : 0)) : 0;
@@ -386,7 +386,8 @@ public final class JavaControlsConverter {
             float roundness = data.cornerRadius > 0 ? clamp(data.cornerRadius, 0f, 50f) : 0.0f;
 
             boolean isMenuBtn = tokens.contains("key.keyboard.escape")
-                    || tokens.contains("horizon.toggle.controls")
+                    || tokens.contains("sunrise.toggle.controls")
+                    || tokens.contains("horizon.toggle.controls") // legacy key, pre-rename layouts
                     || tokens.contains("mouse.virtual.toggle")
                     || tokens.contains("mouse.keyboard")
                     || tokens.contains("key.keyboard.e")
@@ -454,7 +455,7 @@ public final class JavaControlsConverter {
             case ControlData.SPECIALBTN_KEYBOARDPAN:
                 return "mouse.keyboard";
             case ControlData.SPECIALBTN_TOGGLECTRL:
-                return "horizon.toggle.controls";
+                return "sunrise.toggle.controls";
             case ControlData.SPECIALBTN_MENU:
                 return "key.keyboard.escape";
             case ControlData.SPECIALBTN_MOUSEPRI:

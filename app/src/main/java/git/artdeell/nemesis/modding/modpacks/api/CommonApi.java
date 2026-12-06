@@ -28,7 +28,7 @@ public class CommonApi implements ModpackApi {
 
     private final ModpackApi mCurseforgeApi;
     private final ModpackApi mModrinthApi;
-    private final ModpackApi mHorizonApi;
+    private final ModpackApi mSunriseApi;
     private final ModpackApi[] mModpackApis;
 
     public static final byte PACK_MODRINTH = 1;
@@ -37,7 +37,7 @@ public class CommonApi implements ModpackApi {
 
     public CommonApi(String curseforgeApiKey) {
         mModrinthApi = new ModrinthApi();
-        mHorizonApi = new RustModCatalogApi();
+        mSunriseApi = new RustModCatalogApi();
         if ("DUMMY".equals(curseforgeApiKey)) {
             mCurseforgeApi = null;
             mModpackApis = new ModpackApi[]{mModrinthApi};
@@ -58,11 +58,11 @@ public class CommonApi implements ModpackApi {
         if (searchFilters.rustMode) {
             if (searchFilters.contentType == SearchFilters.CONTENT_MOD
                     || searchFilters.contentType == SearchFilters.CONTENT_SHADER) {
-                apis = new ModpackApi[]{mHorizonApi};
+                apis = new ModpackApi[]{mSunriseApi};
             } else if (searchFilters.contentType == SearchFilters.CONTENT_RESOURCEPACK) {
                 apis = new ModpackApi[]{mModrinthApi};
             } else {
-                apis = new ModpackApi[]{mHorizonApi};
+                apis = new ModpackApi[]{mSunriseApi};
             }
         } else {
             apis = mModpackApis;
@@ -168,8 +168,8 @@ public class CommonApi implements ModpackApi {
             case Constants.SOURCE_CURSEFORGE:
                 if (mCurseforgeApi == null) return null;
                 else return mCurseforgeApi;
-            case Constants.SOURCE_HORIZON:
-                return mHorizonApi;
+            case Constants.SOURCE_SUNRISE:
+                return mSunriseApi;
             default:
                 throw new UnsupportedOperationException("Unknown API source: " + apiSource);
         }

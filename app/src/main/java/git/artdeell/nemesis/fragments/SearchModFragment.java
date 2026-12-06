@@ -230,7 +230,7 @@ public class SearchModFragment extends Fragment implements ModItemAdapter.Search
         mChipAll.setOnClickListener(v -> selectSource(ModItemAdapter.SOURCE_ALL));
         mChipModrinth.setOnClickListener(v -> selectSource(Constants.SOURCE_MODRINTH));
         mChipCurseforge.setOnClickListener(v -> selectSource(
-                mSearchFilters.rustMode ? Constants.SOURCE_HORIZON : Constants.SOURCE_CURSEFORGE));
+                mSearchFilters.rustMode ? Constants.SOURCE_SUNRISE : Constants.SOURCE_CURSEFORGE));
         selectSource(ModItemAdapter.SOURCE_ALL);
 
         mVersionDropdown = view.findViewById(R.id.search_mod_dropdown_version);
@@ -323,7 +323,7 @@ public class SearchModFragment extends Fragment implements ModItemAdapter.Search
             if (TAB_TYPES[i] == contentType) hint = TAB_HINTS[i];
         }
         mSearchEditText.setHint(hint);
-        boolean rustHorizonOnly = mSearchFilters.rustMode
+        boolean rustSunriseOnly = mSearchFilters.rustMode
                 && (mSearchFilters.contentType == SearchFilters.CONTENT_MOD
                         || mSearchFilters.contentType == SearchFilters.CONTENT_SHADER
                         || mSearchFilters.contentType == SearchFilters.CONTENT_RESOURCEPACK);
@@ -331,10 +331,10 @@ public class SearchModFragment extends Fragment implements ModItemAdapter.Search
             ((TextView) mChipCurseforge).setText(
                     mSearchFilters.rustMode ? R.string.search_mod_chip_horizon : R.string.ui_chip_curseforge);
         }
-        mChipAll.setVisibility(rustHorizonOnly ? View.GONE : View.VISIBLE);
-        mChipModrinth.setVisibility(rustHorizonOnly ? View.GONE : View.VISIBLE);
-        mChipCurseforge.setVisibility(rustHorizonOnly ? View.GONE : View.VISIBLE);
-        if (rustHorizonOnly) {
+        mChipAll.setVisibility(rustSunriseOnly ? View.GONE : View.VISIBLE);
+        mChipModrinth.setVisibility(rustSunriseOnly ? View.GONE : View.VISIBLE);
+        mChipCurseforge.setVisibility(rustSunriseOnly ? View.GONE : View.VISIBLE);
+        if (rustSunriseOnly) {
             mSource = ModItemAdapter.SOURCE_ALL;
             mModItemAdapter.setSourceFilter(ModItemAdapter.SOURCE_ALL);
         }

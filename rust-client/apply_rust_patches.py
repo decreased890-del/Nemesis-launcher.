@@ -9,6 +9,7 @@ Android client (`com.nemesis.rust`) with:
 """
 
 import argparse
+import re
 import shutil
 from pathlib import Path
 
@@ -40,15 +41,14 @@ def patch_build_apk(root: Path, version_name: str, version_code: int) -> None:
     )
     replace_exact(
         p,
-        'VERSION_NAME = "0.9.0"\n'
-        'VERSION_CODE = 14',
+        re.search(r'VERSION_NAME = "[^"]+"\nVERSION_CODE = \d+', p.read_text(encoding="utf-8")).group(0),
         f'VERSION_NAME = "{version_name}"\n'
         f'VERSION_CODE = {version_code}',
     )
     replace_exact(
         p,
-        'apk = out / f"starling{\'-\' + variant if variant else \'\'}-{VERSION_NAME}-{args.abi}.apk"',
-        'apk = out / f"rust{\'-\' + variant if variant else \'\'}-{VERSION_NAME}-{args.abi}.apk"',
+        'apk = out / f"starling{kind}-{VERSION_NAME}-{args.abi}.apk"',
+        'apk = out / f"rust{kind}-{VERSION_NAME}-{args.abi}.apk"',
     )
     replace_exact(
         p,
@@ -138,7 +138,7 @@ def patch_branding(root: Path) -> None:
 
 
 def patch_updates(root: Path) -> None:
-    releases_rs = root / "crates/horizon-client/src/starling_releases.rs"
+    releases_rs = root / "crates/sunrise-client/src/starling_releases.rs"
     replace_exact(
         releases_rs,
         'pub const REPOSITORIES: [&str; 2] = ["starling-client/starling", "JuanLuci/starling"];\n\n'
@@ -165,7 +165,7 @@ def patch_updates(root: Path) -> None:
         '        return None;\n'
         '    }\n'
         '    let version = tag.trim_start_matches(\'v\');\n'
-        '    let name = format!("starling-{version}-{abi}.apk");\n'
+        '    let name = format!("{APK_PREFIX}-{version}-{abi}.apk");\n'
         '    let apk = latest["assets"]\n'
         '        .as_array()?\n'
         '        .iter()\n'
@@ -187,7 +187,7 @@ def patch_updates(root: Path) -> None:
     )
     replace_all(releases_rs, 'starling-0.3.0-', 'rust-0.3.0-')
 
-    offer_rs = root / "crates/horizon-client/src/game/starling/update_offer.rs"
+    offer_rs = root / "crates/sunrise-client-gameplay/src/game/starling/update_offer.rs"
     replace_exact(
         offer_rs,
         'fn check(current: &str) -> Result<Option<Release>, String> {\n'
@@ -233,8 +233,10 @@ def patch_updates(root: Path) -> None:
 
 
 def patch_touch_controls(root: Path) -> None:
-    # 1. Hook `mouse.keyboard` and `horizon.toggle.controls` in mobile_controls/mod.rs & custom.rs.
-    custom_rs = root / "crates/horizon-client-render/src/android_controls/custom.rs"
+    # 1. Hook `mouse.keyboard` and `sunrise.toggle.controls` in mobile_controls/mod.rs & custom.rs.
+    #    (The key was `horizon.toggle.controls` before the Sunrise rename; older synced
+    #    layouts keep working because every check accepts both spellings.)
+    custom_rs = root / "crates/sunrise-client-render/src/android_controls/custom.rs"
     replace_exact(
         custom_rs,
         '                    | "mouse.look"\n'
@@ -242,6 +244,7 @@ def patch_touch_controls(root: Path) -> None:
         '            )',
         '                    | "mouse.look"\n'
         '                    | "mouse.keyboard"\n'
+        '                    | "sunrise.toggle.controls"\n'
         '                    | "horizon.toggle.controls"\n'
         '            )',
     )
@@ -251,6 +254,7 @@ def patch_touch_controls(root: Path) -> None:
         '        "mouse.keyboard" => "Keyboard".into(),',
         '        "mouse.look" => "Mouse Look".into(),\n'
         '        "mouse.keyboard" => "Keyboard".into(),\n'
+        '        "sunrise.toggle.controls" => "GUI".into(),\n'
         '        "horizon.toggle.controls" => "GUI".into(),',
     )
     replace_exact(
@@ -265,7 +269,7 @@ def patch_touch_controls(root: Path) -> None:
         '        let half = [(p.size * p.width_ratio.clamp(0.25, 4.5)) / self.aspect() / 2.0, p.size / 2.0];',
     )
 
-    mc_rs = root / "crates/horizon-client/src/game/starling/mobile_controls/mod.rs"
+    mc_rs = root / "crates/sunrise-client-gameplay/src/game/starling/mobile_controls/mod.rs"
     replace_exact(
         mc_rs,
         '        if name == "mouse.look" {\n'
@@ -281,10 +285,10 @@ def patch_touch_controls(root: Path) -> None:
         '            }\n'
         '            return;\n'
         '        }\n'
-        '        if name == "horizon.toggle.controls" {\n'
+        '        if name == "sunrise.toggle.controls" || name == "horizon.toggle.controls" {\n'
         '            if down {\n'
-        '                let next = if self.mobile.controls.hud_opacity_scale > 0.5 { 0.0 } else { 1.0 };\n'
-        '                self.mobile.controls.hud_opacity_scale = next;\n'
+        '                let next = if self.client.mobile.controls.hud_opacity_scale > 0.5 { 0.0 } else { 1.0 };\n'
+        '                self.client.mobile.controls.hud_opacity_scale = next;\n'
         '            }\n'
         '            return;\n'
         '        }\n'
@@ -293,14 +297,14 @@ def patch_touch_controls(root: Path) -> None:
 
     # 1b. Raise custom button cap from 32 -> 64 and keep Control::Move / Joystick Active Zone
     #     completely hidden & disabled whenever Move is AlwaysHidden (2) or custom buttons drive HUD.
-    layout_rs = root / "crates/horizon-client-render/src/android_controls/layout.rs"
+    layout_rs = root / "crates/sunrise-client-render/src/android_controls/layout.rs"
     replace_exact(
         layout_rs,
         '        self.custom_buttons.truncate(32);',
         '        self.custom_buttons.truncate(64);',
     )
 
-    editor_rs = root / "crates/horizon-client-render/src/android_controls/editor.rs"
+    editor_rs = root / "crates/sunrise-client-render/src/android_controls/editor.rs"
     replace_exact(
         editor_rs,
         '        let is_default = self.settings.is_default_preset();\n'
@@ -330,14 +334,14 @@ def patch_touch_controls(root: Path) -> None:
         '            },',
     )
 
-    ctrl_ui_rs = root / "crates/horizon-client/src/android_control_ui.rs"
+    ctrl_ui_rs = root / "crates/sunrise-client/src/android_control_ui.rs"
     replace_exact(
         ctrl_ui_rs,
         '    if tc.editor.is_some() || tc.hud_opacity_scale <= 0.001 {\n'
         '        return;\n'
         '    }',
         '    let has_always_toggle = tc.settings.custom_buttons.iter().any(|c| {\n'
-        '        c.key == "horizon.toggle.controls" || c.key == "mouse.virtual.toggle"\n'
+        '        c.key == "sunrise.toggle.controls" || c.key == "horizon.toggle.controls" || c.key == "mouse.virtual.toggle"\n'
         '    });\n'
         '    if tc.editor.is_some() || (tc.hud_opacity_scale <= 0.001 && !has_always_toggle) {\n'
         '        return;\n'
@@ -348,7 +352,7 @@ def patch_touch_controls(root: Path) -> None:
         '        let [rx, ry, rw, rh] = [nx * w, ny * h, nw * w, nh * h];\n'
         '        let alpha = (p.opacity.clamp(0.0, 1.0) * hud_scale).clamp(0.0, 1.0);',
         '        let [rx, ry, rw, rh] = [nx * w, ny * h, nw * w, nh * h];\n'
-        '        let keep_visible = custom.key == "horizon.toggle.controls" || custom.key == "mouse.virtual.toggle";\n'
+        '        let keep_visible = custom.key == "sunrise.toggle.controls" || custom.key == "horizon.toggle.controls" || custom.key == "mouse.virtual.toggle";\n'
         '        let btn_hud_scale = if keep_visible { 1.0 } else { hud_scale };\n'
         '        let alpha = (p.opacity.clamp(0.0, 1.0) * btn_hud_scale).clamp(0.0, 1.0);',
     )
@@ -383,7 +387,7 @@ def patch_touch_controls(root: Path) -> None:
     )
 
     # 2. Replace GoyControl default layout with Java-launcher-style layout and make fresh installs use it.
-    layout_rs = root / "crates/horizon-client-render/src/android_controls/layout.rs"
+    layout_rs = root / "crates/sunrise-client-render/src/android_controls/layout.rs"
     replace_exact(
         layout_rs,
         '    /// Protected factory Default layout for GoyControl.\n'
@@ -530,32 +534,35 @@ def patch_touch_controls(root: Path) -> None:
     # 3. Never render or enable the virtual mouse cursor during 3D gameplay (!pad_in_menu()).
     replace_exact(
         mc_rs,
-        '        if self.mobile.ui.virtual_mouse {\n'
+        '        if self.client.mobile.ui.virtual_mouse {\n'
         '            let [x, y] = self.interface_origin();',
-        '        if self.mobile.ui.virtual_mouse && self.pad_in_menu() {\n'
+        '        if self.client.mobile.ui.virtual_mouse && self.pad_in_menu() {\n'
         '            let [x, y] = self.interface_origin();',
     )
     replace_exact(
         mc_rs,
         '                } else {\n'
-        '                    self.mobile.ui.goy_in_game_mouse ^= true;\n'
-        '                    self.mobile.ui.menu_direct_pointer = !self.mobile.ui.goy_in_game_mouse;\n'
+        '                    self.client.mobile.ui.goy_in_game_mouse ^= true;\n'
+        '                    self.client.mobile.ui.menu_direct_pointer =\n'
+        '                        !self.client.mobile.ui.goy_in_game_mouse;\n'
         '                }',
         '                } else {\n'
-        '                    self.mobile.ui.goy_in_game_mouse = false;\n'
-        '                    self.mobile.ui.menu_direct_pointer = true;\n'
+        '                    self.client.mobile.ui.goy_in_game_mouse = false;\n'
+        '                    self.client.mobile.ui.menu_direct_pointer = true;\n'
         '                }',
     )
     replace_exact(
         mc_rs,
         '    pub(super) fn android_sync_pointer(&mut self) {\n'
-        '        self.mobile.ui.pointer_off = !self.mobile.controls.settings.virtual_mouse_enabled;\n'
+        '        self.client.mobile.ui.pointer_off =\n'
+        '            !self.client.mobile.controls.settings.virtual_mouse_enabled;\n'
         '        let in_menu = self.pad_in_menu();',
         '    pub(super) fn android_sync_pointer(&mut self) {\n'
-        '        self.mobile.ui.pointer_off = !self.mobile.controls.settings.virtual_mouse_enabled;\n'
+        '        self.client.mobile.ui.pointer_off =\n'
+        '            !self.client.mobile.controls.settings.virtual_mouse_enabled;\n'
         '        let in_menu = self.pad_in_menu();\n'
         '        if !in_menu {\n'
-        '            self.mobile.ui.goy_in_game_mouse = false;\n'
+        '            self.client.mobile.ui.goy_in_game_mouse = false;\n'
         '        }',
     )
     replace_exact(
@@ -573,14 +580,14 @@ def patch_touch_controls(root: Path) -> None:
         '        true',
     )
 
-    # 4. Ensure ha_launcher initializes fresh horizon-touch.json with default_goycontrol()
-    launcher_rs = root / "crates/horizon-client/src/ha_launcher/launcher.rs"
+    # 4. Ensure ha_launcher initializes fresh sunrise-touch.json with default_goycontrol()
+    launcher_rs = root / "crates/sunrise-client/src/ha_launcher/launcher.rs"
     replace_exact(
         launcher_rs,
-        '        let touch_file = game_home.join("horizon-touch.json");\n'
+        '        let touch_file = game_home.join("sunrise-touch.json");\n'
         '        if !touch_file.exists() {\n'
         '            let touch = crate::ha_launcher::client::touch::Settings::default_mcpe();',
-        '        let touch_file = game_home.join("horizon-touch.json");\n'
+        '        let touch_file = game_home.join("sunrise-touch.json");\n'
         '        if !touch_file.exists() {\n'
         '            let touch = crate::ha_launcher::client::touch::Settings::default_goycontrol();',
     )
@@ -589,37 +596,20 @@ def patch_touch_controls(root: Path) -> None:
 def patch_direct_game_mode(root: Path) -> None:
     # 1. When embedded inside Nemesis Launcher (NEMESIS_DIRECT_GAME=1), ha_launcher::start()
     #    always enters Start::Game(instance) directly instead of opening Starling's launcher UI.
-    ha_mod = root / "crates/horizon-client/src/ha_launcher/mod.rs"
+    ha_mod = root / "crates/sunrise-client/src/ha_launcher/mod.rs"
     replace_exact(
         ha_mod,
-        'pub fn start(private: &Path, home: &Path) -> Start {\n'
-        '    let open = std::fs::remove_file(private.join(OPEN)).is_ok();\n'
-        '    let play = private.join(PLAY).is_file();\n'
-        '    if open {\n'
-        '        acknowledge_play(private);\n'
-        '    }\n'
-        '    let config = catalog::Config::load(home);\n'
-        '    display::migrate_preferences(&config, home);\n'
-        '    if !open\n'
-        '        && (play || config.open_directly || config.onboarding == catalog::OnboardingState::Chosen)\n'
-        '    {\n'
+        '    let owner = crate::accounts::has_owner_in(&private.join("accounts"));\n'
+        '    if !open && owner && (play || config.open_directly) {\n'
         '        let instance = config.profile_home(home);\n'
         '        let _ = std::fs::create_dir_all(&instance);\n'
         '        return Start::Game(instance);\n'
         '    }\n'
         '    Start::Launcher\n'
         '}',
-        'pub fn start(private: &Path, home: &Path) -> Start {\n'
-        '    let open = std::fs::remove_file(private.join(OPEN)).is_ok();\n'
-        '    let play = private.join(PLAY).is_file();\n'
-        '    if open {\n'
-        '        acknowledge_play(private);\n'
-        '    }\n'
-        '    let config = catalog::Config::load(home);\n'
-        '    display::migrate_preferences(&config, home);\n'
+        '    let owner = crate::accounts::has_owner_in(&private.join("accounts"));\n'
         '    if std::env::var_os("NEMESIS_DIRECT_GAME").is_some()\n'
-        '        || (!open\n'
-        '            && (play || config.open_directly || config.onboarding == catalog::OnboardingState::Chosen))\n'
+        '        || (!open && owner && (play || config.open_directly))\n'
         '    {\n'
         '        let instance = config.profile_home(home);\n'
         '        let _ = std::fs::create_dir_all(&instance);\n'
@@ -630,7 +620,7 @@ def patch_direct_game_mode(root: Path) -> None:
     )
 
     # 2. Skip Starling's first-run "Launcher vs Game" onboarding card when launched from Nemesis.
-    onboarding_rs = root / "crates/horizon-client/src/game/starling/setup/onboarding.rs"
+    onboarding_rs = root / "crates/sunrise-client-gameplay/src/game/starling/setup/onboarding.rs"
     replace_exact(
         onboarding_rs,
         '    pub(in crate::game) fn for_launch(resources: &Path) -> Self {\n'
@@ -654,18 +644,18 @@ def patch_direct_game_mode(root: Path) -> None:
 
     # 3. When exiting/returning to launcher from the embedded Rust game, finish GameActivity
     #    cleanly back to Nemesis Launcher instead of restarting into Starling Launcher.
-    android_rs = root / "crates/horizon-client/src/android.rs"
+    android_rs = root / "crates/sunrise-client/src/android.rs"
     replace_exact(
         android_rs,
         '    if crate::ha_launcher::launcher_next() {\n'
-        '        let _ = call_restart(&horizon_client::lang::get_or(',
+        '        let _ = call_restart(&sunrise_client::lang::get_or(',
         '    if std::env::var_os("NEMESIS_DIRECT_GAME").is_none() && crate::ha_launcher::launcher_next() {\n'
-        '        let _ = call_restart(&horizon_client::lang::get_or(',
+        '        let _ = call_restart(&sunrise_client::lang::get_or(',
     )
 
     # 4. Hide Starling's built-in touch controls & floating control hub when NEMESIS_DIRECT_GAME=1
     #    while ALWAYS rendering custom_buttons via ui::draw_goy_hud during gameplay & in-world menus!
-    android_controls_rs = root / "crates/horizon-client-render/src/android_controls.rs"
+    android_controls_rs = root / "crates/sunrise-client-render/src/android_controls.rs"
     replace_exact(
         android_controls_rs,
         '    pub fn visible_for_state(&self, c: Control, in_menu: bool) -> bool {\n'
@@ -683,15 +673,15 @@ def patch_direct_game_mode(root: Path) -> None:
         '        }',
     )
 
-    mc_rs = root / "crates/horizon-client/src/game/starling/mobile_controls/mod.rs"
+    mc_rs = root / "crates/sunrise-client-gameplay/src/game/starling/mobile_controls/mod.rs"
     replace_exact(
         mc_rs,
         '            ui::draw_goy_hud(\n'
         '                tc,\n'
         '                b,\n'
-        '                &self.gui.atlas,\n'
+        '                &self.client.gui.atlas,\n'
         '                self.pad_in_menu(),\n'
-        '                self.mobile.ui.virtual_mouse,\n'
+        '                self.client.mobile.ui.virtual_mouse,\n'
         '            );\n'
         '            let insets = self.button_safe_insets(b);\n'
         '            let area = hud_room::HudArea::begin(b, insets);\n'
@@ -700,20 +690,24 @@ def patch_direct_game_mode(root: Path) -> None:
         '                b.scale,\n'
         '                insets,\n'
         '                b.width,\n'
-        '                self.mobile.ui.utility_offset_y,\n'
+        '                self.client.mobile.ui.utility_offset_y,\n'
         '            );\n'
-        '            self.mobile.ui.draw(b, &self.gui.atlas, self.pad_in_menu());\n'
-        '            self.mobile\n'
+        '            self.client\n'
+        '                .mobile\n'
         '                .ui\n'
-        '                .draw_floating_menu(b, &self.gui.atlas, &tc.settings);\n'
+        '                .draw(b, &self.client.gui.atlas, self.pad_in_menu());\n'
+        '            self.client\n'
+        '                .mobile\n'
+        '                .ui\n'
+        '                .draw_floating_menu(b, &self.client.gui.atlas, &tc.settings);\n'
         '            area.finish(b);',
-        '            if self.title.is_none() {\n'
+        '            if self.client.title.0.is_none() {\n'
         '                ui::draw_goy_hud(\n'
         '                    tc,\n'
         '                    b,\n'
-        '                    &self.gui.atlas,\n'
+        '                    &self.client.gui.atlas,\n'
         '                    self.pad_in_menu(),\n'
-        '                    self.mobile.ui.virtual_mouse,\n'
+        '                    self.client.mobile.ui.virtual_mouse,\n'
         '                );\n'
         '            }\n'
         '            if std::env::var_os("NEMESIS_DIRECT_GAME").is_none() {\n'
@@ -724,12 +718,16 @@ def patch_direct_game_mode(root: Path) -> None:
         '                    b.scale,\n'
         '                    insets,\n'
         '                    b.width,\n'
-        '                    self.mobile.ui.utility_offset_y,\n'
+        '                    self.client.mobile.ui.utility_offset_y,\n'
         '                );\n'
-        '                self.mobile.ui.draw(b, &self.gui.atlas, self.pad_in_menu());\n'
-        '                self.mobile\n'
+        '                self.client\n'
+        '                    .mobile\n'
         '                    .ui\n'
-        '                    .draw_floating_menu(b, &self.gui.atlas, &tc.settings);\n'
+        '                    .draw(b, &self.client.gui.atlas, self.pad_in_menu());\n'
+        '                self.client\n'
+        '                    .mobile\n'
+        '                    .ui\n'
+        '                    .draw_floating_menu(b, &self.client.gui.atlas, &tc.settings);\n'
         '                area.finish(b);\n'
         '            }',
     )
@@ -765,7 +763,9 @@ def patch_direct_game_mode(root: Path) -> None:
 def patch_headless_preparer(root: Path) -> None:
     # 0. Prevent multi-JVM OOM/LMKD stalls on 64-bit Android (VanillaBlockLandingOracle & co):
     #    cap exporter JVM heaps on ALL Android targets and run lanes sequentially (jobs=1).
-    prep_java_rs = root / "crates/horizon-prepare/src/java.rs"
+    # Moved upstream into java/starling.rs (a sync seam keeps Sunrise's file pristine);
+    # the 32-bit-only heap cap is still there, so we still cap 64-bit Android heaps too.
+    prep_java_rs = root / "crates/sunrise-prepare/src/java/starling.rs"
     replace_exact(
         prep_java_rs,
         'pub(crate) const SMALL_ANDROID: bool =\n'
@@ -791,7 +791,7 @@ def patch_headless_preparer(root: Path) -> None:
         '    )\n'
         '}\n'
         '\n'
-        'fn small_heap_limit(meminfo: &str) -> u64 {\n'
+        'pub(super) fn small_heap_limit(meminfo: &str) -> u64 {\n'
         '    let total_kib = meminfo.lines().find_map(|line| {\n'
         '        let mut fields = line.split_whitespace();\n'
         '        if fields.next()? != "MemTotal:" {\n'
@@ -826,7 +826,7 @@ def patch_headless_preparer(root: Path) -> None:
         '    )\n'
         '}\n'
         '\n'
-        'fn small_heap_limit(meminfo: &str) -> u64 {\n'
+        'pub(super) fn small_heap_limit(meminfo: &str) -> u64 {\n'
         '    let total_kib = meminfo.lines().find_map(|line| {\n'
         '        let mut fields = line.split_whitespace();\n'
         '        if fields.next()? != "MemTotal:" {\n'
@@ -847,8 +847,8 @@ def patch_headless_preparer(root: Path) -> None:
         '}',
     )
 
-    # 1. Allow platform::library_dir() to work outside NativeActivity using HORIZON_NATIVE_LIB_DIR.
-    platform_rs = root / "crates/horizon-client/src/platform.rs"
+    # 1. Allow platform::library_dir() to work outside NativeActivity using SUNRISE_NATIVE_LIB_DIR.
+    platform_rs = root / "crates/sunrise-client/src/platform.rs"
     replace_exact(
         platform_rs,
         'pub fn library_dir() -> Option<PathBuf> {\n'
@@ -859,7 +859,7 @@ def patch_headless_preparer(root: Path) -> None:
         '        .get()\n'
         '        .and_then(|h| (h.library_dir)())\n'
         '        .or_else(|| {\n'
-        '            std::env::var_os("HORIZON_NATIVE_LIB_DIR")\n'
+        '            std::env::var_os("SUNRISE_NATIVE_LIB_DIR")\n'
         '                .filter(|s| !s.is_empty())\n'
         '                .map(PathBuf::from)\n'
         '        })\n'
@@ -868,7 +868,7 @@ def patch_headless_preparer(root: Path) -> None:
 
     # 2. Allow preparer::unpack_kit() to read prepare-kit.zip from disk when running in RustPrepareService,
     #    track real stage progress via prepare_with_progress(), and replace "Starling" wording.
-    preparer_rs = root / "crates/horizon-client/src/preparer.rs"
+    preparer_rs = root / "crates/sunrise-client/src/preparer.rs"
     replace_exact(
         preparer_rs,
         '    let library = crate::platform::library_dir().ok_or("Starling cannot find its own files.")?;',
@@ -893,8 +893,8 @@ def patch_headless_preparer(root: Path) -> None:
     replace_exact(
         preparer_rs,
         '    *shared() = Stage::Preparing("Starting Java".into());\n'
-        '    let made = horizon_prepare::prepare(\n'
-        '        &horizon_prepare::Options {\n'
+        '    let made = sunrise_prepare::prepare(\n'
+        '        &sunrise_prepare::Options {\n'
         '            root: kit.clone(),\n'
         '            import: true,\n'
         '            minecraft_dir: Some(crate::accounts::files_root()),\n'
@@ -904,14 +904,14 @@ def patch_headless_preparer(root: Path) -> None:
         '            output: None,\n'
         '        },\n'
         '        &|line| {\n'
-        '            log::info!("Horizon: preparing: {line}");\n'
+        '            log::info!("Sunrise: preparing: {line}");\n'
         '            *shared() = Stage::Preparing(line.to_owned());\n'
         '        },\n'
         '    )?;',
         '    PROGRESS_BITS.store(0.0f32.to_bits(), std::sync::atomic::Ordering::Relaxed);\n'
         '    *shared() = Stage::Preparing("Starting Java".into());\n'
-        '    let made = horizon_prepare::prepare_with_progress(\n'
-        '        &horizon_prepare::Options {\n'
+        '    let made = sunrise_prepare::prepare_with_progress(\n'
+        '        &sunrise_prepare::Options {\n'
         '            root: kit.clone(),\n'
         '            import: true,\n'
         '            minecraft_dir: Some(crate::accounts::files_root()),\n'
@@ -921,7 +921,7 @@ def patch_headless_preparer(root: Path) -> None:
         '            output: None,\n'
         '        },\n'
         '        &|line| {\n'
-        '            log::info!("Horizon: preparing: {line}");\n'
+        '            log::info!("Sunrise: preparing: {line}");\n'
         '            *shared() = Stage::Preparing(line.to_owned());\n'
         '        },\n'
         '        &|frac| {\n'
@@ -931,7 +931,7 @@ def patch_headless_preparer(root: Path) -> None:
     )
 
     # 3. Add headless downloader/preparer coordinator + Java mod porting in android.rs + JNI in android_lib.rs.
-    android_rs = root / "crates/horizon-client/src/android.rs"
+    android_rs = root / "crates/sunrise-client/src/android.rs"
     replace_exact(
         android_rs,
         'pub fn open_recovery() {\n'
@@ -965,15 +965,16 @@ def patch_headless_preparer(root: Path) -> None:
         'pub fn start_headless_prepare(private_dir: PathBuf, native_lib_dir: PathBuf, resources_dir: PathBuf) {\n'
         '    let _ = std::fs::create_dir_all(&private_dir);\n'
         '    unsafe {\n'
-        '        std::env::set_var("HORIZON_PRIVATE", &private_dir);\n'
-        '        std::env::set_var("HORIZON_NATIVE_LIB_DIR", &native_lib_dir);\n'
-        '        std::env::set_var("HORIZON_PREPARE_JOBS", "1");\n'
-        '        std::env::set_var("HORIZON_TELEMETRY_URL", "off");\n'
-        '        std::env::set_var("HORIZON_NO_DISCORD", "1");\n'
+        '        std::env::set_var("SUNRISE_HOME", &private_dir);\n'
+        '        std::env::set_var("SUNRISE_PRIVATE", &private_dir);\n'
+        '        std::env::set_var("SUNRISE_NATIVE_LIB_DIR", &native_lib_dir);\n'
+        '        std::env::set_var("SUNRISE_PREPARE_JOBS", "1");\n'
+        '        std::env::set_var("SUNRISE_TELEMETRY_URL", "off");\n'
+        '        std::env::set_var("SUNRISE_NO_DISCORD", "1");\n'
         '    }\n'
         '    logging::set_console(logcat);\n'
         '    HEADLESS_CANCEL.store(false, std::sync::atomic::Ordering::SeqCst);\n'
-        '    if resources_dir.join("horizon-resources.json").is_file() {\n'
+        '    if resources_dir.join("sunrise-resources.json").is_file() {\n'
         '        set_headless_state("done", 100, "Rust game files ready");\n'
         '        return;\n'
         '    }\n'
@@ -1033,7 +1034,7 @@ def patch_headless_preparer(root: Path) -> None:
         '                    std::thread::sleep(std::time::Duration::from_millis(250));\n'
         '                }\n'
         '            }\n'
-        '            if !resources_dir.join("horizon-resources.json").is_file() {\n'
+        '            if !resources_dir.join("sunrise-resources.json").is_file() {\n'
         '                preparer::start(resources_dir.clone());\n'
         '                loop {\n'
         '                    if is_stale() {\n'
@@ -1071,7 +1072,7 @@ def patch_headless_preparer(root: Path) -> None:
         '                            return;\n'
         '                        }\n'
         '                        Stage::Idle => {\n'
-        '                            if resources_dir.join("horizon-resources.json").is_file() {\n'
+        '                            if resources_dir.join("sunrise-resources.json").is_file() {\n'
         '                                break;\n'
         '                            }\n'
         '                            set_headless_state("preparing", 78, "Preparing Rust resources...");\n'
@@ -1103,7 +1104,7 @@ def patch_headless_preparer(root: Path) -> None:
         '}\n'
         '\n'
         'pub fn port_java_mod(jar_path: PathBuf, game_dir: PathBuf) -> Result<(String, String), String> {\n'
-        '    use horizon_port_pack::check::{self, Verdict};\n'
+        '    use sunrise_port_pack::check::{self, Verdict};\n'
         '    fn copy_tree(src: &Path, dst: &Path) -> Result<(), String> {\n'
         '        std::fs::create_dir_all(dst).map_err(|e| format!("{}: {e}", dst.display()))?;\n'
         '        for entry in std::fs::read_dir(src).map_err(|e| format!("{}: {e}", src.display()))? {\n'
@@ -1118,7 +1119,7 @@ def patch_headless_preparer(root: Path) -> None:
         '        }\n'
         '        Ok(())\n'
         '    }\n'
-        '    let staging = game_dir.join("horizon-mods").join(".port-staging");\n'
+        '    let staging = game_dir.join("sunrise-mods").join(".port-staging");\n'
         '    let _ = std::fs::remove_dir_all(&staging);\n'
         '    let check = check::check(&jar_path, &staging)?;\n'
         '    if check.verdict == Verdict::No {\n'
@@ -1126,7 +1127,7 @@ def patch_headless_preparer(root: Path) -> None:
         '        return Err(format!("Not compatible with Rust: {}", check.summary));\n'
         '    }\n'
         '    let mod_id = check.mod_id.clone();\n'
-        '    let target = game_dir.join("horizon-mods").join(&mod_id);\n'
+        '    let target = game_dir.join("sunrise-mods").join(&mod_id);\n'
         '    let _ = std::fs::remove_dir_all(&target);\n'
         '    copy_tree(&staging.join("carry"), &target)?;\n'
         '    let _ = std::fs::remove_dir_all(&staging);\n'
@@ -1135,7 +1136,7 @@ def patch_headless_preparer(root: Path) -> None:
         '}',
     )
 
-    android_lib_rs = root / "crates/horizon-client/src/android_lib.rs"
+    android_lib_rs = root / "crates/sunrise-client/src/android_lib.rs"
     replace_exact(
         android_lib_rs,
         '        Err(error) => {\n'
@@ -1162,7 +1163,7 @@ def patch_headless_preparer(root: Path) -> None:
         '    let Ok(p) = env.get_string(&private_dir) else { return; };\n'
         '    let Ok(l) = env.get_string(&native_lib_dir) else { return; };\n'
         '    let Ok(r) = env.get_string(&resources_dir) else { return; };\n'
-        '    horizon_client::android::start_headless_prepare(\n'
+        '    sunrise_client::android::start_headless_prepare(\n'
         '        String::from(p).into(),\n'
         '        String::from(l).into(),\n'
         '        String::from(r).into(),\n'
@@ -1174,7 +1175,7 @@ def patch_headless_preparer(root: Path) -> None:
         '    env: jni::JNIEnv,\n'
         '    _class: jni::objects::JClass,\n'
         ') -> jni::sys::jstring {\n'
-        '    let status = horizon_client::android::poll_headless_prepare();\n'
+        '    let status = sunrise_client::android::poll_headless_prepare();\n'
         '    env.new_string(status).map_or(std::ptr::null_mut(), |s| s.into_raw())\n'
         '}\n'
         '\n'
@@ -1183,7 +1184,7 @@ def patch_headless_preparer(root: Path) -> None:
         '    _env: jni::JNIEnv,\n'
         '    _class: jni::objects::JClass,\n'
         ') {\n'
-        '    horizon_client::android::cancel_headless_prepare();\n'
+        '    sunrise_client::android::cancel_headless_prepare();\n'
         '}\n'
         '\n'
         '#[unsafe(no_mangle)]\n'
@@ -1199,7 +1200,7 @@ def patch_headless_preparer(root: Path) -> None:
         '    let Ok(dir) = env.get_string(&game_dir) else {\n'
         '        return env.new_string("ERR|Invalid game folder").map_or(std::ptr::null_mut(), |s| s.into_raw());\n'
         '    };\n'
-        '    let msg = match horizon_client::android::port_java_mod(\n'
+        '    let msg = match sunrise_client::android::port_java_mod(\n'
         '        String::from(jar).into(),\n'
         '        String::from(dir).into(),\n'
         '    ) {\n'
@@ -1216,13 +1217,13 @@ def patch_boot_splash(root: Path) -> None:
     if not boot_png.is_file():
         raise RuntimeError(f"Missing boot splash asset: {boot_png}")
 
-    render_src = root / "crates/horizon-client-render/src"
+    render_src = root / "crates/sunrise-client-render/src"
     shutil.copy2(boot_png, render_src / "boot_splash.png")
 
     boot_splash_rs = render_src / "boot_splash.rs"
     boot_splash_rs.write_text(
         '//! Nemesis minimalist boot splash (`boot_splash.png`).\n\n'
-        'pub const SPRITE: &str = "horizon/boot_splash";\n'
+        'pub const SPRITE: &str = "nemesis/boot_splash";\n'
         'pub const BG_HEX: u32 = 0x0A0B0F;\n'
         'const PNG: &[u8] = include_bytes!("boot_splash.png");\n\n'
         'pub fn decoded() -> (u32, u32, Vec<u8>) {\n'
@@ -1264,43 +1265,32 @@ def patch_boot_splash(root: Path) -> None:
         'pub mod boot_splash;\npub mod mark_sprite;',
     )
 
-    hud_rs = render_src / "hud.rs"
+    atlas_rs = render_src / "hud/atlas.rs"
     replace_exact(
-        hud_rs,
+        atlas_rs,
         '    pub fn boot() -> Self {\n'
         '        let (width, height) = (1024, 1024);\n'
         '        let text_rows = 512;\n'
-        '        let glyph_top = text_rows + 4;\n'
+        '        let glyph_top = text_rows + 9;\n'
         '        let mut pixels = vec![0u8; (width * height * 4) as usize];',
         '    pub fn boot() -> Self {\n'
         '        let (width, height) = (2048, 2048);\n'
         '        let text_rows = 512;\n'
-        '        let glyph_top = text_rows + 4;\n'
-        '        let glyph_rows = 508;\n'
-        '        let splash_top = glyph_top + glyph_rows;\n'
+        '        let glyph_top = text_rows + 9;\n'
+        '        let splash_top = 1024;\n'
+        '        let glyph_rows = splash_top - glyph_top;\n'
         '        let mut pixels = vec![0u8; (width * height * 4) as usize];',
     )
     replace_exact(
-        hud_rs,
+        atlas_rs,
         '        sprites.insert(\n'
-        '            "horizon/ui-text".into(),\n'
+        '            "sunrise/ui-text".into(),\n'
         '            rect(0, 0, width, text_rows, width, text_rows),\n'
         '        );\n'
-        '        let white = sprites["horizon/white"];\n'
-        '        Self {\n'
-        '            pictures: Default::default(),\n'
-        '            revision: Self::next_revision(),\n'
-        '            font: crate::font::Font::load(\n'
-        '                &crate::resource_source::ResourceSource::default(),\n'
-        '                &sprites,\n'
-        '                &pixels,\n'
-        '                (width, height),\n'
-        '                (glyph_top, height - glyph_top),\n'
-        '                white,\n'
-        '            ),',
+        '        let white = sprites["sunrise/white"];',
         '        sprites.insert(\n'
-        '            "horizon/ui-text".into(),\n'
-        '            rect(0, 0, 1024, text_rows, 1024, text_rows),\n'
+        '            "sunrise/ui-text".into(),\n'
+        '            rect(0, 0, width, text_rows, width, text_rows),\n'
         '        );\n'
         '        let (sw, sh, srgba) = crate::boot_splash::decoded();\n'
         '        let cw = sw.min(width);\n'
@@ -1308,32 +1298,39 @@ def patch_boot_splash(root: Path) -> None:
         '        for row in 0..ch {\n'
         '            let src = (row * sw * 4) as usize;\n'
         '            let dst = ((splash_top + row) * width * 4) as usize;\n'
-        '            pixels[dst..dst + (cw * 4) as usize].copy_from_slice(&srgba[src..src + (cw * 4) as usize]);\n'
+        '            pixels[dst..dst + (cw * 4) as usize]\n'
+        '                .copy_from_slice(&srgba[src..src + (cw * 4) as usize]);\n'
         '        }\n'
         '        sprites.insert(\n'
         '            crate::boot_splash::SPRITE.into(),\n'
         '            rect(0, splash_top, cw, splash_top + ch, sw, sh),\n'
         '        );\n'
-        '        let white = sprites["horizon/white"];\n'
-        '        Self {\n'
-        '            pictures: Default::default(),\n'
-        '            revision: Self::next_revision(),\n'
-        '            font: crate::font::Font::load(\n'
-        '                &crate::resource_source::ResourceSource::default(),\n'
-        '                &sprites,\n'
-        '                &pixels,\n'
-        '                (width, height),\n'
-        '                (glyph_top, glyph_rows),\n'
-        '                white,\n'
-        '            ),',
+        '        let white = sprites["sunrise/white"];',
     )
     replace_exact(
-        hud_rs,
-        '        for image in crate::pad_glyph::images().chain(crate::mark_sprite::image()) {',
-        '        for image in crate::pad_glyph::images()\n'
-        '            .chain(crate::mark_sprite::image())\n'
-        '            .chain(crate::boot_splash::image())\n'
-        '        {',
+        atlas_rs,
+        '                (glyph_top, height - glyph_top),',
+        '                (glyph_top, glyph_rows),',
+    )
+
+    atlas_pack_rs = render_src / "hud/atlas_pack.rs"
+    replace_exact(
+        atlas_pack_rs,
+        '        for image in crate::mark_sprite::image() {\n'
+        '            if !images.iter().any(|i| i.0 == image.0) {\n'
+        '                images.push(image);\n'
+        '            }\n'
+        '        }',
+        '        for image in crate::mark_sprite::image() {\n'
+        '            if !images.iter().any(|i| i.0 == image.0) {\n'
+        '                images.push(image);\n'
+        '            }\n'
+        '        }\n'
+        '        for image in crate::boot_splash::image() {\n'
+        '            if !images.iter().any(|i| i.0 == image.0) {\n'
+        '                images.push(image);\n'
+        '            }\n'
+        '        }',
     )
 
     splash_fn = (
@@ -1343,9 +1340,9 @@ def patch_boot_splash(root: Path) -> None:
         '        0.0,\n'
         '        batch.width,\n'
         '        batch.height,\n'
-        '        color::hex(horizon_client_render::boot_splash::BG_HEX, 255),\n'
+        '        color::hex(sunrise_client_render::boot_splash::BG_HEX, 255),\n'
         '    );\n'
-        '    if let Some(sprite) = atlas.sprites.get(horizon_client_render::boot_splash::SPRITE) {\n'
+        '    if let Some(sprite) = atlas.sprites.get(sunrise_client_render::boot_splash::SPRITE) {\n'
         '        let aspect = sprite.w as f32 / sprite.h.max(1) as f32;\n'
         '        let max_w = (batch.width * 0.72).max(160.0);\n'
         '        let max_h = (batch.height * 0.72).max(90.0);\n'
@@ -1356,20 +1353,11 @@ def patch_boot_splash(root: Path) -> None:
         '        };\n'
         '        let x = ((batch.width - draw_w) * 0.5).round();\n'
         '        let y = ((batch.height - draw_h) * 0.5).round();\n'
-        '        horizon_client_render::ui::blit_sprite(\n'
-        '            batch,\n'
-        '            atlas,\n'
-        '            horizon_client_render::boot_splash::SPRITE,\n'
-        '            x,\n'
-        '            y,\n'
-        '            draw_w,\n'
-        '            draw_h,\n'
-        '            u32::MAX,\n'
-        '        );\n'
+        '        batch.rect_uv(x, y, draw_w, draw_h, *sprite, u32::MAX);\n'
         '    }'
     )
 
-    ui_theme_rs = root / "crates/horizon-client/src/ui_theme.rs"
+    ui_theme_rs = root / "crates/sunrise-client/src/ui_theme.rs"
     replace_exact(
         ui_theme_rs,
         'pub fn draw_boot(atlas: &HudAtlas, batch: &mut HudBatch, logs: &[String]) {\n'
@@ -1397,6 +1385,7 @@ def patch_boot_splash(root: Path) -> None:
         '    if logs.is_empty() {\n'
         '        return;\n'
         '    }',
+        '#[allow(unreachable_code)]\n'
         'pub fn draw_boot_log(atlas: &HudAtlas, batch: &mut HudBatch, logs: &[String]) {\n'
         '    if true {\n'
         '        let _ = (atlas, batch, logs);\n'
@@ -1404,7 +1393,7 @@ def patch_boot_splash(root: Path) -> None:
         '    }',
     )
 
-    act_rs = root / "crates/horizon-client/src/android_control_theme.rs"
+    act_rs = root / "crates/sunrise-client/src/android_control_theme.rs"
     replace_exact(
         act_rs,
         'pub fn draw_boot(atlas: &HudAtlas, batch: &mut HudBatch, logs: &[String]) {\n'
@@ -1432,648 +1421,12 @@ def patch_boot_splash(root: Path) -> None:
         '    if logs.is_empty() {\n'
         '        return;\n'
         '    }',
+        '#[allow(unreachable_code)]\n'
         'pub fn draw_boot_log(atlas: &HudAtlas, batch: &mut HudBatch, logs: &[String]) {\n'
         '    if true {\n'
         '        let _ = (atlas, batch, logs);\n'
         '        return;\n'
         '    }',
-    )
-
-
-def patch_unified_horizon_ui(root: Path) -> None:
-    render_src = root / "crates/horizon-client-render/src"
-    client_src = root / "crates/horizon-client/src"
-
-    ui_rs = render_src / "ui.rs"
-    replace_exact(
-        ui_rs,
-        '/// Screen.renderMenuBackground: in a world the translucent dark texture,\n'
-        '/// otherwise the dirt-like menu texture, tiled at 32 pixels.\n'
-        '#[horizon_mod_api_macros::replaceable]\n'
-        'pub fn menu_background(\n'
-        '    batch: &mut HudBatch,\n'
-        '    atlas: &HudAtlas,\n'
-        '    x: f32,\n'
-        '    y: f32,\n'
-        '    w: f32,\n'
-        '    h: f32,\n'
-        '    in_world: bool,\n'
-        ') {\n'
-        '    let sprite = if in_world {\n'
-        '        "gui/inworld_menu_background"\n'
-        '    } else {\n'
-        '        "gui/menu_background"\n'
-        '    };\n'
-        '    if atlas.sprites.contains_key(sprite) {\n'
-        '        tiled(batch, atlas, sprite, x, y, w, h, 32.0, u32::MAX);\n'
-        '    } else {\n'
-        '        batch.fill(atlas, x, y, w, h, rgba(0, 0, 0, 160));\n'
-        '    }\n'
-        '}',
-        'pub fn horizon_styled() -> bool {\n'
-        '    crate::menu_style::get().settings.face != crate::menu_style::NEUTRAL.settings.face\n'
-        '}\n\n'
-        'fn is_primary_cta(label: &str) -> bool {\n'
-        '    matches!(\n'
-        '        label.trim(),\n'
-        '        "Done"\n'
-        '            | "Back"\n'
-        '            | "Apply"\n'
-        '            | "Save"\n'
-        '            | "Create"\n'
-        '            | "Create New World"\n'
-        '            | "Play"\n'
-        '            | "Play Selected World"\n'
-        '            | "Sign in"\n'
-        '            | "Add"\n'
-        '            | "Catalog"\n'
-        '            | "Compile"\n'
-        '            | "Install"\n'
-        '    )\n'
-        '}\n\n'
-        'pub fn draw_horizon_button_bg(\n'
-        '    batch: &mut HudBatch,\n'
-        '    atlas: &HudAtlas,\n'
-        '    rect: [f32; 4],\n'
-        '    active: bool,\n'
-        '    hover: bool,\n'
-        '    primary: bool,\n'
-        ') {\n'
-        '    let s = crate::menu_style::get().settings;\n'
-        '    let bg = if !active {\n'
-        '        crate::menu_style::hud_colour(s.page, 120)\n'
-        '    } else if primary {\n'
-        '        crate::menu_style::hud_colour(if hover { s.face_hover } else { s.face }, 255)\n'
-        '    } else if hover {\n'
-        '        crate::menu_style::hud_colour(s.ink, 38)\n'
-        '    } else {\n'
-        '        crate::menu_style::hud_colour(s.page, 180)\n'
-        '    };\n'
-        '    let ring = if !active {\n'
-        '        crate::menu_style::hud_colour(s.ink, 16)\n'
-        '    } else if hover {\n'
-        '        crate::graphics_style::accent()\n'
-        '    } else if primary {\n'
-        '        crate::menu_style::hud_colour(s.ink, 45)\n'
-        '    } else {\n'
-        '        crate::graphics_style::edge()\n'
-        '    };\n'
-        '    crate::graphics_style::fill(batch, atlas, rect, bg);\n'
-        '    crate::graphics_style::ring(batch, atlas, rect, ring);\n'
-        '}\n\n'
-        '/// Screen.renderMenuBackground: in a world the translucent dark texture,\n'
-        '/// otherwise the dirt-like menu texture, tiled at 32 pixels.\n'
-        '#[horizon_mod_api_macros::replaceable]\n'
-        'pub fn menu_background(\n'
-        '    batch: &mut HudBatch,\n'
-        '    atlas: &HudAtlas,\n'
-        '    x: f32,\n'
-        '    y: f32,\n'
-        '    w: f32,\n'
-        '    h: f32,\n'
-        '    in_world: bool,\n'
-        ') {\n'
-        '    if horizon_styled() {\n'
-        '        let s = crate::menu_style::get().settings;\n'
-        '        let alpha = if in_world { 155 } else { 196 };\n'
-        '        batch.fill(atlas, x, y, w, h, crate::menu_style::hud_colour(s.page, alpha));\n'
-        '        return;\n'
-        '    }\n'
-        '    let sprite = if in_world {\n'
-        '        "gui/inworld_menu_background"\n'
-        '    } else {\n'
-        '        "gui/menu_background"\n'
-        '    };\n'
-        '    if atlas.sprites.contains_key(sprite) {\n'
-        '        tiled(batch, atlas, sprite, x, y, w, h, 32.0, u32::MAX);\n'
-        '    } else {\n'
-        '        batch.fill(atlas, x, y, w, h, rgba(0, 0, 0, 160));\n'
-        '    }\n'
-        '}',
-    )
-    replace_exact(
-        ui_rs,
-        'pub fn separators(\n'
-        '    batch: &mut HudBatch,\n'
-        '    atlas: &HudAtlas,\n'
-        '    header_bottom: f32,\n'
-        '    footer_top: f32,\n'
-        '    in_world: bool,\n'
-        ') {\n'
-        '    let (header, footer) = if in_world {',
-        'pub fn separators(\n'
-        '    batch: &mut HudBatch,\n'
-        '    atlas: &HudAtlas,\n'
-        '    header_bottom: f32,\n'
-        '    footer_top: f32,\n'
-        '    in_world: bool,\n'
-        ') {\n'
-        '    if horizon_styled() {\n'
-        '        let rule = crate::graphics_style::head_rule();\n'
-        '        let w = batch.width;\n'
-        '        batch.fill(atlas, 0.0, header_bottom - 1.0, w, 1.0, rule);\n'
-        '        batch.fill(atlas, 0.0, footer_top, w, 1.0, rule);\n'
-        '        return;\n'
-        '    }\n'
-        '    let (header, footer) = if in_world {',
-    )
-    replace_exact(
-        ui_rs,
-        'pub fn list_background(\n'
-        '    batch: &mut HudBatch,\n'
-        '    atlas: &HudAtlas,\n'
-        '    top: f32,\n'
-        '    bottom: f32,\n'
-        '    in_world: bool,\n'
-        ') {\n'
-        '    let sprite = if in_world {',
-        'pub fn list_background(\n'
-        '    batch: &mut HudBatch,\n'
-        '    atlas: &HudAtlas,\n'
-        '    top: f32,\n'
-        '    bottom: f32,\n'
-        '    in_world: bool,\n'
-        ') {\n'
-        '    if horizon_styled() {\n'
-        '        let s = crate::menu_style::get().settings;\n'
-        '        let alpha = if in_world { 90 } else { 118 };\n'
-        '        batch.fill(atlas, 0.0, top, batch.width, bottom - top, crate::menu_style::hud_colour(s.page, alpha));\n'
-        '        return;\n'
-        '    }\n'
-        '    let sprite = if in_world {',
-    )
-    replace_exact(
-        ui_rs,
-        '    let sprite = button_take(sprite, x.round() as i32, y.round() as i32);\n'
-        '    nine_slice(batch, atlas, &sprite, x, y, w, h, u32::MAX);',
-        '    let sprite = button_take(sprite, x.round() as i32, y.round() as i32);\n'
-        '    if horizon_styled() {\n'
-        '        draw_horizon_button_bg(batch, atlas, [x, y, w, h], active, hover || focused, is_primary_cta(&plain));\n'
-        '    } else {\n'
-        '        nine_slice(batch, atlas, &sprite, x, y, w, h, u32::MAX);\n'
-        '    }',
-    )
-    replace_exact(
-        ui_rs,
-        '    let (track, handle) = slider_sprites_ext(hover, active, focused, can_change_value, dragging);\n'
-        '    nine_slice(batch, atlas, track, x, y, w, 20.0, u32::MAX);\n'
-        '    nine_slice(\n'
-        '        batch,\n'
-        '        atlas,\n'
-        '        handle,\n'
-        '        x + (value.clamp(0.0, 1.0) * (w - 8.0)).floor(),\n'
-        '        y,\n'
-        '        8.0,\n'
-        '        20.0,\n'
-        '        u32::MAX,\n'
-        '    );',
-        '    let (track, handle) = slider_sprites_ext(hover, active, focused, can_change_value, dragging);\n'
-        '    if horizon_styled() {\n'
-        '        let v = value.clamp(0.0, 1.0);\n'
-        '        let s = crate::menu_style::get().settings;\n'
-        '        crate::graphics_style::well(batch, atlas, [x, y, w, 20.0]);\n'
-        '        let fill_w = (v * (w - 2.0)).max(0.0);\n'
-        '        if fill_w > 0.5 {\n'
-        '            batch.fill(\n'
-        '                atlas,\n'
-        '                x + 1.0,\n'
-        '                y + 1.0,\n'
-        '                fill_w,\n'
-        '                18.0,\n'
-        '                crate::menu_style::hud_colour(s.accent, if active { 115 } else { 45 }),\n'
-        '            );\n'
-        '        }\n'
-        '        let ring = if !active {\n'
-        '            crate::menu_style::hud_colour(s.ink, 16)\n'
-        '        } else if hover || focused || dragging {\n'
-        '            crate::graphics_style::accent()\n'
-        '        } else {\n'
-        '            crate::graphics_style::edge()\n'
-        '        };\n'
-        '        crate::graphics_style::ring(batch, atlas, [x, y, w, 20.0], ring);\n'
-        '        let hx = x + (v * (w - 6.0)).floor() + 1.0;\n'
-        '        batch.fill(\n'
-        '            atlas,\n'
-        '            hx,\n'
-        '            y + 2.0,\n'
-        '            4.0,\n'
-        '            16.0,\n'
-        '            if active { crate::graphics_style::accent() } else { crate::menu_style::hud_colour(s.ink, 90) },\n'
-        '        );\n'
-        '    } else {\n'
-        '        nine_slice(batch, atlas, track, x, y, w, 20.0, u32::MAX);\n'
-        '        nine_slice(\n'
-        '            batch,\n'
-        '            atlas,\n'
-        '            handle,\n'
-        '            x + (value.clamp(0.0, 1.0) * (w - 8.0)).floor(),\n'
-        '            y,\n'
-        '            8.0,\n'
-        '            20.0,\n'
-        '            u32::MAX,\n'
-        '        );\n'
-        '    }',
-    )
-    replace_exact(
-        ui_rs,
-        'pub fn scrollbar_sprites(\n'
-        '    batch: &mut HudBatch,\n'
-        '    atlas: &HudAtlas,\n'
-        '    x: f32,\n'
-        '    top: f32,\n'
-        '    bottom: f32,\n'
-        '    content: f32,\n'
-        '    scroll: f32,\n'
-        ') {\n'
-        '    let Some((y, bar)) = scrollbar_thumb(top, bottom, content, scroll) else {\n'
-        '        return;\n'
-        '    };\n'
-        '    let height = bottom - top;',
-        'pub fn scrollbar_sprites(\n'
-        '    batch: &mut HudBatch,\n'
-        '    atlas: &HudAtlas,\n'
-        '    x: f32,\n'
-        '    top: f32,\n'
-        '    bottom: f32,\n'
-        '    content: f32,\n'
-        '    scroll: f32,\n'
-        ') {\n'
-        '    let Some((y, bar)) = scrollbar_thumb(top, bottom, content, scroll) else {\n'
-        '        return;\n'
-        '    };\n'
-        '    let height = bottom - top;\n'
-        '    if horizon_styled() {\n'
-        '        crate::graphics_style::scroller(batch, atlas, [x, top, 4.0, height], [x, y, 4.0, bar]);\n'
-        '        return;\n'
-        '    }',
-    )
-    replace_exact(
-        ui_rs,
-        '        if self.bordered {\n'
-        '            let sprite = skin.unwrap_or(if self.focused {\n'
-        '                "gui/sprites/widget/text_field_highlighted"\n'
-        '            } else {\n'
-        '                "gui/sprites/widget/text_field"\n'
-        '            });\n'
-        '            nine_slice(\n'
-        '                batch,\n'
-        '                atlas,\n'
-        '                sprite,\n'
-        '                self.x,\n'
-        '                self.y,\n'
-        '                self.width,\n'
-        '                self.height,\n'
-        '                u32::MAX,\n'
-        '            );\n'
-        '        }',
-        '        if self.bordered {\n'
-        '            if horizon_styled() {\n'
-        '                let rect = [self.x, self.y, self.width, self.height];\n'
-        '                crate::graphics_style::well(batch, atlas, rect);\n'
-        '                crate::graphics_style::ring(\n'
-        '                    batch,\n'
-        '                    atlas,\n'
-        '                    rect,\n'
-        '                    if self.focused {\n'
-        '                        crate::graphics_style::accent()\n'
-        '                    } else {\n'
-        '                        crate::graphics_style::edge()\n'
-        '                    },\n'
-        '                );\n'
-        '            } else {\n'
-        '                let sprite = skin.unwrap_or(if self.focused {\n'
-        '                    "gui/sprites/widget/text_field_highlighted"\n'
-        '                } else {\n'
-        '                    "gui/sprites/widget/text_field"\n'
-        '                });\n'
-        '                nine_slice(\n'
-        '                    batch,\n'
-        '                    atlas,\n'
-        '                    sprite,\n'
-        '                    self.x,\n'
-        '                    self.y,\n'
-        '                    self.width,\n'
-        '                    self.height,\n'
-        '                    u32::MAX,\n'
-        '                );\n'
-        '            }\n'
-        '        }',
-    )
-
-    sd_rs = render_src / "screen_draw.rs"
-    replace_exact(
-        sd_rs,
-        '                sprite,\n'
-        '                x,\n'
-        '                y,\n'
-        '                w,\n'
-        '                h,\n'
-        '                color,\n'
-        '            } => crate::ui::nine_slice(\n'
-        '                batch,\n'
-        '                atlas,\n'
-        '                &format!("gui/sprites/{sprite}"),\n'
-        '                *x as f32,\n'
-        '                *y as f32,\n'
-        '                *w as f32,\n'
-        '                *h as f32,\n'
-        '                crate::hud_layout::abgr(*color as u32),\n'
-        '            ),',
-        '                sprite,\n'
-        '                x,\n'
-        '                y,\n'
-        '                w,\n'
-        '                h,\n'
-        '                color,\n'
-        '            } => {\n'
-        '                if crate::ui::horizon_styled() {\n'
-        '                    let rect = [*x as f32, *y as f32, *w as f32, *h as f32];\n'
-        '                    let name = sprite.rsplit(\'/\').next().unwrap_or(sprite.as_str());\n'
-        '                    match name {\n'
-        '                        "button" | "button_highlighted" | "button_disabled" => {\n'
-        '                            crate::ui::draw_horizon_button_bg(\n'
-        '                                batch,\n'
-        '                                atlas,\n'
-        '                                rect,\n'
-        '                                name != "button_disabled",\n'
-        '                                name == "button_highlighted",\n'
-        '                                false,\n'
-        '                            );\n'
-        '                            continue;\n'
-        '                        }\n'
-        '                        "text_field" | "text_field_highlighted" => {\n'
-        '                            crate::graphics_style::well(batch, atlas, rect);\n'
-        '                            crate::graphics_style::ring(\n'
-        '                                batch,\n'
-        '                                atlas,\n'
-        '                                rect,\n'
-        '                                if name == "text_field_highlighted" {\n'
-        '                                    crate::graphics_style::accent()\n'
-        '                                } else {\n'
-        '                                    crate::graphics_style::edge()\n'
-        '                                },\n'
-        '                            );\n'
-        '                            continue;\n'
-        '                        }\n'
-        '                        "scroller_background" => {\n'
-        '                            crate::graphics_style::fill(batch, atlas, rect, crate::graphics_style::head_rule());\n'
-        '                            continue;\n'
-        '                        }\n'
-        '                        "scroller" => {\n'
-        '                            crate::graphics_style::fill(batch, atlas, rect, crate::graphics_style::accent());\n'
-        '                            continue;\n'
-        '                        }\n'
-        '                        _ => {}\n'
-        '                    }\n'
-        '                }\n'
-        '                crate::ui::nine_slice(\n'
-        '                    batch,\n'
-        '                    atlas,\n'
-        '                    &format!("gui/sprites/{sprite}"),\n'
-        '                    *x as f32,\n'
-        '                    *y as f32,\n'
-        '                    *w as f32,\n'
-        '                    *h as f32,\n'
-        '                    crate::hud_layout::abgr(*color as u32),\n'
-        '                );\n'
-        '            }',
-    )
-    replace_exact(
-        sd_rs,
-        '                let color = crate::hud_layout::abgr(*color as u32);\n'
-        '                if src[0] == tex[0] && src[1] == tex[1]',
-        '                let color = crate::hud_layout::abgr(*color as u32);\n'
-        '                if crate::ui::horizon_styled() {\n'
-        '                    if texture.ends_with("menu_list_background.png") {\n'
-        '                        crate::graphics_style::panel(batch, atlas, [*x as f32, *y as f32, *w as f32, *h as f32]);\n'
-        '                        continue;\n'
-        '                    }\n'
-        '                    if texture.ends_with("header_separator.png") || texture.ends_with("footer_separator.png") {\n'
-        '                        batch.fill(\n'
-        '                            atlas,\n'
-        '                            *x as f32,\n'
-        '                            *y as f32,\n'
-        '                            *w as f32,\n'
-        '                            1.0,\n'
-        '                            crate::graphics_style::head_rule(),\n'
-        '                        );\n'
-        '                        continue;\n'
-        '                    }\n'
-        '                }\n'
-        '                if src[0] == tex[0] && src[1] == tex[1]',
-    )
-
-    opt_draw_rs = render_src / "options_ui/draw.rs"
-    replace_exact(
-        opt_draw_rs,
-        '            let layout = self.built_layout(s, w, h);\n'
-        '            let (_, top, bottom, _) = layout.parts();\n'
-        '            self.size = (w, h);\n'
-        '            ui::menu_background(batch, atlas, 0.0, 0.0, w, h, in_world);\n'
-        '            if bottom > top {\n'
-        '                ui::list_background(batch, atlas, top, bottom, in_world);\n'
-        '            }\n'
-        '            FrameDraw::Standard(layout)',
-        '            let layout = self.built_layout(s, w, h);\n'
-        '            let (_, top, bottom, _) = layout.parts();\n'
-        '            self.size = (w, h);\n'
-        '            ui::menu_background(batch, atlas, 0.0, 0.0, w, h, in_world);\n'
-        '            if bottom > top {\n'
-        '                ui::list_background(batch, atlas, top, bottom, in_world);\n'
-        '                if ui::horizon_styled() {\n'
-        '                    let card_w = (w - 28.0).min(460.0).max(260.0);\n'
-        '                    let card_x = ((w - card_w) * 0.5).floor();\n'
-        '                    crate::graphics_style::panel(\n'
-        '                        batch,\n'
-        '                        atlas,\n'
-        '                        [card_x, (top - 2.0).max(0.0), card_w, (bottom - top) + 4.0],\n'
-        '                    );\n'
-        '                }\n'
-        '            }\n'
-        '            FrameDraw::Standard(layout)',
-    )
-    replace_exact(
-        opt_draw_rs,
-        '                    if *selected || is_focused {\n'
-        '                        batch.fill(atlas, wd.x, wd.y, wd.w, wd.h, u32::MAX);\n'
-        '                        batch.fill(\n'
-        '                            atlas,\n'
-        '                            wd.x + 1.0,\n'
-        '                            wd.y + 1.0,\n'
-        '                            wd.w - 2.0,\n'
-        '                            wd.h - 2.0,\n'
-        '                            rgba(0, 0, 0, 255),\n'
-        '                        );\n'
-        '                    }',
-        '                    if *selected || is_focused {\n'
-        '                        if ui::horizon_styled() {\n'
-        '                            crate::graphics_style::fill(batch, atlas, [wd.x, wd.y, wd.w, wd.h], crate::graphics_style::open());\n'
-        '                            crate::graphics_style::ring(\n'
-        '                                batch,\n'
-        '                                atlas,\n'
-        '                                [wd.x, wd.y, wd.w, wd.h],\n'
-        '                                crate::graphics_style::accent(),\n'
-        '                            );\n'
-        '                        } else {\n'
-        '                            batch.fill(atlas, wd.x, wd.y, wd.w, wd.h, u32::MAX);\n'
-        '                            batch.fill(\n'
-        '                                atlas,\n'
-        '                                wd.x + 1.0,\n'
-        '                                wd.y + 1.0,\n'
-        '                                wd.w - 2.0,\n'
-        '                                wd.h - 2.0,\n'
-        '                                rgba(0, 0, 0, 255),\n'
-        '                            );\n'
-        '                        }\n'
-        '                    }',
-    )
-    replace_exact(
-        opt_draw_rs,
-        '            batch.fill(atlas, x, y, width, 3.0, 0xFF55_5555);\n'
-        '            batch.fill(\n'
-        '                atlas,\n'
-        '                x + position * (width - segment),\n'
-        '                y,\n'
-        '                segment,\n'
-        '                3.0,\n'
-        '                u32::MAX,\n'
-        '            );',
-        '            if ui::horizon_styled() {\n'
-        '                crate::graphics_style::well(batch, atlas, [x, y, width, 3.0]);\n'
-        '                batch.fill(atlas, x + position * (width - segment), y, segment, 3.0, crate::graphics_style::accent());\n'
-        '            } else {\n'
-        '                batch.fill(atlas, x, y, width, 3.0, 0xFF55_5555);\n'
-        '                batch.fill(\n'
-        '                    atlas,\n'
-        '                    x + position * (width - segment),\n'
-        '                    y,\n'
-        '                    segment,\n'
-        '                    3.0,\n'
-        '                    u32::MAX,\n'
-        '                );\n'
-        '            }',
-    )
-    replace_exact(
-        opt_draw_rs,
-        '        if let Some([left, top, right, bottom]) = self.wardrobe_preview_rect(w, h) {\n'
-        '            batch.fill(atlas, left, top, right - left, bottom - top, 0xFF55_5555);\n'
-        '            batch.fill(\n'
-        '                atlas,\n'
-        '                left + 1.0,\n'
-        '                top + 1.0,\n'
-        '                right - left - 2.0,\n'
-        '                bottom - top - 2.0,\n'
-        '                0xFF16_1616,\n'
-        '            );\n'
-        '        }',
-        '        if let Some([left, top, right, bottom]) = self.wardrobe_preview_rect(w, h) {\n'
-        '            if ui::horizon_styled() {\n'
-        '                let rect = [left, top, right - left, bottom - top];\n'
-        '                crate::graphics_style::well(batch, atlas, rect);\n'
-        '                crate::graphics_style::ring(batch, atlas, rect, crate::graphics_style::edge());\n'
-        '            } else {\n'
-        '                batch.fill(atlas, left, top, right - left, bottom - top, 0xFF55_5555);\n'
-        '                batch.fill(\n'
-        '                    atlas,\n'
-        '                    left + 1.0,\n'
-        '                    top + 1.0,\n'
-        '                    right - left - 2.0,\n'
-        '                    bottom - top - 2.0,\n'
-        '                    0xFF16_1616,\n'
-        '                );\n'
-        '            }\n'
-        '        }',
-    )
-
-    title_draw_rs = client_src / "title/draw.rs"
-    replace_exact(
-        title_draw_rs,
-        '            crate::ui::nine_slice(batch, atlas, sprite, b.x, b.y, b.w, 20.0, u32::MAX);',
-        '            if crate::ui::horizon_styled() {\n'
-        '                let primary = b.id == 1;\n'
-        '                crate::ui::draw_horizon_button_bg(batch, atlas, [b.x, b.y, b.w, 20.0], b.enabled, hover, primary);\n'
-        '            } else {\n'
-        '                crate::ui::nine_slice(batch, atlas, sprite, b.x, b.y, b.w, 20.0, u32::MAX);\n'
-        '            }',
-    )
-
-    title_acc_rs = client_src / "title/account.rs"
-    replace_exact(
-        title_acc_rs,
-        '        let (w, h) = (batch.width.ceil(), batch.height.ceil());\n'
-        '        crate::ui::menu_background(batch, atlas, 0.0, 0.0, w, h, false);\n'
-        '        centered(atlas, batch, &tr("title"), 20.0, u32::MAX);',
-        '        let (w, h) = (batch.width.ceil(), batch.height.ceil());\n'
-        '        crate::ui::menu_background(batch, atlas, 0.0, 0.0, w, h, false);\n'
-        '        if crate::ui::horizon_styled() {\n'
-        '            let card_w = (w - 28.0).min(340.0).max(240.0);\n'
-        '            let card_x = ((w - card_w) * 0.5).floor();\n'
-        '            crate::graphics_style::panel(batch, atlas, [card_x, 12.0, card_w, (h - 24.0).max(160.0)]);\n'
-        '            let title = tr("title");\n'
-        '            let tw = atlas.font.width(&title);\n'
-        '            batch.fill(atlas, ((w - tw) * 0.5).floor() - 11.0, 21.0, 6.0, 6.0, crate::graphics_style::accent());\n'
-        '        }\n'
-        '        centered(atlas, batch, &tr("title"), 20.0, u32::MAX);',
-    )
-
-    catalog_rs = client_src / "game/starling/mod_catalog.rs"
-    replace_exact(
-        catalog_rs,
-        '        let mut drawn = Vec::new();\n'
-        '        ui.fill(0.0, 0.0, w, h, color::bg());\n'
-        '        draw_list(&mut ui, card, &shared, edge, &mut drawn);\n'
-        '        // The rows go under these two.\n'
-        '        ui.fill(0.0, 0.0, w, HEAD_H, color::bg());\n'
-        '        ui.fill(0.0, h - FOOT_H, w, FOOT_H, color::bg());',
-        '        let mut drawn = Vec::new();\n'
-        '        let glass = color::hex(0x0F0D17, 224);\n'
-        '        let bar = color::hex(0x0F0D17, 240);\n'
-        '        ui.fill(0.0, 0.0, w, h, glass);\n'
-        '        draw_list(&mut ui, card, &shared, edge, &mut drawn);\n'
-        '        // The rows go under these two.\n'
-        '        ui.fill(0.0, 0.0, w, HEAD_H, bar);\n'
-        '        ui.fill(0.0, h - FOOT_H, w, FOOT_H, bar);\n'
-        '        ui.fill(0.0, HEAD_H - 1.0, w, 1.0, color::hex(0xECEDF3, 31));\n'
-        '        ui.fill(0.0, h - FOOT_H, w, 1.0, color::hex(0xECEDF3, 31));',
-    )
-    replace_exact(
-        catalog_rs,
-        '        let row = ROW_H - ROW_GAP;\n'
-        '        ui.rounded(MARGIN, y, row_w, row, 12.0, color::raised());',
-        '        let row = ROW_H - ROW_GAP;\n'
-        '        ui.fill(MARGIN, y, row_w, row, color::hex(0xECEDF3, 12));\n'
-        '        ui.fill(MARGIN, y, row_w, 1.0, color::hex(0xECEDF3, 24));\n'
-        '        ui.fill(MARGIN, y + row - 1.0, row_w, 1.0, color::hex(0xECEDF3, 24));',
-    )
-    replace_exact(
-        catalog_rs,
-        'fn plate(ui: &mut Ui<\'_>, rect: [f32; 4], text: &str, lit: bool) {\n'
-        '    let (fill, ink) = if lit {\n'
-        '        (color::ACCENT, color::ON_ACCENT)\n'
-        '    } else {\n'
-        '        (color::raised(), color::text())\n'
-        '    };\n'
-        '    ui.rounded(rect[0], rect[1], rect[2], rect[3], 10.0, fill);\n'
-        '    label(ui, rect, ink, text);\n'
-        '}',
-        'fn plate(ui: &mut Ui<\'_>, rect: [f32; 4], text: &str, lit: bool) {\n'
-        '    let bg = if lit {\n'
-        '        color::hex(0x5B3FD6, 255)\n'
-        '    } else {\n'
-        '        color::hex(0xECEDF3, 18)\n'
-        '    };\n'
-        '    let border = if lit {\n'
-        '        color::hex(0x9A86FF, 255)\n'
-        '    } else {\n'
-        '        color::hex(0xECEDF3, 32)\n'
-        '    };\n'
-        '    ui.fill(rect[0], rect[1], rect[2], rect[3], bg);\n'
-        '    ui.fill(rect[0], rect[1], rect[2], 1.0, border);\n'
-        '    ui.fill(rect[0], rect[1] + rect[3] - 1.0, rect[2], 1.0, border);\n'
-        '    ui.fill(rect[0], rect[1], 1.0, rect[3], border);\n'
-        '    ui.fill(rect[0] + rect[2] - 1.0, rect[1], 1.0, rect[3], border);\n'
-        '    label(ui, rect, color::text(), text);\n'
-        '}',
     )
 
 
@@ -2149,7 +1502,7 @@ def patch_accounts_sync(root: Path) -> None:
         '/// game asks for when it starts, and again before joining a server.',
     )
 
-    acc_rs = root / "crates/horizon-client/src/accounts.rs"
+    acc_rs = root / "crates/sunrise-client/src/accounts.rs"
     replace_exact(
         acc_rs,
         '/// Saved profiles, including offline names; metadata only, never credentials.\n'
@@ -2238,83 +1591,18 @@ def patch_accounts_sync(root: Path) -> None:
 
 
 def patch_starling_catalog(root: Path) -> None:
-    horizon_rs = root / "launcher/src/browser/horizon.rs"
-    replace_exact(
-        horizon_rs,
-        '    let text = if at.starts_with("https://") {\n'
-        '        let response = download::agent(&at).get(&at).call().map_err(|e| match e {\n'
-        '            ureq::Error::Status(code, _) => format!("The mod registry answered {code}."),\n'
-        '            ureq::Error::Transport(t) => format!("The mod registry can\'t be reached: {t}"),\n'
-        '        })?;\n'
-        '        let mut text = String::new();\n'
-        '        response\n'
-        '            .into_reader()\n'
-        '            .take(MAX_INDEX)\n'
-        '            .read_to_string(&mut text)\n'
-        '            .map_err(|e| e.to_string())?;\n'
-        '        text',
-        '    let text = if at.starts_with("https://") {\n'
-        '        let candidates = if at == INDEX_URL {\n'
-        '            vec![INDEX_URL, "https://playhorizon.dev/api/mods/index.json"]\n'
-        '        } else {\n'
-        '            vec![at.as_str()]\n'
-        '        };\n'
-        '        let mut fetched = None;\n'
-        '        let mut last_err = String::new();\n'
-        '        for url in candidates {\n'
-        '            match download::agent(url).get(url).call() {\n'
-        '                Ok(response) => {\n'
-        '                    let mut body = String::new();\n'
-        '                    if response.into_reader().take(MAX_INDEX).read_to_string(&mut body).is_ok() && !body.is_empty() {\n'
-        '                        fetched = Some(body);\n'
-        '                        break;\n'
-        '                    }\n'
-        '                }\n'
-        '                Err(ureq::Error::Status(code, _)) => last_err = format!("The mod registry answered {code}."),\n'
-        '                Err(ureq::Error::Transport(t)) => last_err = format!("The mod registry can\'t be reached: {t}"),\n'
-        '            }\n'
-        '        }\n'
-        '        fetched.ok_or_else(|| if last_err.is_empty() { "The mod registry could not be reached.".into() } else { last_err })?',
-    )
-
-    cat_lib = root / "crates/starling-catalog/src/lib.rs"
-    replace_exact(
-        cat_lib,
-        '        Shelf::Mods => {\n'
-        '            // Left out first, then paged: a page that lost all its rows would look like the end.\n'
-        '            let mut query = Query::new(text, Kind::Mod);\n'
-        '            query.limit = usize::MAX;\n'
-        '            Ok(Registry\n'
-        '                .search(&query)?\n'
-        '                .into_iter()\n'
-        '                .filter(|p| p.support().installable())\n'
-        '                .filter(|p| NATIVE_MODS_BUILD || !is_native_mod(p))\n'
-        '                .filter(|p| !hidden_native_mod(p))\n'
-        '                .skip(offset)\n'
-        '                .take(limit)\n'
-        '                .collect())\n'
-        '        }',
-        '        Shelf::Mods => {\n'
-        '            // Strictly Starling\'s own Horizon/Rust mod registry (no Modrinth/CurseForge mixing).\n'
-        '            let mut query = Query::new(text, Kind::Mod);\n'
-        '            query.limit = usize::MAX;\n'
-        '            Ok(Registry\n'
-        '                .search(&query)?\n'
-        '                .into_iter()\n'
-        '                .filter(|p| p.support().installable())\n'
-        '                .filter(|p| NATIVE_MODS_BUILD || !is_native_mod(p))\n'
-        '                .filter(|p| !hidden_native_mod(p))\n'
-        '                .skip(offset)\n'
-        '                .take(limit)\n'
-        '                .collect())\n'
-        '        }',
-    )
+    # Dropped: the old `horizon.rs` patch added a fallback fetch to playhorizon.dev (the old
+    # Horizon index.json, shut down 2026-11-26). Preview 8 ships Sunrise's signed v2 registry
+    # (V2_INDEX_URL, `sunrise-org.github.io/sunrise-mods`) and reads it via `fetch_bytes`;
+    # the fallback code path is gone. The catalog comment-only hunk was anchorless after the
+    # upstream rewrite (MOD_PAGES.page) and is unnecessary.
+    return
 
 
 def patch_wavy_capes_and_elyby_cape(root: Path) -> None:
     # 1. Sync in-launcher equipped cape (`nemesis-cape.png`) cleanly into Starling's wardrobe
     #    for Ely.by, Offline, and Microsoft accounts without forcing an external browser.
-    wardrobe_rs = root / "crates/horizon-client/src/game/starling/own_skin/wardrobe.rs"
+    wardrobe_rs = root / "crates/sunrise-client-gameplay/src/game/starling/own_skin/wardrobe.rs"
     replace_exact(
         wardrobe_rs,
         '        let choice = CapeChoice::load(&Self::player_dir(), key.as_deref()).unwrap_or_default();\n'
@@ -2350,7 +1638,7 @@ def patch_wavy_capes_and_elyby_cape(root: Path) -> None:
     )
 
     # 2. Built-in 16-slice Wavy Cape physics mod in mobs/render.rs + config flag synced from launcher.
-    render_rs = root / "crates/horizon-client/src/mobs/render.rs"
+    render_rs = root / "crates/sunrise-client/src/mobs/render.rs"
     replace_exact(
         render_rs,
         '#[allow(clippy::too_many_arguments)]\n'
@@ -2360,7 +1648,7 @@ def patch_wavy_capes_and_elyby_cape(root: Path) -> None:
         '    base: glam::Mat4,\n'
         '    uv: [f32; 4],\n'
         '    light: u32,\n'
-        '    data: &MobData,\n'
+        '    data: &dyn RenderDataSource,\n'
         '    out: &mut Vec<Vertex>,\n'
         ') {',
         'pub static WAVY_CAPES_ENABLED: std::sync::atomic::AtomicBool =\n'
@@ -2372,7 +1660,7 @@ def patch_wavy_capes_and_elyby_cape(root: Path) -> None:
         '    base: glam::Mat4,\n'
         '    uv: [f32; 4],\n'
         '    light: u32,\n'
-        '    data: &MobData,\n'
+        '    data: &dyn RenderDataSource,\n'
         '    out: &mut Vec<Vertex>,\n'
         ') {',
     )
@@ -2485,7 +1773,7 @@ def patch_wavy_capes_and_elyby_cape(root: Path) -> None:
         '}',
     )
 
-    ha_mod = root / "crates/horizon-client/src/ha_launcher/mod.rs"
+    ha_mod = root / "crates/sunrise-client/src/ha_launcher/mod.rs"
     replace_exact(
         ha_mod,
         'pub fn start(private: &Path, home: &Path) -> Start {\n',

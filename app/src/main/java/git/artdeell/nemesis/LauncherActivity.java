@@ -366,7 +366,7 @@ public class LauncherActivity extends BaseActivity {
             steps.add(new SpotlightTutorialOverlay.Step(
                     fragView.findViewById(R.id.play_button),
                     "Play Minecraft",
-                    "Tap PLAY to launch your selected Java instance or Horizon Rust Edition."));
+                    "Tap PLAY to launch your selected Java instance or Sunrise Rust Edition."));
             steps.add(new SpotlightTutorialOverlay.Step(
                     fragView.findViewById(R.id.home_instance_settings_button),
                     "Instance Management",
@@ -375,7 +375,7 @@ public class LauncherActivity extends BaseActivity {
         steps.add(new SpotlightTutorialOverlay.Step(
                 mLaunchWithRustPill,
                 "Switch Java / Rust Core",
-                "Toggle between classic Java Edition and the built-in Horizon Rust engine anytime."));
+                "Toggle between classic Java Edition and the built-in Sunrise Rust engine anytime."));
         steps.add(new SpotlightTutorialOverlay.Step(
                 mBoostStatusPill,
                 "Game Booster",

@@ -20,7 +20,7 @@ import git.artdeell.nemesis.booster.GameBoosterEngine;
 /**
  * Syncs Nemesis Launcher accounts (Microsoft, Ely.by, Offline) to Starling's Rust engine.
  * Writes nemesis-accounts-sync.json into both private app files and the Rust shared directory;
- * horizon-client reads and seals the tokens via Android Keystore SealedStore on startup.
+ * sunrise-client reads and seals the tokens via Android Keystore SealedStore on startup.
  */
 public final class RustAccountSync {
     private static final String TAG = "RustAccountSync";
@@ -75,7 +75,7 @@ public final class RustAccountSync {
 
             byte[] payload = root.toString().getBytes(StandardCharsets.UTF_8);
 
-            // Private app directory (horizon-client private_dir)
+            // Private app directory (sunrise-client private_dir)
             File privateDir = context.getFilesDir();
             writeAtomic(new File(privateDir, SYNC_FILE_NAME), payload);
             File starlingSub = new File(privateDir, "starling");

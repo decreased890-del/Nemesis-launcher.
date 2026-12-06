@@ -135,7 +135,7 @@ public final class RustPrepareService extends Service {
     private boolean loadNative() {
         if (mNativeLoaded) return true;
         try {
-            File otaLib = RustClientManager.findOtaHorizonLib(this);
+            File otaLib = RustClientManager.findOtaSunriseLib(this);
             if (otaLib != null && otaLib.isFile()) {
                 try {
                     System.load(otaLib.getAbsolutePath());
@@ -145,11 +145,11 @@ public final class RustPrepareService extends Service {
                     Log.w(TAG, "Failed loading OTA Rust library, falling back to bundled", t);
                 }
             }
-            System.loadLibrary("horizon_android");
+            System.loadLibrary("sunrise_android");
             mNativeLoaded = true;
             return true;
         } catch (Throwable t) {
-            Log.e(TAG, "Could not load libhorizon_android.so", t);
+            Log.e(TAG, "Could not load libsunrise_android.so", t);
             return false;
         }
     }

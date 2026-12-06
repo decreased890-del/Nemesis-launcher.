@@ -27,7 +27,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 120
     env:
-      STARLING_COMMIT: "65af189eb16a2de92fb3e416c3fd3a0adf6b2fa7"
+      STARLING_COMMIT: "7a34d592d5da792abe8a003eaab564f2711a83fb"
       RUST_VERSION: "0.9.0.${{ github.run_number }}"
     steps:
       - name: Checkout Nemesis Launcher
@@ -37,8 +37,8 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: starling-client/starling
-          ref: starling
-          fetch-depth: 50
+          ref: preview-2026.12.05
+          fetch-depth: 1
           path: starling
 
       - name: Pin Starling revision and apply Rust patches

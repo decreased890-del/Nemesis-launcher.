@@ -17,7 +17,7 @@ public class SettingsAccountsSyncFragment extends SettingsBaseGlassFragment {
     @Override
     protected void buildContent(@NonNull LinearLayout root) {
         addHeader(root, "Accounts Sync",
-                "Automatically syncs Microsoft, Ely.by, and Offline launcher accounts into Horizon Rust Edition.");
+                "Automatically syncs Microsoft, Ely.by, and Offline launcher accounts into Sunrise Rust Edition.");
         Account current = Accounts.getCurrent();
         addInfoRow(root, "Active Launcher Profile",
                 current != null ? current.username + " (" + current.authType.name() + ")" : "None");
