@@ -25,8 +25,8 @@ import git.artdeell.nemesis.R;
 import git.artdeell.nemesis.Tools;
 import git.artdeell.nemesis.fragments.GamepadMapperFragment;
 import git.artdeell.nemesis.input.CustomControls;
+import git.artdeell.nemesis.input.ExternalLayoutConverter;
 import git.artdeell.nemesis.input.LayoutBitmaps;
-import git.artdeell.nemesis.input.LayoutConverter;
 import git.artdeell.nemesis.prefs.LauncherPreferences;
 
 /** Complete Controls tab for Rust mode: Java layout editor, layout picker, sensitivity, gyro & gamepad. */
@@ -72,7 +72,8 @@ public class RustSettingsControlsFragment extends RustSettingsBaseFragment {
                 }
 
                 LayoutBitmaps.ControlsContainer container = LayoutBitmaps.load(tmpFile);
-                CustomControls parsed = LayoutConverter.internalLoad(new Point(1920, 1080), container.mControlsJson);
+                String nativeJson = ExternalLayoutConverter.ensureNativeJson(container.mControlsJson);
+                CustomControls parsed = ExternalLayoutConverter.loadAuto(new Point(1920, 1080), container.mControlsJson);
                 if (parsed == null || (parsed.mControlDataList == null && parsed.mJoystickDataList == null)) {
                     //noinspection ResultOfMethodCallIgnored
                     tmpFile.delete();
@@ -82,6 +83,12 @@ public class RustSettingsControlsFragment extends RustSettingsBaseFragment {
                         }
                     });
                     return;
+                }
+
+                try {
+                    ExternalLayoutConverter.persistNativeIfConverted(tmpFile, container.mControlsJson, nativeJson, container.mLayoutZip);
+                } catch (java.io.IOException e) {
+                    android.util.Log.w("ControlImport", "Converted layout could not be persisted; re-converted on load", e);
                 }
 
                 File target = new File(dir, baseName + ".json");

@@ -24,7 +24,10 @@ public class LayoutConverter {
         File jsonFile = new File(jsonPath);
         LayoutBitmaps.ControlsContainer container = LayoutBitmaps.load(jsonFile);
         LayoutBitmaps layoutBitmaps = container.mLayoutZip;
-        CustomControls controls = internalLoad(size, container.mControlsJson);
+        // Transparently support external (FCL/ZL) control files: convert to native v9 on the fly.
+        String nativeJson = ExternalLayoutConverter.ensureNativeJson(container.mControlsJson);
+        if(nativeJson == null) throw new IOException("Unsupported control layout version");
+        CustomControls controls = internalLoad(size, nativeJson);
         if(controls == null) throw new IOException("Unsupported control layout version");
         controls.mLayoutBitmaps = layoutBitmaps;
         return controls;

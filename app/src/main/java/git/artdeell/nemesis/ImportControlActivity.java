@@ -12,13 +12,14 @@ import android.widget.Toast;
 
 import androidx.annotation.Nullable;
 
+import android.graphics.Point;
+
+import git.artdeell.nemesis.input.ExternalLayoutConverter;
 import git.artdeell.nemesis.input.LayoutBitmaps;
+import git.artdeell.nemesis.input.CustomControls;
 import git.artdeell.nemesis.utils.FileUtils;
 
 import org.apache.commons.io.IOUtils;
-import org.json.JSONException;
-import org.json.JSONObject;
-
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
@@ -197,10 +198,21 @@ public class ImportControlActivity extends Activity {
      */
     private static boolean verify() {
         try {
-            LayoutBitmaps.ControlsContainer layout = LayoutBitmaps.load(new File(Tools.CTRLMAP_PATH,"TMP_IMPORT_FILE.json"));
-            JSONObject layoutJobj = new JSONObject(layout.mControlsJson);
-            return layoutJobj.has("version") && layoutJobj.has("mControlDataList");
-        }catch (IOException | JSONException e) {
+            File tmpFile = new File(Tools.CTRLMAP_PATH, "TMP_IMPORT_FILE.json");
+            LayoutBitmaps.ControlsContainer layout = LayoutBitmaps.load(tmpFile);
+            String nativeJson = ExternalLayoutConverter.ensureNativeJson(layout.mControlsJson);
+            if (nativeJson == null) return false;
+            // External (FCL/ZL) layouts were converted to native v9 - persist them in native form
+            // so the editor and the Rust control sync work on the stored file later on.
+            try {
+                ExternalLayoutConverter.persistNativeIfConverted(tmpFile, layout.mControlsJson, nativeJson, layout.mLayoutZip);
+            } catch (IOException | RuntimeException e) {
+                Log.w("ImportControlActivity", "Converted layout could not be persisted; it will be re-converted on every load", e);
+            }
+            CustomControls parsed = ExternalLayoutConverter.loadAuto(new Point(1920, 1080), nativeJson);
+            return parsed != null
+                    && (parsed.mControlDataList != null || parsed.mJoystickDataList != null);
+        }catch (IOException | RuntimeException e) {
             Log.w("ImportControlActivity", "Failed to validate layout", e);
             return false;
         }
