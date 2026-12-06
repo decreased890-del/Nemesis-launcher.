@@ -152,8 +152,8 @@ public final class ExternalLayoutConverter {
         try {
             JSONObject converted = supplier.get();
             return converted != null ? converted.toString() : null;
-        } catch (RuntimeException e) {
-            // JSONException, NumberFormatException, ArithmeticException and friends
+        } catch (Exception e) {
+            // JSONException (checked), NumberFormatException, ArithmeticException and friends
             Log.w(TAG, "Failed to convert " + what + " layout", e);
             return null;
         }

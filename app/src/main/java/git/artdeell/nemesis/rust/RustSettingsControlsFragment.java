@@ -87,7 +87,7 @@ public class RustSettingsControlsFragment extends RustSettingsBaseFragment {
 
                 try {
                     ExternalLayoutConverter.persistNativeIfConverted(tmpFile, container.mControlsJson, nativeJson, container.mLayoutZip);
-                } catch (java.io.IOException e) {
+                } catch (java.io.IOException | RuntimeException e) {
                     android.util.Log.w("ControlImport", "Converted layout could not be persisted; re-converted on load", e);
                 }
 
