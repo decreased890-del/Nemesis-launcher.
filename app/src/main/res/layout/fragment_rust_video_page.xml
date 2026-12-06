@@ -48,7 +48,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginStart="10dp"
                 android:layout_marginBottom="6dp"
-                android:allCaps="true"
+                android:textAllCaps="true"
                 android:fontFamily="@font/inter_semibold"
                 android:letterSpacing="0.09"
                 android:text="@string/ui_settings_tab_video"
