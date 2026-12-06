@@ -120,9 +120,12 @@ public class InstallTargetFragment extends Fragment {
         mDownload.setOnClickListener(v -> startInstall());
         mDownload.setEnabled(false);
 
-        // Loading the instances and decoding their icons off the main thread
+        // Loading the instances and decoding their icons off the main thread; capture everything the
+        // background thread needs up front so a detached fragment cannot crash it
+        final android.content.Context app = requireContext().getApplicationContext();
+        final android.content.res.Resources res = app.getResources();
         NemesisApplication.sExecutorService.execute(() -> {
-            List<Target> targets = loadTargets();
+            List<Target> targets = loadTargets(app, res);
             Tools.runOnUiThread(() -> {
                 if (!isAdded()) return;
                 mTargets.clear();
@@ -152,15 +155,15 @@ public class InstallTargetFragment extends Fragment {
         return builder.toString();
     }
 
-    private List<Target> loadTargets() {
+    private List<Target> loadTargets(android.content.Context app, android.content.res.Resources res) {
         List<Target> targets = new ArrayList<>();
-        boolean rustMode = RustClientManager.isRustMode(requireContext())
+        boolean rustMode = RustClientManager.isRustMode(app)
                 || mItem.apiSource == Constants.SOURCE_HORIZON;
         if (rustMode) {
             Drawable icon = androidx.core.content.ContextCompat.getDrawable(
-                    requireContext(), R.drawable.ic_nav_rust);
-            targets.add(new Target(getString(R.string.install_target_rust_name),
-                    getString(R.string.install_target_rust_meta), icon, null, true));
+                    app, R.drawable.ic_nav_rust);
+            targets.add(new Target(res.getString(R.string.install_target_rust_name),
+                    res.getString(R.string.install_target_rust_meta), icon, null, true));
             return targets;
         }
         List<Instance> instances;
@@ -187,7 +190,7 @@ public class InstallTargetFragment extends Fragment {
             }
             Drawable icon = null;
             try {
-                icon = InstanceIconProvider.fetchIcon(getResources(), instance);
+                icon = InstanceIconProvider.fetchIcon(res, instance);
             } catch (Throwable ignored) {}
             targets.add(new Target(
                     name != null ? name : (version != null ? version : "Instance"),

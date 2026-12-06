@@ -257,12 +257,15 @@ public class RustContentFragment extends Fragment {
 
         NemesisApplication.sExecutorService.execute(() -> {
             try {
+                final android.content.Context app = getContext() != null
+                        ? getContext().getApplicationContext() : null;
+                if (app == null) return;
                 if (section == SECTION_WORLDS) {
-                    File cacheDir = new File(requireContext().getCacheDir(), "world-import");
+                    File cacheDir = new File(app.getCacheDir(), "world-import");
                     //noinspection ResultOfMethodCallIgnored
                     cacheDir.mkdirs();
                     File cached = new File(cacheDir, displayName != null ? displayName : "import.zip");
-                    copyUriToFile(uri, cached);
+                    copyUriToFile(app, uri, cached);
                     try {
                         File destination = ContentInstaller.extractWorld(cached, targetDir, cached.getName());
                         Tools.runOnUiThread(() -> {
@@ -280,7 +283,7 @@ public class RustContentFragment extends Fragment {
                     name = FileUtils.escapeFileName(name.replace('\\', '_').replace('/', '_'));
                     if (name.isEmpty()) name = "pack.zip";
                     File destination = uniqueFile(targetDir, name);
-                    copyUriToFile(uri, destination);
+                    copyUriToFile(app, uri, destination);
                     final String importedName = destination.getName();
                     Tools.runOnUiThread(() -> {
                         if (!isAdded()) return;
@@ -291,9 +294,13 @@ public class RustContentFragment extends Fragment {
                     });
                 }
             } catch (Exception e) {
-                git.artdeell.nemesis.Tools.showErrorRemote(requireContext(),
-                        R.string.rust_library_toast_error, e instanceof Exception ? (Exception) e : new Exception(e));
+            android.content.Context ctx = getContext();
+            if (ctx != null) {
+                git.artdeell.nemesis.Tools.showErrorRemote(ctx,
+                        R.string.rust_library_toast_error,
+                        e instanceof Exception ? (Exception) e : new Exception(e));
             }
+        }
         });
     }
 
@@ -311,9 +318,9 @@ public class RustContentFragment extends Fragment {
         return null;
     }
 
-    private void copyUriToFile(Uri uri, File destination) throws java.io.IOException {
+    private void copyUriToFile(android.content.Context app, Uri uri, File destination) throws java.io.IOException {
         FileUtils.ensureParentDirectory(destination);
-        try (InputStream in = requireContext().getContentResolver().openInputStream(uri);
+        try (InputStream in = app.getContentResolver().openInputStream(uri);
              OutputStream out = new FileOutputStream(destination)) {
             if (in == null) throw new java.io.IOException("Could not open the picked file");
             byte[] buffer = new byte[8192];
