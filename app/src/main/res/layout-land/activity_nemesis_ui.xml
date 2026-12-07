@@ -448,47 +448,6 @@
         app:layout_constraintTop_toTopOf="parent" />
 
     <LinearLayout
-        android:id="@+id/launch_with_rust_pill"
-        android:layout_width="wrap_content"
-        android:layout_height="30dp"
-        android:layout_marginStart="8dp"
-        android:layout_marginTop="10dp"
-        android:layout_marginEnd="6dp"
-        android:background="@drawable/bg_account_chip"
-        android:clickable="true"
-        android:elevation="3dp"
-        android:focusable="true"
-        android:gravity="center_vertical"
-        android:orientation="horizontal"
-        android:paddingStart="9dp"
-        android:paddingEnd="6dp"
-        app:layout_constraintEnd_toStartOf="@id/boost_status_pill"
-        app:layout_constraintHorizontal_bias="1"
-        app:layout_constraintStart_toEndOf="@id/nav_wordmark"
-        app:layout_constraintTop_toTopOf="parent">
-
-        <TextView
-            android:id="@+id/launch_with_rust_label"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginEnd="5dp"
-            android:fontFamily="@font/inter_semibold"
-            android:includeFontPadding="false"
-            android:maxLines="1"
-            android:text="@string/launch_with_rust"
-            android:textColor="@color/ui_text"
-            android:textSize="10sp" />
-
-        <androidx.appcompat.widget.SwitchCompat
-            android:id="@+id/switch_launch_with_rust"
-            style="@style/Nemesis.Ui.Toggle"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:minWidth="0dp"
-            android:minHeight="0dp" />
-    </LinearLayout>
-
-    <LinearLayout
         android:id="@+id/boost_status_pill"
         android:layout_width="wrap_content"
         android:layout_height="30dp"

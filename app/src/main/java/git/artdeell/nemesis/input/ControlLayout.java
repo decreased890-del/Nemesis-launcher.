@@ -571,6 +571,18 @@ public class ControlLayout extends FrameLayout {
 			select.setOnClickListener(v -> {
 				File selected = flv.getSelectedFile();
 				if (selected == null) return;
+				if (ExternalLayoutConverter.isRustTouchProfile(selected)) {
+					// A Rust Edition touch profile is not a control layout: import it as the
+					// active Rust touch profile instead of rejecting the file.
+					int targets = git.artdeell.nemesis.rust.JavaControlsConverter
+							.writeRustTouchProfile(getContext(), selected);
+					Toast.makeText(getContext(),
+							targets > 0 ? R.string.import_rust_touch_done
+									: R.string.import_control_invalid_file,
+							Toast.LENGTH_LONG).show();
+					dialog.dismiss();
+					return;
+				}
 				try {
 					loadLayout(selected.getAbsolutePath());
 				}catch (IOException | JsonSyntaxException e) {
@@ -605,6 +617,18 @@ public class ControlLayout extends FrameLayout {
 			select.setOnClickListener(v -> {
 				File selected = flv.getSelectedFile();
 				if (selected == null) return;
+				if (ExternalLayoutConverter.isRustTouchProfile(selected)) {
+					// A Rust Edition touch profile is not a control layout: import it as the
+					// active Rust touch profile instead of rejecting the file.
+					int targets = git.artdeell.nemesis.rust.JavaControlsConverter
+							.writeRustTouchProfile(getContext(), selected);
+					Toast.makeText(getContext(),
+							targets > 0 ? R.string.import_rust_touch_done
+									: R.string.import_control_invalid_file,
+							Toast.LENGTH_LONG).show();
+					dialog.dismiss();
+					return;
+				}
 				try {
 					// Validate before making it the default: a broken layout must not wedge the
 					// editor and every future launch behind a dialog.

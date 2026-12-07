@@ -140,7 +140,8 @@ public class SearchModFragment extends Fragment implements ModItemAdapter.Search
             uri -> {
                 if (uri == null) return;
                 Context context = getContext();
-                ContentResolver contentResolver = getContext().getContentResolver();
+                if (context == null) return;
+                ContentResolver contentResolver = context.getContentResolver();
                 NemesisApplication.sExecutorService.execute(() -> {
                     performLocalInstall(uri, context, contentResolver);
                 });
@@ -398,12 +399,16 @@ public class SearchModFragment extends Fragment implements ModItemAdapter.Search
 
     @Override
     public void onSearchFinished() {
+        // The search task posts to the UI thread, so this can run after the fragment is gone.
+        if (!isAdded() || getView() == null) return;
         mSearchProgressBar.setVisibility(View.GONE);
         mStatusTextView.setVisibility(View.GONE);
     }
 
     @Override
     public void onSearchError(int error) {
+        // The search task posts to the UI thread, so this can run after the fragment is gone.
+        if (!isAdded() || getView() == null) return;
         mSearchProgressBar.setVisibility(View.GONE);
         mStatusTextView.setVisibility(View.VISIBLE);
         switch (error) {

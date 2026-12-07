@@ -162,6 +162,21 @@ public final class ExternalLayoutConverter {
     }
 
     /**
+     * True when the file parses as a Rust Edition touch profile ({@code nemesis-touch.json})
+     * rather than a control layout. Import surfaces use this to route touch profiles into the
+     * Rust touch profile importer instead of rejecting them.
+     */
+    public static boolean isRustTouchProfile(File file) {
+        try {
+            LayoutBitmaps.ControlsContainer container = LayoutBitmaps.load(file);
+            JSONObject root = new JSONObject(stripJsonPreamble(container.mControlsJson));
+            return detectFormat(root) == FORMAT_RUST;
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    /**
      * Returns a JSON string that {@link LayoutConverter#internalLoad} accepts.
      * Native input is returned unchanged; external input is converted to native v9.
      * Returns {@code null} when the input is not a supported control layout.

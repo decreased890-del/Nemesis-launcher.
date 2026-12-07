@@ -117,10 +117,10 @@ public class LauncherActivity extends BaseActivity {
     private Bitmap mCustomBackground;
     private String mCustomBackgroundFile;
     private View mSidebar, mWordmark, mBackgroundDim, mAccountChipTap;
-    private View mLaunchWithRustPill, mDarkUiPill, mBoostStatusPill;
+    private View mDarkUiPill, mBoostStatusPill;
     private TextView mBoostStatusLabel;
-    private androidx.appcompat.widget.SwitchCompat mLaunchWithRustSwitch, mDarkUiSwitch;
-    private boolean mUpdatingRustSwitch, mUpdatingDarkSwitch;
+    private androidx.appcompat.widget.SwitchCompat mDarkUiSwitch;
+    private boolean mUpdatingDarkSwitch;
     private int mActiveSettingsTab = -1;
     private LiveBackgroundView mBackgroundArt;
     private ImageView mBackgroundBlur;
@@ -313,11 +313,18 @@ public class LauncherActivity extends BaseActivity {
         maybeShowOnboarding();
     }
 
+    /** The Launch-with-Rust pill lives in the home dashboard fragment, not the activity shell. */
+    private View findRustPill() {
+        Fragment current = getCurrentFragment();
+        View fragView = current != null ? current.getView() : null;
+        return fragView != null ? fragView.findViewById(R.id.launch_with_rust_pill) : null;
+    }
+
     private void playChromeEntrance() {
         float offset = 28f * getResources().getDisplayMetrics().density;
         android.view.animation.DecelerateInterpolator interp = new android.view.animation.DecelerateInterpolator(1.6f);
         View[] top = new View[]{
-                mWordmark, mLaunchWithRustPill, mBoostStatusPill, mAccountSpinner, mDarkUiPill
+                mWordmark, mBoostStatusPill, mAccountSpinner, mDarkUiPill
         };
         for (int i = 0; i < top.length; i++) {
             View v = top[i];
@@ -372,10 +379,13 @@ public class LauncherActivity extends BaseActivity {
                     "Instance Management",
                     "Manage installed mods, resource packs, shaders, worlds, logs, and playtime here."));
         }
-        steps.add(new SpotlightTutorialOverlay.Step(
-                mLaunchWithRustPill,
-                "Switch Java / Rust Core",
-                "Toggle between classic Java Edition and the built-in Sunrise Rust engine anytime."));
+        View rustPill = findRustPill();
+        if (rustPill != null) {
+            steps.add(new SpotlightTutorialOverlay.Step(
+                    rustPill,
+                    "Switch Java / Rust Core",
+                    "Toggle between classic Java Edition and the built-in Sunrise Rust engine anytime."));
+        }
         steps.add(new SpotlightTutorialOverlay.Step(
                 mBoostStatusPill,
                 "Game Booster",
@@ -736,10 +746,7 @@ public class LauncherActivity extends BaseActivity {
                 || fragment instanceof InstallTargetFragment;
         int homeVisibility = isHome || modal ? View.VISIBLE : View.GONE;
         mWordmark.setVisibility(homeVisibility);
-        if(mLaunchWithRustPill != null) {
-            mLaunchWithRustPill.setVisibility(homeVisibility);
-            updateEditionToggle();
-        }
+        updateEditionToggle();
         if (mBoostStatusPill != null) {
             mBoostStatusPill.setVisibility(homeVisibility);
             updateBoostStatusPill();
@@ -790,7 +797,7 @@ public class LauncherActivity extends BaseActivity {
                 findViewById(R.id.nemesis_root),
                 mBackgroundScrim,
                 mSidebar,
-                mLaunchWithRustPill,
+                null,
                 mDarkUiPill,
                 palette);
         if (fragment != null && fragment.getView() != null) {
@@ -976,7 +983,7 @@ public class LauncherActivity extends BaseActivity {
             params.topMargin = dp(17) + cutout.top;
             wordmark.setLayoutParams(params);
         }
-        for (int pillId : new int[]{R.id.launch_with_rust_pill, R.id.boost_status_pill, R.id.account_spinner, R.id.account_chip_tap, R.id.dark_ui_pill}) {
+        for (int pillId : new int[]{R.id.boost_status_pill, R.id.account_spinner, R.id.account_chip_tap, R.id.dark_ui_pill}) {
             View p = findViewById(pillId);
             if (p != null) {
                 ViewGroup.MarginLayoutParams params = (ViewGroup.MarginLayoutParams) p.getLayoutParams();
@@ -996,18 +1003,6 @@ public class LauncherActivity extends BaseActivity {
         }
         mSidebar = findViewById(R.id.sidebar);
         mWordmark = findViewById(R.id.nav_wordmark);
-        mLaunchWithRustPill = findViewById(R.id.launch_with_rust_pill);
-        mLaunchWithRustSwitch = findViewById(R.id.switch_launch_with_rust);
-        if (mLaunchWithRustPill != null && mLaunchWithRustSwitch != null) {
-            updateEditionToggle();
-            mLaunchWithRustPill.setOnClickListener(v -> mLaunchWithRustSwitch.toggle());
-            mLaunchWithRustSwitch.setOnCheckedChangeListener((buttonView, isChecked) -> {
-                if (!mUpdatingRustSwitch) {
-                    selectEdition(isChecked);
-                }
-            });
-        }
-
         mBoostStatusPill = findViewById(R.id.boost_status_pill);
         mBoostStatusLabel = findViewById(R.id.boost_status_label);
         if (mBoostStatusPill != null) {
@@ -1065,7 +1060,7 @@ public class LauncherActivity extends BaseActivity {
         }
     }
 
-    private void selectEdition(boolean rustMode) {
+    public void selectEdition(boolean rustMode) {
         if (RustClientManager.isRustMode(this) == rustMode) return;
         RustClientManager.setRustMode(this, rustMode);
         updateEditionToggle();
@@ -1093,14 +1088,6 @@ public class LauncherActivity extends BaseActivity {
         View navInstances = findViewById(R.id.nav_instances_button);
         if (navInstances != null) {
             navInstances.setVisibility(rustMode ? View.GONE : View.VISIBLE);
-        }
-        if (mLaunchWithRustSwitch != null && mLaunchWithRustSwitch.isChecked() != rustMode) {
-            mUpdatingRustSwitch = true;
-            mLaunchWithRustSwitch.setChecked(rustMode);
-            mUpdatingRustSwitch = false;
-        }
-        if (mLaunchWithRustPill != null) {
-            mLaunchWithRustPill.setSelected(rustMode);
         }
         applyWallpaperTheme(getCurrentFragment());
     }

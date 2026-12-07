@@ -55,6 +55,7 @@
                 android:id="@+id/home_chip_loader"
                 style="@style/Nemesis.HeroTag"
                 android:layout_height="19dp"
+                android:layout_gravity="center_vertical"
                 android:layout_marginEnd="6dp"
                 android:paddingStart="8dp"
                 android:paddingEnd="8dp"
@@ -65,6 +66,7 @@
                 android:id="@+id/home_chip_mods"
                 style="@style/Nemesis.HeroTag"
                 android:layout_height="19dp"
+                android:layout_gravity="center_vertical"
                 android:layout_marginEnd="6dp"
                 android:paddingStart="8dp"
                 android:paddingEnd="8dp"
@@ -76,6 +78,7 @@
                 android:id="@+id/home_chip_worlds"
                 style="@style/Nemesis.HeroTag"
                 android:layout_height="19dp"
+                android:layout_gravity="center_vertical"
                 android:layout_marginEnd="6dp"
                 android:paddingStart="8dp"
                 android:paddingEnd="8dp"
@@ -87,11 +90,47 @@
                 android:id="@+id/home_chip_packs"
                 style="@style/Nemesis.HeroTag"
                 android:layout_height="19dp"
+                android:layout_gravity="center_vertical"
                 android:paddingStart="8dp"
                 android:paddingEnd="8dp"
                 android:textSize="9sp"
                 android:visibility="gone"
                 tools:text="Packs 2" />
+
+            <LinearLayout
+                android:id="@+id/launch_with_rust_pill"
+                android:layout_width="wrap_content"
+                android:layout_height="30dp"
+                android:layout_gravity="center_vertical"
+                android:layout_marginStart="2dp"
+                android:background="@drawable/bg_account_chip"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingStart="9dp"
+                android:paddingEnd="6dp">
+
+                <TextView
+                    android:id="@+id/launch_with_rust_label"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginEnd="5dp"
+                    android:fontFamily="@font/inter_semibold"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:text="@string/launch_with_rust"
+                    android:textColor="@color/ui_text"
+                    android:textSize="10sp" />
+
+                <androidx.appcompat.widget.SwitchCompat
+                    android:id="@+id/switch_launch_with_rust"
+                    style="@style/Nemesis.Ui.Toggle"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:minWidth="0dp"
+                    android:minHeight="0dp" />
+            </LinearLayout>
         </LinearLayout>
 
         <LinearLayout

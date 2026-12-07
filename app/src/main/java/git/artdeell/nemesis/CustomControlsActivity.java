@@ -140,6 +140,17 @@ public class CustomControlsActivity extends BaseActivity implements EditorExitab
 				// A configured default that cannot load (e.g. a truncated import) would otherwise
 				// fail identically on every single open. Fall back to the built-in layout and only
 				// clear the preference; the broken file is left untouched for the user to inspect.
+				// A configured default that is a Rust Edition touch profile can never load as a
+				// Java layout: import it as the active Rust touch profile instead of discarding it.
+				String configured = LauncherPreferences.PREF_DEFAULTCTRL_PATH;
+				boolean rustTouchImported = false;
+				if (configured != null && !configured.equals(Tools.CTRLDEF_FILE)) {
+					java.io.File configuredFile = new java.io.File(configured);
+					if (git.artdeell.nemesis.input.ExternalLayoutConverter.isRustTouchProfile(configuredFile)) {
+						rustTouchImported = git.artdeell.nemesis.rust.JavaControlsConverter
+								.writeRustTouchProfile(getApplicationContext(), configuredFile) > 0;
+					}
+				}
 				if (recoverBrokenDefault()) {
 					try {
 						mControlLayout.loadLayout(Tools.CTRLDEF_FILE);
@@ -151,7 +162,8 @@ public class CustomControlsActivity extends BaseActivity implements EditorExitab
 					// the editor behind an error dialog.
 					String message = e.getMessage();
 					Toast.makeText(this,
-							message != null ? message : getString(R.string.customctrl_default_unreadable),
+							rustTouchImported ? getString(R.string.import_rust_touch_reset)
+									: (message != null ? message : getString(R.string.customctrl_default_unreadable)),
 							Toast.LENGTH_LONG).show();
 				} else {
 					// Not recoverable (e.g. the built-in default itself failed to load).

@@ -13,6 +13,7 @@ import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.appcompat.widget.SwitchCompat;
 import androidx.fragment.app.Fragment;
 
 import com.kdt.mcgui.mcVersionSpinner;
@@ -40,6 +41,8 @@ public class MainMenuFragment extends Fragment {
     private TextView mPlayButton;
     private TextView mName, mMeta;
     private TextView mChipLoader, mChipMods, mChipWorlds, mChipPacks;
+    private View mLaunchWithRustPill;
+    private SwitchCompat mLaunchWithRustSwitch;
     private String mVersion;
     private Object mLastSelection;
     private int mBindToken;
@@ -67,6 +70,16 @@ public class MainMenuFragment extends Fragment {
         mChipMods = view.findViewById(R.id.home_chip_mods);
         mChipWorlds = view.findViewById(R.id.home_chip_worlds);
         mChipPacks = view.findViewById(R.id.home_chip_packs);
+        mLaunchWithRustPill = view.findViewById(R.id.launch_with_rust_pill);
+        mLaunchWithRustSwitch = view.findViewById(R.id.switch_launch_with_rust);
+        if (mLaunchWithRustPill != null && mLaunchWithRustSwitch != null) {
+            mLaunchWithRustPill.setOnClickListener(v -> mLaunchWithRustSwitch.toggle());
+            mLaunchWithRustSwitch.setOnCheckedChangeListener((buttonView, isChecked) -> {
+                if (isAdded() && getActivity() instanceof git.artdeell.nemesis.LauncherActivity) {
+                    ((git.artdeell.nemesis.LauncherActivity) getActivity()).selectEdition(isChecked);
+                }
+            });
+        }
 
         mVersionSpinner = view.findViewById(R.id.mc_version_spinner);
         mInstanceButton = view.findViewById(R.id.home_instance_button);
@@ -136,9 +149,22 @@ public class MainMenuFragment extends Fragment {
         RustClientManager.launch(requireContext());
     }
 
+    /** Syncs the Launch-with-Rust toggle with the stored mode. */
+    private void syncEditionToggle() {
+        if (mLaunchWithRustSwitch == null) return;
+        boolean rustMode = RustClientManager.isRustMode(requireContext());
+        if (mLaunchWithRustSwitch.isChecked() != rustMode) {
+            mLaunchWithRustSwitch.setChecked(rustMode);
+        }
+        if (mLaunchWithRustPill != null) {
+            mLaunchWithRustPill.setSelected(rustMode);
+        }
+    }
+
     /** Refreshes the home dashboard for the current Java vs Rust launch mode. */
     public void refreshMode() {
         if (!isAdded() || mName == null) return;
+        syncEditionToggle();
         if (isRustMode()) {
             mBindToken++;
             mVersionSpinner.setVisibility(View.GONE);

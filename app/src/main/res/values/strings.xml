@@ -417,6 +417,8 @@
     <string name="import_control_verifying_file">File is being verified, please wait and try again…</string>
     <string name="import_control_invalid_name">Invalid name or file already exists</string>
     <string name="import_control_done">Importation done</string>
+    <string name="import_rust_touch_done">Imported as the Rust touch profile</string>
+    <string name="import_rust_touch_reset">Imported as the Rust touch profile; Java controls were reset to the built-in layout</string>
     <!--
     <string name="control_more3"></string>
     <string name="control_more4"></string>

@@ -75,6 +75,25 @@ public class LauncherPreferenceControlFragment extends SettingsTabFragment {
                     org.apache.commons.io.IOUtils.copy(is, os);
                 }
 
+                // A Rust Edition touch profile is not a control layout: import it as the active
+                // Rust touch profile instead of rejecting the file (same behavior as the Rust
+                // Edition controls settings).
+                if (ExternalLayoutConverter.isRustTouchProfile(tmpFile)) {
+                    int targets = git.artdeell.nemesis.rust.JavaControlsConverter
+                            .writeRustTouchProfile(app, tmpFile);
+                    //noinspection ResultOfMethodCallIgnored
+                    tmpFile.delete();
+                    Tools.runOnUiThread(() -> {
+                        if (isAdded()) {
+                            Toast.makeText(requireContext(),
+                                    targets > 0 ? R.string.import_rust_touch_done
+                                            : R.string.import_control_invalid_file,
+                                    Toast.LENGTH_LONG).show();
+                        }
+                    });
+                    return;
+                }
+
                 LayoutBitmaps.ControlsContainer container = LayoutBitmaps.load(tmpFile);
                 String nativeJson = ExternalLayoutConverter.ensureNativeJson(container.mControlsJson);
                 CustomControls parsed = ExternalLayoutConverter.loadAuto(new Point(1920, 1080), container.mControlsJson);

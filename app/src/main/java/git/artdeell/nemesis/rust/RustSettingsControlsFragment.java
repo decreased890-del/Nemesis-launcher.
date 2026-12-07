@@ -278,6 +278,18 @@ public class RustSettingsControlsFragment extends RustSettingsBaseFragment {
             select.setOnClickListener(v -> {
                 File selected = flv.getSelectedFile();
                 if (selected == null) return;
+                if (ExternalLayoutConverter.isRustTouchProfile(selected)) {
+                    // A Rust Edition touch profile: import it as the active Rust touch
+                    // profile (verbatim) instead of refusing it inside the Rust settings.
+                    int targets = JavaControlsConverter.writeRustTouchProfile(
+                            requireContext().getApplicationContext(), selected);
+                    Toast.makeText(requireContext(),
+                            targets > 0 ? R.string.import_rust_touch_done
+                                    : R.string.import_control_invalid_file,
+                            Toast.LENGTH_LONG).show();
+                    dialog.dismiss();
+                    return;
+                }
                 String path = selected.getAbsolutePath();
                 // Refuse to point the active layout at a file we cannot parse: without this the
                 // preferences would hold a broken path and the editor would fail on open.

@@ -95,6 +95,24 @@ public class ImportControlActivity extends Activity {
         new Thread(() -> {
             importControlFile();
 
+            // A Rust Edition touch profile is not a control layout: import it as the active Rust
+            // touch profile instead of rejecting the file.
+            File tmpFile = new File(Tools.CTRLMAP_PATH + "/TMP_IMPORT_FILE.json");
+            if (ExternalLayoutConverter.isRustTouchProfile(tmpFile)) {
+                int targets = git.artdeell.nemesis.rust.JavaControlsConverter
+                        .writeRustTouchProfile(getApplicationContext(), tmpFile);
+                //noinspection ResultOfMethodCallIgnored
+                tmpFile.delete();
+                runOnUiThread(() -> {
+                    Toast.makeText(ImportControlActivity.this,
+                            targets > 0 ? R.string.import_rust_touch_done
+                                    : R.string.import_control_invalid_file,
+                            Toast.LENGTH_LONG).show();
+                    finishAndRemoveTask();
+                });
+                return;
+            }
+
             String problem = verify();
             if(problem == null)mIsFileVerified = true;
             else runOnUiThread(() -> {
