@@ -27,7 +27,7 @@ import git.artdeell.nemesis.Tools;
  * <p>Nemesis only loads its own layout schema, which is why importing an FCL or ZL file used to
  * fail with "import failed". External layouts are translated ahead of time into v9 JSON; the
  * result can then flow through the regular layout loader, the control editor and the Rust
- * sunrise-touch.json sync like any native layout.</p>
+ * nemesis-touch.json sync like any native layout.</p>
  *
  * <p>Supported input:</p>
  * <ul>
@@ -111,6 +111,10 @@ public final class ExternalLayoutConverter {
     public static final int FORMAT_NATIVE = 0;
     public static final int FORMAT_FCL = 1;
     public static final int FORMAT_ZL = 2;
+    /** A Rust Edition touch profile ({@code nemesis-touch.json} or an exported preset), not a
+     * control layout at all. The Rust Edition importer handles it verbatim; every other caller
+     * refuses it with a clear message. */
+    public static final int FORMAT_RUST = 3;
 
     private ExternalLayoutConverter() {}
 
@@ -147,6 +151,13 @@ public final class ExternalLayoutConverter {
         if (root.has("version") || root.has("mControlDataList")) return FORMAT_NATIVE;
         if (root.has("viewGroups") || root.has("controllerVersion")) return FORMAT_FCL;
         if (root.has("layers") || root.has("editorVersion")) return FORMAT_ZL;
+        // Rust Edition touch profiles carry no Java/FCL/ZL marker, only their own schema's keys.
+        if (root.has("control_style") || root.has("input_selection")
+                || root.has("button_visibility") || root.has("active_goy_preset")
+                || root.has("virtual_mouse_sensitivity")
+                || (root.has("layouts") && root.has("custom_buttons"))) {
+            return FORMAT_RUST;
+        }
         return FORMAT_UNKNOWN;
     }
 
@@ -172,6 +183,9 @@ public final class ExternalLayoutConverter {
                 return safeConvert(() -> convertFcl(root), "FCL");
             case FORMAT_ZL:
                 return safeConvert(() -> convertZl(root), "ZL");
+            case FORMAT_RUST:
+                return fail("this is a Rust Edition touch profile, not a control layout; "
+                        + "import it from the Rust Edition controls settings instead");
             default:
                 return fail("unknown control layout format (top-level keys: " + describeKeys(root) + ")");
         }

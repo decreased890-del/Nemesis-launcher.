@@ -1617,25 +1617,520 @@ def patch_options_main_page(root: Path) -> None:
         '                    // on the launcher\'s own Nemesis settings (Sodium), not twice.\n',
     )
 
-    import re
+    # The row label itself is handled by the generic brand pass in patch_rebrand_sunrise,
+    # which rewrites "Sunrise" in the values of every lang file (keys stay).
 
-    lang_dir = root / "crates/sunrise-client/assets/sunrise/lang"
-    key_pattern = re.compile(r'("sunrise\.pages\.open\.sunrise_settings":\s*")([^"]*)(")')
-    for lang_file in sorted(lang_dir.glob("*.json")):
-        text = lang_file.read_text(encoding="utf-8")
-        m = key_pattern.search(text)
-        if m is None:
-            raise RuntimeError(f"sunrise_settings lang key not found in {lang_file}")
-        value = m.group(2)
-        if "Sunrise" in value:
-            new_value = value.replace("Sunrise", "Nemesis")
-        elif lang_file.name == "hi_in.json":
-            # Hindi used the old Horizon branding translated to Devanagari
-            new_value = "Nemesis सेटिंग्स..."
-        else:
-            new_value = "Nemesis Settings..."
-        text = text[: m.start(2)] + new_value + text[m.end(2):]
-        lang_file.write_text(text, encoding="utf-8")
+
+def patch_rebrand_sunrise(root: Path) -> None:
+    """Nemesis rebrand: user-visible "Sunrise" becomes "Nemesis".
+
+    The settings screens and the in-game launcher still carry the upstream brand in
+    hardcoded literals and in the language files. This keeps the rebrand consistent with
+    the earlier Nemesis Settings rename (patch_options_main_page).
+
+    Deliberately NOT touched:
+      - code identifiers (Page::Sunrise, SunriseRow, SourceId::Sunrise, Kind::Sunrise);
+      - language KEYS (the English-sentence keys double as tr() fallbacks);
+      - lowercase identifiers, paths and URLs (sunrise-touch.json, sunrise-mods,
+        playsunrise.net, controls/goycontrol);
+      - the wire protocol (sunrise-protocol channel names, S2C payload ids);
+      - thousands of internal diagnostic lines and doc comments that mention
+        "Sunrise"; they are developer-facing, not UI;
+    Player-visible log lines ARE renamed: the crash-report header, the log's first
+    line, and the "resources loaded" line (with the two log-parser test fixtures).
+      - lowercase identifiers, paths and URLs of the upstream registry the game talks
+        to (playsunrise.net, the LOADER tag "sunrise", the v2 index location, the
+        Windows folder migration source);
+        those name a real third-party service, renaming them would be a false claim;
+      - attribution lines naming the Sunrise project as the maker/endorsement policy
+        ("Made by Sunrise", "Not made or endorsed by the Sunrise project",
+        "The Sunrise contributors");
+      - test-only fixture literals (assert messages, forged crash-report lines).
+    Crash-report system-detail keys ARE renamed ("Sunrise Version" -> "Nemesis Version").
+    """
+    import json
+
+    render = root / "crates/sunrise-client-render/src"
+    client = root / "crates/sunrise-client/src"
+    ha = client / "ha_launcher"
+
+    # ---- Settings shell chrome: the big wordmark over the search field ----
+    replace_exact(
+        render / "settings_shell.rs",
+        '    let sunrise = Text::literal("Sunrise");\n',
+        '    let sunrise = Text::literal("Nemesis");\n',
+    )
+
+    # ---- Boot wordmarks (both platform branches) ----
+    replace_exact(
+        client / "ui_theme.rs",
+        '        ("Starling", "Minecraft on Android, in Rust")',
+        '        ("Nemesis", "Minecraft on Android, in Rust")',
+    )
+    replace_exact(
+        client / "ui_theme.rs",
+        '        ("Sunrise", "Rust based minecraft client")',
+        '        ("Nemesis", "Rust based minecraft client")',
+    )
+
+    # ---- Windows boot splash (brand wordmark) ----
+    replace_exact(
+        root / "crates/sunrise-threads/src/boot_paint.rs",
+        '        let text: Vec<u16> = "Sunrise".encode_utf16().collect();',
+        '        let text: Vec<u16> = "Nemesis".encode_utf16().collect();',
+    )
+
+    # ---- In-game launcher (Browse/import): source label and raw English strings ----
+    browser = ha / "browser.rs"
+    replace_exact(browser,
+                  '            SourceId::Sunrise => "Sunrise",',
+                  '            SourceId::Sunrise => "Nemesis",')
+    replace_exact(browser,
+                  "    \"Sunrise's shader packs are on Sunrise's registry: pick Sunrise.\";",
+                  '    "Nemesis shader packs are on the Nemesis registry: pick Nemesis.";')
+    replace_exact(browser,
+                  '            Some(other) => Support::No(format!("Made for Sunrise on {other}.")),',
+                  '            Some(other) => Support::No(format!("Made for Nemesis on {other}.")),')
+    replace_exact(browser,
+                  '            Support::Partial("Sunrise runs the mods it can port, from your own downloads.".into())',
+                  '            Support::Partial("Nemesis runs the mods it can port, from your own downloads.".into())')
+    replace_exact(browser,
+                  '        Kind::Shader => Support::No("Not one of Sunrise\'s own shader packs.".into()),',
+                  '        Kind::Shader => Support::No("Not one of Nemesis\'s own shader packs.".into()),')
+    replace_exact(browser,
+                  '                    "Made for {newest}: Sunrise ports mods made for 1.21 and later."',
+                  '                    "Made for {newest}: Nemesis ports mods made for 1.21 and later."')
+    # DATAPACK_SUPPORT: raw user-facing literal (line-wrapped const) — rename the brand token.
+    replace_exact(browser,
+                  "pub const DATAPACK_SUPPORT: &str = \"Sunrise runs a data pack's",
+                  "pub const DATAPACK_SUPPORT: &str = \"Nemesis runs a data pack's")
+
+    installed = ha / "browser" / "installed.rs"
+    for old, new in [
+        ("\"{} doesn't run in Sunrise: {why}\",", "\"{} doesn't run in Nemesis: {why}\","),
+        ('None => format!("{} has no version Sunrise runs.", project.title),',
+         'None => format!("{} has no version Nemesis runs.", project.title),'),
+        ("\"{} needs {id} on {}, which isn't a pack Sunrise loads (a Java mod?).\",",
+         "\"{} needs {id} on {}, which isn't a pack Nemesis loads (a Java mod?).\","),
+        ("nothing in Sunrise yet", "nothing in Nemesis yet"),
+    ]:
+        replace_exact(installed, old, new)
+
+    replace_exact(ha / "browser" / "java.rs",
+                  '"{} has no Fabric, NeoForge or Forge version Sunrise can port.",',
+                  '"{} has no Fabric, NeoForge or Forge version Nemesis can port.",')
+    replace_exact(ha / "browser" / "java.rs",
+                  "\"{} doesn't run in Sunrise: {}\",",
+                  "\"{} doesn't run in Nemesis: {}\",")
+    replace_exact(ha / "browser" / "modrinth.rs",
+                  '"Modrinth: {id} is not a pack Sunrise loads."',
+                  '"Modrinth: {id} is not a pack Nemesis loads."')
+    replace_exact(ha / "browser" / "curseforge.rs",
+                  '"CurseForge: {id} is not a pack Sunrise loads."',
+                  '"CurseForge: {id} is not a pack Nemesis loads."')
+
+    # ---- Catalog / import: file-type labels, status lines, size errors ----
+    catalog = ha / "catalog.rs"
+    for old, new in [
+        ('"Sunrise Mod (.smod)"', '"Nemesis Mod (.smod)"'),
+        ('"Sunrise Shader (.sshader)"', '"Nemesis Shader (.sshader)"'),
+        ('"Sunrise Native Mod (.hnmod)"', '"Nemesis Native Mod (.hnmod)"'),
+        ('"Sunrise Native Mod (.smod)"', '"Nemesis Native Mod (.smod)"'),
+        ('"Sunrise mod exceeds 32 MiB"', '"Nemesis mod exceeds 32 MiB"'),
+        ('"No Sunrise shader packs match this search. Try another query or import a .sshader."',
+         '"No Nemesis shader packs match this search. Try another query or import a .sshader."'),
+        ('"Downloading Sunrise mod package..."', '"Downloading Nemesis mod package..."'),
+        ('"Built-in Sunrise Mod  •  {b_desc}  •  {b_id}"', '"Built-in Nemesis Mod  •  {b_desc}  •  {b_id}"'),
+    ]:
+        replace_all(catalog, old, new)
+
+    replace_all(ha / "content_files.rs", "Sunrise mod exceeds 32 MiB", "Nemesis mod exceeds 32 MiB")
+    replace_exact(ha / "content_files.rs",
+                  '.map_err(|e| format!("Invalid Sunrise mod: {e}"))?;',
+                  '.map_err(|e| format!("Invalid Nemesis mod: {e}"))?;')
+
+    document_store = ha / "document_store.rs"
+    for old, new in [
+        ('"Invalid Sunrise document"', '"Invalid Nemesis document"'),
+        ('"This name is reserved by the Sunrise launcher."', '"This name is reserved by the Nemesis launcher."'),
+        ('"Path escapes the Sunrise home directory."', '"Path escapes the Nemesis home directory."'),
+        ('"Symbolic links are not permitted in Sunrise directories."',
+         '"Symbolic links are not permitted in Nemesis directories."'),
+        ('Some("smod") => "Sunrise Mod (.smod)".into(),', 'Some("smod") => "Nemesis Mod (.smod)".into(),'),
+        ('Some("sshader") => "Sunrise Shader (.sshader)".into(),', 'Some("sshader") => "Nemesis Shader (.sshader)".into(),'),
+    ]:
+        replace_exact(document_store, old, new)
+
+    replace_exact(ha / "launcher_pages.rs",
+                  '                    "Sunrise Built-in • Tap for versions, Modrinth info & screenshots",',
+                  '                    "Nemesis Built-in • Tap for versions, Modrinth info & screenshots",')
+    replace_exact(ha / "launcher_pages.rs",
+                  '                        author: "Sunrise Built-in".into(),',
+                  '                        author: "Nemesis Built-in".into(),')
+
+    # ---- Clipboard label (Android) and controllers' log lines (shown in Logs) ----
+    replace_exact(ha / "platform.rs",
+                  '        let label = JObject::from(env.new_string("Sunrise")?);',
+                  '        let label = JObject::from(env.new_string("Nemesis")?);')
+    gamepad = root / "extras/mods/controllers/src/gamepad.rs"
+    controllers_lib = root / "extras/mods/controllers/src/lib.rs"
+    replace_all(gamepad, "Sunrise Controllers:", "Nemesis Controllers:")
+    replace_all(controllers_lib, "Sunrise Controllers:", "Nemesis Controllers:")
+
+    # ---- Raw user-facing literals outside the lang files ----
+    # GPU pass/texture debug labels (visible in the in-game GPU profiler and debug overlay):
+    # everything string-quoted starting with "Sunrise " in the graphics backends becomes Nemesis.
+    gfx = render / "gfx"
+    blanket = list(sorted(gfx.rglob("*.rs"))) + [
+        render / "gfx.rs",
+        render / "hud" / "cit_glint.rs",
+        render / "hud" / "renderer.rs",
+        root / "crates/sunrise-client/src/debug_overlay.rs",
+        root / "crates/sunrise-client-gameplay/src/game/interface/debug_lines_client.rs",
+        # English-sentence literals that double as lang keys (the lang keys are renamed too).
+        render / "graphics_ui.rs",
+        render / "shader_ui.rs",
+    ]
+
+    def blanket_rename(rs_file):
+        text = rs_file.read_text(encoding="utf-8")
+        if '"Sunrise ' in text:
+            rs_file.write_text(text.replace('"Sunrise ', '"Nemesis '), encoding="utf-8")
+
+    for rs_file in blanket:
+        if rs_file.is_file():
+            blanket_rename(rs_file)
+
+    # English-sentence literals that double as lang keys (the lang keys are renamed too); their
+    # interior "Sunrise" is not caught by the anchored blanket above.
+    replace_exact(render / "graphics_ui.rs",
+                  "\"Shader packs, Sunrise's and shaders/ folder ones, and their options.\",",
+                  "\"Shader packs, Nemesis's and shaders/ folder ones, and their options.\",")
+    replace_exact(render / "graphics_ui.rs",
+                  '"This feature is not yet available in Sunrise."',
+                  '"This feature is not yet available in Nemesis."')
+    replace_exact(render / "shader_ui.rs",
+                  '"A Sunrise shader pack."',
+                  '"A Nemesis shader pack."')
+    # Importer/toast copy the player reads, still pointing at the old brand.
+    shader_catalog = ha / "shader_catalog.rs"
+    replace_exact(shader_catalog,
+                  '"This shader requires additional projects which Sunrise cannot install automatically"',
+                  '"This shader requires additional projects which Nemesis cannot install automatically"')
+    replace_exact(shader_catalog,
+                  '"This ZIP is a native Sunrise shader pack. Use Import file to install it as .sshader"',
+                  '"This ZIP is a native Nemesis shader pack. Use Import file to install it as .sshader"')
+    replace_exact(root / "crates/sunrise-client-gameplay/src/game/network/remote/menu_interactions_client.rs",
+                  '"(Sunrise cannot show {menu} screens yet)"',
+                  '"(Nemesis cannot show {menu} screens yet)"')
+    replace_exact(root / "crates/sunrise-client/src/net.rs",
+                  '"This server is in online mode. Sign in with your Microsoft account in the Sunrise launcher to join it.";',
+                  '"This server is in online mode. Sign in with your Microsoft account in the Nemesis launcher to join it.";')
+    replace_exact(root / "crates/sunrise-client/src/android_control_theme.rs",
+                  '"Signature Sunrise dark violet",',
+                  '"Signature Nemesis dark violet",')
+    # The toast and file-manager folder the app writes screenshots/reports to.
+    replace_all(ha / "gallery.rs", "SunriseAndroid", "NemesisAndroid")
+    replace_all(ha / "documents.rs", "SunriseAndroid", "NemesisAndroid")
+    replace_exact(ha / "gallery.rs",
+                  '"Allow storage access to export this file; the original remains in Sunrise"',
+                  '"Allow storage access to export this file; the original remains in Nemesis"')
+    replace_exact(root / "crates/sunrise-client/src/import.rs",
+                  '"these resources are for another Minecraft version (data version {}, Sunrise needs {wanted})",',
+                  '"these resources are for another Minecraft version (data version {}, Nemesis needs {wanted})",')
+    replace_exact(root / "crates/sunrise-client/src/title/draw.rs",
+                  'format!("Sunrise {} (Rust)", sunrise_core::VANILLA_VERSION)',
+                  'format!("Nemesis {} (Rust)", sunrise_core::VANILLA_VERSION)')
+    loading = root / "crates/sunrise-client-gameplay/src/game/runtime/loading_screen/starling.rs"
+    replace_exact(loading, '"Sunrise could not start",', '"Nemesis could not start",')
+    replace_exact(loading,
+                  "Starling needs the Minecraft resources sunrise-prepare makes from your \\",
+                  "Nemesis needs the Minecraft resources sunrise-prepare makes from your \\")
+    replace_exact(root / "crates/sunrise-client-gameplay/src/game/runtime/agent_settings.rs",
+                  '"Sunrise agent control (this computer only)',
+                  '"Nemesis agent control (this computer only)')
+    replace_exact(ha / "launcher_pages.rs",
+                  '"Export current layout JSON to Sunrise Reports & controls folder",',
+                  '"Export current layout JSON to Reports & controls folder",')
+    replace_exact(ha / "launcher_pages.rs",
+                  '"Theme reset to Sunrise default (Obsidian Violet)."',
+                  '"Theme reset to Nemesis default (Obsidian Violet)."')
+    replace_exact(root / "crates/sunrise-discord/src/lib.rs",
+                  '"large_text": "Sunrise"',
+                  '"large_text": "Nemesis"')
+
+    # Player-facing fallbacks and help text (their lang values were renamed above too).
+    replace_exact(root / "crates/sunrise-client-gameplay/src/game/interface/shader_packs.rs",
+                  '"turned on in Sunrise Settings"',
+                  '"turned on in Nemesis Settings"')
+    perf_link = root / "crates/sunrise-client-gameplay/src/game/interface/perf_link.rs"
+    replace_exact(perf_link,
+                  '"this server isn\'t running Sunrise",',
+                  '"this server isn\'t running Nemesis",')
+    replace_exact(perf_link,
+                  "it may not run a Sunrise with server profiles",
+                  "it may not run Nemesis with server profiles")
+    options_help = root / "crates/sunrise-client-gameplay/src/game/interface/options.rs"
+    replace_exact(options_help,
+                  "Sunrise's graphics settings (graphics.txt) by key",
+                  "Nemesis's graphics settings (graphics.txt) by key")
+    replace_exact(options_help,
+                  "set a Sunrise graphics setting",
+                  "set a Nemesis graphics setting")
+
+    # ---- Player-facing strings that name the product elsewhere in the app ----
+    # Mod browser / launcher menu (ha_launcher): install failures and source verdicts.
+    browser_sunrise = ha / "browser/sunrise.rs"
+    replace_all(browser_sunrise,
+                "isn't in Sunrise's registry.",
+                "isn't in the registry.")
+    replace_exact(browser_sunrise,
+                  "is a {} in Sunrise's registry: this launcher can't install those yet.",
+                  "is a {} in the registry: this launcher can't install those yet.")
+    replace_exact(browser_sunrise,
+                  "Sunrise's registry has no data packs.",
+                  "The registry has no data packs.")
+    replace_exact(browser_sunrise,
+                  "needs a newer Sunrise than the game you play",
+                  "needs a newer Nemesis than the game you play")
+    replace_exact(browser_sunrise,
+                  "Built by the launcher on Sunrise {}",
+                  "Built by the launcher on Nemesis {}")
+    # Revocation reason surfaced as "X was taken down: {reason}" in the browser.
+    replace_exact(root / "crates/sunrise-mod-package/src/index/starling.rs",
+                  "taken down by Sunrise's registry",
+                  "taken down by the registry")
+    installed = ha / "browser/installed.rs"
+    replace_exact(installed,
+                  "and Sunrise doesn't read its {} yet.",
+                  "and Nemesis doesn't read its {} yet.")
+    # Shader-compile error surfacing the sprite-array split limit.
+    replace_exact(render / "gfx.rs",
+                  "arrays of {split} Sunrise draws from",
+                  "arrays of {split} Nemesis draws from")
+    # Comments stamped into generated shader sources.
+    replace_exact(render / "gfx/native_sky.rs",
+                  "// Sunrise's sky (terrain.wgsl)",
+                  "// Nemesis's sky (terrain.wgsl)")
+    replace_exact(render / "gfx/native_material.rs",
+                  "// Sunrise's terrain (terrain.wgsl)",
+                  "// Nemesis's terrain (terrain.wgsl)")
+    replace_exact(render / "gfx/native_shadow.rs",
+                  "// Sunrise's terrain (terrain.wgsl)",
+                  "// Nemesis's terrain (terrain.wgsl)")
+    replace_exact(render / "gfx/weather.rs",
+                  "// Sunrise's weather (entity.wgsl)",
+                  "// Nemesis's weather (entity.wgsl)")
+    replace_exact(render / "mark_sprite.rs",
+                  ".expect(\"Sunrise's mark is PNG\")",
+                  ".expect(\"Nemesis's mark is PNG\")")
+    replace_exact(render / "options_ui.rs",
+                  "Sunrise's keys come after every vanilla mapping, in their own order",
+                  "Nemesis's keys come after every vanilla mapping, in their own order")
+    replace_exact(render / "gfx/expression_blocks.rs",
+                  "past the {VANILLA_SLOT} Sunrise binds it in",
+                  "past the {VANILLA_SLOT} Nemesis binds it in")
+    # Custom-item-texture rule loader: product name in the warning.
+    replace_exact(render / "cit.rs",
+                  "is not a rule Sunrise can read",
+                  "is not a rule Nemesis can read")
+    # HTTP user agents identify the client to its services.
+    replace_exact(render / "bluemap.rs",
+                  '.user_agent(&format!("Sunrise/{}", sunrise_core::release::VERSION))',
+                  '.user_agent(&format!("Nemesis/{}", sunrise_core::release::VERSION))')
+    replace_all(root / "crates/sunrise-server-profiles-http/src/lib.rs",
+                '"Sunrise/{}"',
+                '"Nemesis/{}"')
+    replace_exact(root / "crates/sunrise-perf-share/src/share.rs",
+                  '.user_agent("Sunrise/0.1")',
+                  '.user_agent("Nemesis/0.1")')
+
+    # Fatal startup errors (the player reads these when the game can't start) and
+    # version-mismatch messages in the friends flow.
+    startup = root / "crates/sunrise-gameplay-common/src/game.rs"
+    replace_exact(startup,
+                  "Sunrise is started from its launcher: download it at {} (Download). It needs",
+                  "Nemesis is started from its launcher: download it at {} (Download). It needs")
+    replace_exact(startup,
+                  "Sunrise's prepared game files are missing: no {MANIFEST} in {}",
+                  "Nemesis's prepared game files are missing: no {MANIFEST} in {}")
+    replace_exact(startup,
+                  "Sunrise's prepared game files at {} are damaged: {problem}",
+                  "Nemesis's prepared game files at {} are damaged: {problem}")
+    replace_exact(startup,
+                  "Sunrise's prepared game files in {} are stale or damaged:",
+                  "Nemesis's prepared game files in {} are stale or damaged:")
+    launch_options = root / "crates/sunrise-gameplay-common/src/game/runtime/launch_options.rs"
+    replace_exact(launch_options,
+                  "Sunrise — Minecraft Java Edition {} in Rust",
+                  "Nemesis — Minecraft Java Edition {} in Rust")
+    replace_exact(launch_options,
+                  "Add Sunrise's /pregen command",
+                  "Add Nemesis's /pregen command")
+    # Player-visible log lines (a bug report that carries the log names the build).
+    crash_level = root / "crates/sunrise-level/src/crash.rs"
+    replace_exact(crash_level,
+                  '"Sunrise crashed: {}\\n{}"',
+                  '"Nemesis crashed: {}\\n{}"')
+    world_rest = root / "crates/sunrise-gameplay-common/src/game/world/world_rest_common.rs"
+    replace_exact(world_rest,
+                  '"Sunrise: resources loaded in {:.1}s; {} block states, {} items, {} biomes; {} worker threads",',
+                  '"Nemesis: resources loaded in {:.1}s; {} block states, {} items, {} biomes; {} worker threads",')
+    entry = root / "crates/sunrise-client/src/entry.rs"
+    replace_exact(entry,
+                  'log::info!("Starling {apk} (Sunrise {})", crash::version()),',
+                  'log::info!("Starling {apk} (Nemesis {})", crash::version()),')
+    replace_exact(entry,
+                  '        None => log::info!("Sunrise {}", crash::version()),',
+                  '        None => log::info!("Nemesis {}", crash::version()),')
+    replace_exact(entry,
+                  "    #[cfg(not(target_os = \"android\"))]\n    log::info!(\"Sunrise {}\", crash::version());",
+                  "    #[cfg(not(target_os = \"android\"))]\n    log::info!(\"Nemesis {}\", crash::version());")
+    # The two log-parser fixtures modelling the same emit, kept in sync with it.
+    resources_fixture = '"[12:34:56] [Render thread/INFO]: Sunrise: resources loaded in 1.0s; 1240 block states, 1500 items, 62 biomes; 8 worker threads"'
+    resources_fixture_new = '"[12:34:56] [Render thread/INFO]: Nemesis: resources loaded in 1.0s; 1240 block states, 1500 items, 62 biomes; 8 worker threads"'
+    for fixture_path in ["crates/sunrise-client/src/android_control_theme.rs",
+                         "crates/sunrise-client/src/ui_theme.rs"]:
+        replace_exact(root / fixture_path, resources_fixture, resources_fixture_new)
+    friends_invite = root / "crates/sunrise-friends/src/invite.rs"
+    replace_exact(friends_invite,
+                  "This invite comes from another version of Sunrise. Update both games.",
+                  "This invite comes from another version of Nemesis. Update both games.")
+    friends_direct = root / "crates/sunrise-friends/src/direct.rs"
+    replace_exact(friends_direct,
+                  '"not a Sunrise stream"',
+                  '"not a Nemesis stream"')
+    replace_exact(friends_direct,
+                  '"not a Sunrise host"',
+                  '"not a Nemesis host"')
+    replace_exact(root / "crates/sunrise-friends/src/portmap.rs",
+                  '"Sunrise (play with friends)"',
+                  '"Nemesis (play with friends)"')
+
+    # ---- Language files: rename the brand inside string VALUES only; keys stay ----
+    # (English-sentence keys listed in KEY_RENAMES are renamed in both .rs literals and lang files.)
+    KEY_RENAMES = {
+        "Sunrise Preset": "Nemesis Preset",
+        "A Sunrise shader pack.": "A Nemesis shader pack.",
+        "Shader packs, Sunrise's and shaders/ folder ones, and their options.":
+            "Shader packs, Nemesis's and shaders/ folder ones, and their options.",
+        "This feature is not yet available in Sunrise.":
+            "This feature is not yet available in Nemesis.",
+        "Always opens Sunrise's keyboard.": "Always opens Nemesis's keyboard.",
+        "Opens Steam's keyboard on a Steam Deck under Steam, and Sunrise's otherwise.":
+            "Opens Steam's keyboard on a Steam Deck under Steam, and Nemesis's otherwise.",
+    }
+    VALUE_SKIPS = {
+        # Attribution: the people who wrote the client are credited as Sunrise contributors.
+        "The Sunrise contributors",
+    }
+    lang_dirs = [
+        root / "crates/sunrise-client/assets/sunrise/lang",
+        root / "crates/sunrise-official/assets/lang",
+        root / "crates/sunrise-discord/assets/lang",
+        root / "extras/mods/controllers/assets/sunrise_controllers/lang",
+    ]
+    def walk(node):
+        if isinstance(node, dict):
+            renamed = {}
+            for key, value in node.items():
+                renamed[KEY_RENAMES.get(key, key)] = walk(value)
+            return renamed
+        if isinstance(node, list):
+            return [walk(item) for item in node]
+        if isinstance(node, str):
+            if node in VALUE_SKIPS:
+                return node
+            return node.replace("Sunrise", "Nemesis").replace("SUNRISE", "NEMESIS")
+        return node
+
+    lang_files = []
+    for lang_dir in lang_dirs:
+        if not lang_dir.is_dir():
+            continue
+        lang_files.extend(sorted(lang_dir.glob("*.json")))
+    # Review copies of the lang files (Thai/Turkish, manually checked) stay in sync.
+    for rel in ["tools/lang_review/game/th_th.json", "tools/lang_review/game/tr_tr.json",
+                "tools/lang_review/sunrise-discord/th_th.json"]:
+        review_file = root / rel
+        if review_file.is_file():
+            lang_files.append(review_file)
+
+    for lang_file in lang_files:
+        data = json.loads(lang_file.read_text(encoding="utf-8"))
+        lang_file.write_text(
+            json.dumps(walk(data), ensure_ascii=False, indent=2) + "\n",
+            encoding="utf-8",
+        )
+
+    # Test fixtures asserting the renamed bundled values and fallbacks.
+    lang_rs = root / "crates/sunrise-game-data/src/lang.rs"
+    replace_exact(lang_rs, 'Some("Sunrise Extras")', 'Some("Nemesis Extras")')
+    replace_exact(lang_rs, 'Some("Дополнения Sunrise")', 'Some("Дополнения Nemesis")')
+    replace_exact(lang_rs, 'Some("Sunrise 附加功能")', 'Some("Nemesis 附加功能")')
+    replace_exact(lang_rs, 'Some("Dodatki Sunrise")', 'Some("Dodatki Nemesis")')
+    replace_exact(lang_rs, 'Some("Додатки Sunrise")', 'Some("Додатки Nemesis")')
+    replace_exact(lang_rs, 'Some("Sunrise Ekstraları")', 'Some("Nemesis Ekstraları")')
+    replace_all(lang_rs, 'Some("Extras de Sunrise")', 'Some("Extras de Nemesis")')
+    replace_exact(
+        root / "crates/sunrise-client/src/cut_layout/game/native_hooks/enchantment_and_lang_tests.rs",
+        'Some("Sunrise Extras".to_owned())',
+        'Some("Nemesis Extras".to_owned())')
+    for f in [root / "crates/sunrise-client/src/crash_retention.rs",
+              root / "crates/sunrise-client/src/telemetry.rs",
+              root / "crates/sunrise-level/src/crash.rs"]:
+        replace_all(f, '"Sunrise Version"', '"Nemesis Version"')
+    replace_exact(root / "crates/sunrise-level/src/crash.rs",
+                  r'"-- System Details --\nDetails:\n\tSunrise Version: 0.1.0\n',
+                  r'"-- System Details --\nDetails:\n\tNemesis Version: 0.1.0\n')
+    replace_exact(root / "crates/sunrise-client/src/no_resources.rs",
+                  '"Official Sunrise with launcher, mods and updates: playsunrise.net"',
+                  '"Official Nemesis with launcher, mods and updates: playsunrise.net"')
+    replace_all(root / "crates/sunrise-official/src/lib.rs",
+                'fallback: "This server is for the Sunrise client: %s",',
+                'fallback: "This server is for the Nemesis client: %s",')
+    menu_focus = root / "crates/sunrise-client/src/cut_layout/game/interface/menu_focus_tests.rs"
+    replace_exact(menu_focus,
+                  '"Sunrise Settings must expose a focusable search field"',
+                  '"Nemesis Settings must expose a focusable search field"')
+    replace_exact(menu_focus,
+                  "\"Sunrise Settings' Gameplay list at scale 3 exposes a scrollable area\"",
+                  "\"Nemesis Settings' Gameplay list at scale 3 exposes a scrollable area\"")
+    policy = root / "crates/sunrise-reconnect/src/policy.rs"
+    replace_exact(policy,
+                  '"This server is in online mode. Sunrise only joins offline-mode servers.",',
+                  '"This server is in online mode. Nemesis only joins offline-mode servers.",')
+    replace_all(policy,
+                '"This server is in online mode. Sign in with your Microsoft account in the Sunrise launcher to join it."',
+                '"This server is in online mode. Sign in with your Microsoft account in the Nemesis launcher to join it."')
+    replace_exact(policy,
+                  '"该服务器为在线模式服务器。请先在 Sunrise 启动器中登录 Microsoft 账户再加入。"',
+                  '"该服务器为在线模式服务器。请先在 Nemesis 启动器中登录 Microsoft 账户再加入。"')
+
+    # Locales that transliterated the brand instead of writing Latin: replace their token too.
+    token_files = [
+        ("crates/sunrise-client/assets/sunrise/lang/hi_in.json", [("क्षितिज", "नेमेसिस")]),
+        ("crates/sunrise-client/assets/sunrise/lang/sk_sk.json", [("sunrisetu", "Nemesisu")]),
+    ]
+    for rel, replacements in token_files:
+        lang_file = root / rel
+        data = json.loads(lang_file.read_text(encoding="utf-8"))
+
+        def swap(node):
+            if isinstance(node, dict):
+                return {key: swap(value) for key, value in node.items()}
+            if isinstance(node, list):
+                return [swap(item) for item in node]
+            if isinstance(node, str):
+                for old_token, new_token in replacements:
+                    node = node.replace(old_token, new_token)
+                return node
+            return node
+
+        lang_file.write_text(
+            json.dumps(swap(data), ensure_ascii=False, indent=2) + "\n",
+            encoding="utf-8",
+        )
 
 
 def patch_browse_label(root: Path) -> None:
@@ -2251,6 +2746,67 @@ def patch_wavy_capes_and_elyby_cape(root: Path) -> None:
     )
 
 
+def patch_rename_settings_keys(root: Path) -> None:
+    """Rename the engine's player-settings and save-data file/key names.
+
+    The user asked for the Nemesis-branded settings/save names, accepting that
+    existing installs' settings reset. These are runtime file and key names, not
+    developer docs. Renamed everywhere the game reads/writes or its own tooling
+    writes them: *.rs, *.py, *.java, *.toml (outside historical changelogs under
+    changes/), *.json and .gitignore.
+
+    NOT renamed:
+      - docs/ and *.md (upstream documentation kept as-is);
+      - changes/*.toml (historical changelogs; rewriting them falsifies history);
+      - the engine's internal data-format files (sunrise-resources.json,
+        sunrise-prepare.json, sunrise-native.json, sunrise-mods.txt is renamed:
+        it holds the player's enabled-mods toggles);
+      - SUNRISE_* environment variables (the launcher <-> game contract);
+      - "sunrise.*" lang KEYS (internal identifiers; the values already say Nemesis);
+      - "sunrise.key.category" (a lang key), "sunrise.extras.shader_pack_key" (caption);
+      - the wire protocol and the upstream registry (sunrise-protocol, playsunrise.net).
+    """
+    renames = [
+        ("sunrise-extras.txt", "nemesis-extras.txt"),
+        ("sunrise-graphics.txt", "nemesis-graphics.txt"),
+        ("sunrise-touch.json", "nemesis-touch.json"),
+        ("sunrise-pad.txt", "nemesis-pad.txt"),
+        ("sunrise-keypad.json", "nemesis-keypad.json"),
+        ("sunrise-controller.txt", "nemesis-controller.txt"),
+        ("sunrise-player.txt", "nemesis-player.txt"),  # also covers the .part tmp file
+        ("sunrise-bluemap.txt", "nemesis-bluemap.txt"),
+        ("sunrise-appearance.json", "nemesis-appearance.json"),
+        ("sunrise-skins.json", "nemesis-skins.json"),
+        ("sunrise-mods.txt", "nemesis-mods.txt"),
+        ("SunriseCollider", "NemesisCollider"),
+        ("sunrise.shader_pack_key", "nemesis.shader_pack_key"),
+    ]
+    skip_dirs = {".git", "target", "node_modules", "docs", "changes"}
+    allowed_suffixes = {".rs", ".py", ".java", ".toml", ".json", ".gitignore"}
+    totals = {old: 0 for old, _ in renames}
+    for path in root.rglob("*"):
+        if not path.is_file():
+            continue
+        if set(path.parts) & skip_dirs:
+            continue
+        if path.suffix.lower() not in allowed_suffixes and path.name != ".gitignore":
+            continue
+        try:
+            text = path.read_text(encoding="utf-8")
+        except (UnicodeDecodeError, ValueError):
+            continue
+        original = text
+        for old, new in renames:
+            count = text.count(old)
+            if count:
+                totals[old] += count
+                text = text.replace(old, new)
+        if text != original:
+            path.write_text(text, encoding="utf-8")
+    for old, new in renames:
+        print(f"    renamed {totals[old]:4d} x  {old} -> {new}")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("starling_dir", type=Path)
@@ -2270,6 +2826,8 @@ def main() -> None:
     patch_starling_catalog(root)
     patch_browse_label(root)
     patch_options_main_page(root)
+    patch_rebrand_sunrise(root)
+    patch_rename_settings_keys(root)
     patch_catalog_overhaul(root)
     patch_wavy_capes_and_elyby_cape(root)
     print(f"Successfully patched Starling at {root} -> Rust {args.version} (code {args.version_code})")

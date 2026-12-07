@@ -42,7 +42,7 @@ public final class DiagnosticsActivity extends Activity {
      * marker of a start that died in the driver goes too, or that start would turn the choice back
      * into OpenGL ES (graphics.rs `RENDERER_MARKER`, `after_driver_crash`).
      */
-    private static final String GRAPHICS_FILE = "sunrise-graphics.txt";
+    private static final String GRAPHICS_FILE = "nemesis-graphics.txt";
     private static final String GRAPHICS_KEY = "graphicsApi:";
     private static final String RENDERER_MARKER = "sunrise-renderer-pending";
     private static final String[] APIS = {"auto", "vulkan", "opengl"};

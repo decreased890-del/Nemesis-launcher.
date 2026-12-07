@@ -33,7 +33,7 @@ import git.artdeell.nemesis.prefs.LauncherPreferences;
 /**
  * Converts Nemesis Java launcher touch control layouts ({@code default.json} or the user's
  * selected custom layout in {@link LauncherPreferences#PREF_DEFAULTCTRL_PATH}) into Starling's
- * {@code sunrise-touch.json} so Rust Edition stays 1:1 aligned with Java launcher controls.
+ * {@code nemesis-touch.json} so Rust Edition stays 1:1 aligned with Java launcher controls.
  */
 public final class JavaControlsConverter {
     private static final String TAG = "JavaControlsConverter";
@@ -66,7 +66,7 @@ public final class JavaControlsConverter {
                 .edit().putBoolean(KEY_SYNC_JAVA_CONTROLS, enabled).apply();
     }
 
-    /** Synchronizes the active Java control layout into Rust's {@code sunrise-touch.json} if enabled. */
+    /** Synchronizes the active Java control layout into Rust's {@code nemesis-touch.json} if enabled. */
     public static boolean syncIfEnabled(Context context) {
         if (!isSyncEnabled(context)) return false;
         return syncNow(context);
@@ -224,20 +224,59 @@ public final class JavaControlsConverter {
 
             byte[] jsonBytes = root.toString(2).getBytes(StandardCharsets.UTF_8);
             boolean wrote = false;
-            wrote |= writeTarget(new File(context.getFilesDir(), "sunrise-touch.json"), jsonBytes);
+            wrote |= writeTarget(new File(context.getFilesDir(), "nemesis-touch.json"), jsonBytes);
 
             File shared = sharedRustFolder(context);
             if (shared != null) {
-                wrote |= writeTarget(new File(shared, "sunrise-touch.json"), jsonBytes);
+                wrote |= writeTarget(new File(shared, "nemesis-touch.json"), jsonBytes);
                 File activeDir = store.activeGameDir();
                 if (!activeDir.equals(shared) && !activeDir.equals(context.getFilesDir())) {
-                    wrote |= writeTarget(new File(activeDir, "sunrise-touch.json"), jsonBytes);
+                    wrote |= writeTarget(new File(activeDir, "nemesis-touch.json"), jsonBytes);
                 }
             }
             return wrote ? (customButtons.length() + (joystick != null ? 1 : 0)) : 0;
         } catch (Throwable t) {
             Log.w(TAG, "Failed to sync Java controls to Rust", t);
             return 0;
+        }
+    }
+
+    /**
+     * Imports a Rust Edition touch profile (the game's {@code nemesis-touch.json} or one the game
+     * exported) by copying it verbatim into the Rust game directories the sync writes. The game
+     * sanitizes the file when it loads it, so the profile is activated exactly as exported; the
+     * Java control system cannot represent it and must not try. Returns how many targets were
+     * written, 0 when none could be.
+     */
+    public static int writeRustTouchProfile(Context context, File src) {
+        int written = 0;
+        try {
+            byte[] bytes = org.apache.commons.io.FileUtils.readFileToByteArray(src);
+            if (bytes.length == 0) return 0;
+            if (writeTarget(new File(context.getFilesDir(), "nemesis-touch.json"), bytes)) {
+                written++;
+            }
+            File shared = sharedRustFolder(context);
+            if (shared != null) {
+                if (writeTarget(new File(shared, "nemesis-touch.json"), bytes)) {
+                    written++;
+                }
+                try {
+                    RustConfigStore store = new RustConfigStore(context);
+                    File activeDir = store.activeGameDir();
+                    if (!activeDir.equals(shared) && !activeDir.equals(context.getFilesDir())) {
+                        if (writeTarget(new File(activeDir, "nemesis-touch.json"), bytes)) {
+                            written++;
+                        }
+                    }
+                } catch (Throwable t) {
+                    Log.w(TAG, "Failed importing Rust touch profile into the active game folder", t);
+                }
+            }
+            return written;
+        } catch (Throwable t) {
+            Log.w(TAG, "Failed importing Rust touch profile", t);
+            return written;
         }
     }
 

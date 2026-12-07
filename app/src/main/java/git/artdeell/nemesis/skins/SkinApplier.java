@@ -220,9 +220,9 @@ public class SkinApplier {
         writeSunrisePlayerSkin(dir, slim);
     }
 
-    /** Sets the global fallback skin choice in sunrise-player.txt (`key:value` lines, no spaces). */
+    /** Sets the global fallback skin choice in nemesis-player.txt (`key:value` lines, no spaces). */
     private static void writeSunrisePlayerSkin(File dir, boolean slim) throws IOException {
-        File target = new File(dir, "sunrise-player.txt");
+        File target = new File(dir, "nemesis-player.txt");
         java.util.List<String> kept = new java.util.ArrayList<>();
         if (target.isFile()) {
             try (java.io.BufferedReader reader = new java.io.BufferedReader(
@@ -237,7 +237,7 @@ public class SkinApplier {
         }
         kept.add("skin:" + RUST_SKIN_FILE);
         kept.add("model:" + (slim ? "slim" : "classic"));
-        File tmp = new File(dir, "sunrise-player.txt.part");
+        File tmp = new File(dir, "nemesis-player.txt.part");
         try (FileOutputStream fos = new FileOutputStream(tmp)) {
             for (String line : kept) {
                 fos.write((line + "\n").getBytes(StandardCharsets.UTF_8));
@@ -253,7 +253,7 @@ public class SkinApplier {
         if (target.exists()) //noinspection ResultOfMethodCallIgnored
             target.delete();
         // Drop only the global skin line when it is exactly ours; keep everything else.
-        File playerTxt = new File(dir, "sunrise-player.txt");
+        File playerTxt = new File(dir, "nemesis-player.txt");
         try {
             if (!playerTxt.isFile()) return;
             java.util.List<String> kept = new java.util.ArrayList<>();
@@ -268,7 +268,7 @@ public class SkinApplier {
                 }
             }
             if (!changed) return;
-            File tmp = new File(dir, "sunrise-player.txt.part");
+            File tmp = new File(dir, "nemesis-player.txt.part");
             try (FileOutputStream fos = new FileOutputStream(tmp)) {
                 for (String line : kept) {
                     fos.write((line + "\n").getBytes(StandardCharsets.UTF_8));

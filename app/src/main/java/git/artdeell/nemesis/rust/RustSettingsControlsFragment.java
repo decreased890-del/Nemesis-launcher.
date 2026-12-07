@@ -73,6 +73,34 @@ public class RustSettingsControlsFragment extends RustSettingsBaseFragment {
                 }
 
                 LayoutBitmaps.ControlsContainer container = LayoutBitmaps.load(tmpFile);
+
+                // A Rust Edition touch profile (the game's nemesis-touch.json or one exported from
+                // Rust Edition) is imported verbatim as the active Rust controls: the Java control
+                // system cannot represent it and must not run it through the layout converter.
+                try {
+                    org.json.JSONObject probe = new org.json.JSONObject(container.mControlsJson);
+                    if (ExternalLayoutConverter.detectFormat(probe) == ExternalLayoutConverter.FORMAT_RUST) {
+                        File profileSource = tmpFile;
+                        int targets = JavaControlsConverter.writeRustTouchProfile(app, profileSource);
+                        //noinspection ResultOfMethodCallIgnored
+                        profileSource.delete();
+                        if (targets <= 0) {
+                            throw new java.io.IOException("Nowhere to write the Rust touch profile");
+                        }
+                        int buttonCount = probe.optJSONArray("custom_buttons") != null
+                                ? probe.optJSONArray("custom_buttons").length() : 0;
+                        Tools.runOnUiThread(() -> {
+                            if (!isAdded()) return;
+                            Toast.makeText(requireContext(),
+                                    getString(R.string.import_control_done) + " (" + buttonCount + " controls)",
+                                    Toast.LENGTH_SHORT).show();
+                        });
+                        return;
+                    }
+                } catch (org.json.JSONException | IllegalStateException ignored) {
+                    // Not a JSON object or not a Rust profile: fall through to the layout path.
+                }
+
                 String nativeJson = ExternalLayoutConverter.ensureNativeJson(container.mControlsJson);
                 CustomControls parsed = ExternalLayoutConverter.loadAuto(new Point(1920, 1080), container.mControlsJson);
                 if (parsed == null || (parsed.mControlDataList == null && parsed.mJoystickDataList == null)) {
