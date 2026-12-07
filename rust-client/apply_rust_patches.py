@@ -2901,6 +2901,9 @@ def patch_title_screen_cleanup(root: Path) -> None:
         "        self.client.own_skin.title = Some(TitlePlayer {\n"
         "            mob: Mob::new(0, kind, Vec3::ZERO, 0.0),\n"
         "        });")
+    # Imports only the stubbed preview used, and one it shared (HudBatch was used only by it).
+    replace_exact(own_skin, "    hud::HudBatch,\n", "")
+
     # Comments that still spoke of the preview.
     replace_exact(own_skin,
         "    /// The title screen's player, its skin and name looked at every frame.\n"
@@ -2915,6 +2918,28 @@ def patch_title_screen_cleanup(root: Path) -> None:
     replace_exact(own_skin, "    title::Mode,\n", "")
     replace_exact(own_skin, "    options_ui::Page,\n", "")
     replace_exact(own_skin, "    ui,\n", "")
+
+    # The wardrobe imported Page through own_skin for the preview's sake; now it takes it from
+    # sunrise_client directly.
+    wardrobe = root / "crates/sunrise-client-gameplay/src/game/starling/own_skin/wardrobe.rs"
+    replace_exact(wardrobe, "use super::{Page, Worn};\n", "use super::Worn;\n")
+    replace_exact(wardrobe,
+        "    options_ui::AccountCape,\n",
+        "    options_ui::{AccountCape, Page},\n")
+
+    # The chip's removal made `buttons` immutable in Mode::Main.
+    replace_exact(preset,
+        "            Mode::Main => {\n"
+        "                let mut buttons = self.main_buttons(w, h);\n",
+        "            Mode::Main => {\n"
+        "                let buttons = self.main_buttons(w, h);\n")
+
+    # 3.5 The stale comment the chip left behind.
+    replace_exact(preset,
+        "                // Starling's account, where the game signs in itself: in the top left corner,\n"
+        "                // clear of the logo, so vanilla's buttons stay as they are.\n"
+        "                // Nemesis: the account chip is gone; sign-in happens in the launcher.\n",
+        "                // Sign-in happens in the launcher; there are no account buttons here.\n")
 
     # 4. The preview's call sites.
     game_client = root / "crates/sunrise-client-gameplay/src/game/game_client.rs"
