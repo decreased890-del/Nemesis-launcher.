@@ -573,8 +573,13 @@ public class ControlLayout extends FrameLayout {
 				if (selected == null) return;
 				try {
 					loadLayout(selected.getAbsolutePath());
-				}catch (IOException e) {
-					Tools.showError(getContext(), e);
+				}catch (IOException | JsonSyntaxException e) {
+					// Unsupported/broken layout (the message says why, e.g. unrecognised format):
+					// report it in-place without a blocking error dialog.
+					String message = e.getMessage();
+					Toast.makeText(getContext(),
+							message != null ? message : selected.getName(),
+							Toast.LENGTH_LONG).show();
 				}
 				dialog.dismiss();
 			});
@@ -608,7 +613,12 @@ public class ControlLayout extends FrameLayout {
 					LauncherPreferences.PREF_DEFAULTCTRL_PATH = selected.getAbsolutePath();
 					loadLayout(selected.getAbsolutePath());
 				}catch (IOException|JsonSyntaxException e) {
-					Tools.showError(getContext(), e);
+					// Unsupported/broken layout (the message says why, e.g. unrecognised format):
+					// report it in-place without a blocking error dialog.
+					String message = e.getMessage();
+					Toast.makeText(getContext(),
+							message != null ? message : selected.getName(),
+							Toast.LENGTH_LONG).show();
 				}
 				dialog.dismiss();
 			});

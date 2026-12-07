@@ -89,17 +89,19 @@ public class ImportControlActivity extends Activity {
         mEditText.setText(trimFileName(sourceName));
         mHasIntentChanged = false;
 
-        //Import and verify thread
-        //Kill the app if the file isn't valid.
+        // Import and verify on a worker thread. A file that fails verification is reported
+        // with the reason in a toast and the activity returns to the picker, as it always did —
+        // never behind a fatal dialog.
         new Thread(() -> {
             importControlFile();
 
-            if(verify())mIsFileVerified = true;
+            String problem = verify();
+            if(problem == null)mIsFileVerified = true;
             else runOnUiThread(() -> {
                 Toast.makeText(
                         ImportControlActivity.this,
-                        getText(R.string.import_control_invalid_file),
-                        Toast.LENGTH_SHORT).show();
+                        problem,
+                        Toast.LENGTH_LONG).show();
                 finishAndRemoveTask();
             });
         }).start();
@@ -199,16 +201,16 @@ public class ImportControlActivity extends Activity {
         }catch (Exception ignored){}
     }
 
-    /**
-     * Verify if the control file is valid
-     * @return Whether the control file is valid
-     */
-    private static boolean verify() {
+    /** Verify the staged file; returns {@code null} when it is a usable control layout, else the reason to toast. */
+    private static String verify() {
         try {
             File tmpFile = new File(Tools.CTRLMAP_PATH, "TMP_IMPORT_FILE.json");
             LayoutBitmaps.ControlsContainer layout = LayoutBitmaps.load(tmpFile);
             String nativeJson = ExternalLayoutConverter.ensureNativeJson(layout.mControlsJson);
-            if (nativeJson == null) return false;
+            if (nativeJson == null) {
+                String reason = ExternalLayoutConverter.lastError();
+                return reason != null ? reason : "unsupported control layout";
+            }
             // External (FCL/ZL) layouts were converted to native v9 - persist them in native form
             // so the editor and the Rust control sync work on the stored file later on.
             try {
@@ -217,11 +219,15 @@ public class ImportControlActivity extends Activity {
                 Log.w("ImportControlActivity", "Converted layout could not be persisted; it will be re-converted on every load", e);
             }
             CustomControls parsed = ExternalLayoutConverter.loadAuto(new Point(1920, 1080), nativeJson);
-            return parsed != null
-                    && (parsed.mControlDataList != null || parsed.mJoystickDataList != null);
+            if (parsed != null
+                    && (parsed.mControlDataList != null || parsed.mJoystickDataList != null)) {
+                return null;
+            }
+            return "the file did not verify as a control layout";
         }catch (IOException | RuntimeException e) {
             Log.w("ImportControlActivity", "Failed to validate layout", e);
-            return false;
+            String message = e.getMessage();
+            return message != null ? message : e.toString();
         }
     }
 

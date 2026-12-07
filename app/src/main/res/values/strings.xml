@@ -442,6 +442,7 @@
     <string name="customctrl_addsubbutton">Add sub-button</string>
 
     <string name="customctrl_selectdefault">Select default controlmap</string>
+    <string name="customctrl_default_unreadable">The configured default control layout could not be loaded, so it was reset to the built-in layout.</string>
     <string name="customctrl_export">Export controlmap</string>
 
     <string name="main_share_logs">Share log file</string>

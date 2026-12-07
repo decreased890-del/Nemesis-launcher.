@@ -9,6 +9,7 @@ import android.provider.DocumentsContract;
 import android.view.ViewGroup;
 import android.view.Window;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import androidx.activity.result.ActivityResultLauncher;
 
@@ -145,8 +146,17 @@ public class CustomControlsActivity extends BaseActivity implements EditorExitab
 					} catch (IOException | JsonSyntaxException ignored) {
 						// the built-in default failing is not recoverable here
 					}
+					// The configured default could not be loaded, so it was reset to the built-in
+					// layout. This is a one-time, non-fatal notice: show a toast instead of blocking
+					// the editor behind an error dialog.
+					String message = e.getMessage();
+					Toast.makeText(this,
+							message != null ? message : getString(R.string.customctrl_default_unreadable),
+							Toast.LENGTH_LONG).show();
+				} else {
+					// Not recoverable (e.g. the built-in default itself failed to load).
+					Tools.showError(this, e);
 				}
-				Tools.showError(this, e);
 			}
 			updateTitle();
 		});

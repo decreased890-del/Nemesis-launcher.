@@ -1776,6 +1776,11 @@ def patch_rebrand_sunrise(root: Path) -> None:
     controllers_lib = root / "extras/mods/controllers/src/lib.rs"
     replace_all(gamepad, "Sunrise Controllers:", "Nemesis Controllers:")
     replace_all(controllers_lib, "Sunrise Controllers:", "Nemesis Controllers:")
+    # The built-in mod's display name (what the Mods pages and native-libs rows show as
+    # "<name> <version>"): the brand, not the id. The id `sunrise_controllers` stays.
+    replace_exact(root / "extras/mods/controllers/sunrise-mod.toml",
+                  'name = "Sunrise Controllers"',
+                  'name = "Nemesis Controllers"')
 
     # ---- Raw user-facing literals outside the lang files ----
     # GPU pass/texture debug labels (visible in the in-game GPU profiler and debug overlay):
@@ -2133,6 +2138,244 @@ def patch_rebrand_sunrise(root: Path) -> None:
         )
 
 
+def patch_scrollbar_smooth(root: Path) -> None:
+    """Settings scrollbar: flat, pixel-snapped track and thumb, flush with the ends.
+
+    The vanilla scroller sprites are 9-sliced translucent strips that smear and uneven out at
+    fractional GUI scales, which reads as glitchy while the list moves. Draw flat fills instead:
+    a dark translucent track, a light pixel-snapped thumb, flush with the track at both ends.
+    """
+    ui = root / "crates/sunrise-client-render/src/ui.rs"
+    # The thumb never sits short of the track's end.
+    replace_exact(
+        ui,
+        "    let y = top + ((scroll / (content - height)) * (height - bar)).floor();\n"
+        "    Some((y, bar))",
+        "    let y = (top + ((scroll / (content - height)) * (height - bar)).floor()).min(bottom - bar);\n"
+        "    Some((y, bar))",
+    )
+    replace_exact(
+        ui,
+        "    let Some((y, bar)) = scrollbar_thumb(top, bottom, content, scroll) else {\n"
+        "        return;\n"
+        "    };\n"
+        "    let height = bottom - top;\n"
+        "    nine_slice(\n"
+        "        batch,\n"
+        "        atlas,\n"
+        "        \"widget/scroller_background\",\n"
+        "        x,\n"
+        "        top,\n"
+        "        6.0,\n"
+        "        height,\n"
+        "        u32::MAX,\n"
+        "    );\n"
+        "    nine_slice(batch, atlas, \"widget/scroller\", x, y, 6.0, bar, u32::MAX);",
+        "    let Some((y, bar)) = scrollbar_thumb(top, bottom, content, scroll) else {\n"
+        "        return;\n"
+        "    };\n"
+        "    let height = bottom - top;\n"
+        "    // Flat, pixel-snapped track and thumb: nothing left to smear at any scale.\n"
+        "    batch.fill(atlas, x, top, 6.0, height, 0x8C00_0000);\n"
+        "    batch.fill(atlas, x, y, 6.0, bar, 0xFFC8_C8C8);",
+    )
+
+    style = root / "crates/sunrise-client-render/src/graphics_style.rs"
+    replace_exact(
+        style,
+        "    let [x, y, w, h] = track;\n"
+        "    ui::nine_slice(\n"
+        "        batch,\n"
+        "        atlas,\n"
+        "        \"widget/scroller_background\",\n"
+        "        x,\n"
+        "        y,\n"
+        "        w,\n"
+        "        h,\n"
+        "        WHITE,\n"
+        "    );\n"
+        "    let [x, y, w, h] = thumb;\n"
+        "    ui::nine_slice(batch, atlas, \"widget/scroller\", x, y, w, h, WHITE);",
+        "    let [x, y, w, h] = track;\n"
+        "    batch.fill(atlas, x, y, w, h, 0x8C00_0000);\n"
+        "    let [x, y, w, h] = thumb;\n"
+        "    batch.fill(atlas, x, y, w, h, 0xFFC8_C8C8);",
+    )
+
+
+def patch_hotbar_touch_gestures(root: Path) -> None:
+    """The touch hotbar's gestures (workstream B): a tap selects its slot, as it always did;
+    a horizontal swipe inside the strip walks the selection (#6); a finger held on the strip
+    throws one item at a time (#7, as holding Q drops the stack item by item); and two taps
+    within a beat swap the main and offhand hands (#8).
+
+    Implemented in `mobile_controls/mod.rs`: a `HotbarTouch` record on `MobileControls` tracks the
+    finger that pressed the hotbar, the swipe and the release are fed from `mobile_touch`'s
+    per-event path (ahead of the ignored-finger swallow), and the hold's throw ticks from
+    `mobile_frame`.
+    """
+    rs = root / "crates/sunrise-client-gameplay/src/game/starling/mobile_controls/mod.rs"
+
+    # A record of the finger down on the hotbar, and the tap memory for the double tap.
+    replace_exact(rs,
+        "#[derive(Default)]\n"
+        "pub(super) struct MobileControls {\n"
+        "    pub controls: sunrise_client::android_controls::TouchControls,\n"
+        "    pub keypad: sunrise_client::keypad::Keypad,\n"
+        "    pub ui: sunrise_client::android_control_ui::TouchUi,\n"
+        "    custom_keys: std::collections::HashSet<KeyCode>,\n",
+        "/// The finger down on the hotbar: which it is, where it pressed and when, and how far\n"
+        "/// it has walked since. Feeds the swipe (#6) and, through the ignored-finger path, the\n"
+        "/// hold-to-throw ticked in `mobile_frame` (#7); the release feeds the double tap (#8).\n"
+        "struct HotbarTouch {\n"
+        "    id: u64,\n"
+        "    start: [f32; 2],\n"
+        "    since: std::time::Instant,\n"
+        "    moved: bool,\n"
+        "    last_drop: Option<std::time::Instant>,\n"
+        "}\n"
+        "\n"
+        "#[derive(Default)]\n"
+        "pub(super) struct MobileControls {\n"
+        "    pub controls: sunrise_client::android_controls::TouchControls,\n"
+        "    pub keypad: sunrise_client::keypad::Keypad,\n"
+        "    pub ui: sunrise_client::android_control_ui::TouchUi,\n"
+        "    custom_keys: std::collections::HashSet<KeyCode>,\n"
+        "    /// The finger pressing the hotbar, for the swipe and the hold (#6, #7).\n"
+        "    hotbar: Option<HotbarTouch>,\n"
+        "    /// When the last hotbar tap released, for the double tap (#8).\n"
+        "    last_hotbar_tap: Option<std::time::Instant>,\n")
+
+    # The hold-to-throw ticker, run every frame while the finger is down. NOTE: it runs on the
+    # original file; `patch_direct_game_mode` runs before this and only touches the aux/draw
+    # paths, so this anchor is unaffected by it.
+    replace_exact(rs,
+        "        tc.update_visibility(shown, dt);\n",
+        "        tc.update_visibility(shown, dt);\n"
+        "        // A finger on the hotbar that the aux-touch path let go of some other way (a\n"
+        "        // system cancel, or a release over a floating menu, which clears every finger):\n"
+        "        // drop the record, or the throw would never end.\n"
+        "        if self.client.mobile.hotbar.as_ref().is_some_and(|hot| {\n"
+        "            !tc.owns_pointer(hot.id)\n"
+        "        }) {\n"
+        "            self.client.mobile.hotbar = None;\n"
+        "        }\n"
+        "        // A finger held on the hotbar without moving throws the stack one item at a\n"
+        "        // time, as holding Q does (#7). The press itself is the tap's: the throw starts\n"
+        "        // once the finger has been still a moment.\n"
+        "        let drop_due = self.client.mobile.hotbar.as_ref().is_some_and(|hot| {\n"
+        "            !hot.moved\n"
+        "                && !in_menu\n"
+        "                && !matches!(self.client.screen, Screen::Inventory | Screen::Creative)\n"
+        "                && hot.since.elapsed() >= std::time::Duration::from_millis(450)\n"
+        "                && hot.last_drop.map_or(true, |at| {\n"
+        "                    at.elapsed() >= std::time::Duration::from_millis(120)\n"
+        "                })\n"
+        "        });\n"
+        "        if drop_due {\n"
+        "            if let Some(hot) = &mut self.client.mobile.hotbar {\n"
+        "                hot.last_drop = Some(std::time::Instant::now());\n"
+        "            }\n"
+        "        }\n")
+
+    # The per-event interceptor for the tracked finger, ahead of the aux-touch path (which
+    # would swallow Cancelled, and could swallow Ended for fingers over menus). Started is
+    # handled at the tap branch below; Cancelled is cleaned up and falls through to the rest
+    # of the path, which releases touch keys. Not inside the NEMESIS_DIRECT_GAME gate on
+    # purpose: the hotbar works with the direct-game build too.
+    replace_exact(rs,
+        "        if std::env::var_os(\"NEMESIS_DIRECT_GAME\").is_none() {\n"
+        "            match self.android_aux_touch(t, events, id) {\n",
+        "        // A finger down on the hotbar owns its own phases: a move walks the selection\n"
+        "        // (#6) and a release ends it (#8's double tap). The Started press is handled\n"
+        "        // at the hotbar's tap branch below. Ended is swallowed here; Cancelled is\n"
+        "        // cleaned up and falls through (the path below releases touch keys).\n"
+        "        if let Some(hot) = &mut self.client.mobile.hotbar {\n"
+        "            if hot.id == t.id {\n"
+        "                if matches!(t.phase, TouchPhase::Moved | TouchPhase::Started) {\n"
+        "                    let step = 20.0f32;\n"
+        "                    let mut shift = 0i32;\n"
+        "                    let dx = p[0] - hot.start[0];\n"
+        "                    if dx.abs() >= step {\n"
+        "                        shift = (dx / step).trunc() as i32;\n"
+        "                        hot.start[0] += shift as f32 * step;\n"
+        "                        hot.moved = true;\n"
+        "                    }\n"
+        "                    if shift != 0 {\n"
+        "                        self.selected = (self.selected as i32 + shift).rem_euclid(9) as usize;\n"
+        "                    }\n"
+        "                    return;\n"
+        "                }\n"
+        "                if matches!(t.phase, TouchPhase::Ended | TouchPhase::Cancelled) {\n"
+        "                    let tap = matches!(t.phase, TouchPhase::Ended)\n"
+        "                        && !hot.moved\n"
+        "                        && hot.last_drop.is_none()\n"
+        "                        && hot.since.elapsed() < std::time::Duration::from_millis(350);\n"
+        "                    self.client.mobile.hotbar = None;\n"
+        "                    if tap {\n"
+        "                        let now = std::time::Instant::now();\n"
+        "                        let double = self.client.mobile.last_hotbar_tap.is_some_and(|at| {\n"
+        "                            now.duration_since(at) < std::time::Duration::from_millis(350)\n"
+        "                        });\n"
+        "                        if double {\n"
+        "                            self.client.mobile.last_hotbar_tap = None;\n"
+        "                            self.android_dispatch_custom_token(\"action:key.swapOffhand\", true);\n"
+        "                            self.android_dispatch_custom_token(\"action:key.swapOffhand\", false);\n"
+        "                        } else {\n"
+        "                            self.client.mobile.last_hotbar_tap = Some(now);\n"
+        "                        }\n"
+        "                    }\n"
+        "                    // `consume_ignored` would eat the finger now; end it here.\n"
+        "                    let _ = self.client.mobile.controls.consume_ignored(t.id, true);\n"
+        "                    if matches!(t.phase, TouchPhase::Ended) {\n"
+        "                        return;\n"
+        "                    }\n"
+        "                    // Cancelled: fall through to the rest of the path.\n"
+        "                }\n"
+        "            }\n"
+        "        }\n"
+        "        if std::env::var_os(\"NEMESIS_DIRECT_GAME\").is_none() {\n"
+        "            match self.android_aux_touch(t, events, id) {\n")
+
+
+    # The throw itself: after the frame's flags have been taken from `tc` (its last use in the
+    # frame), while it is free to borrow the game.
+    replace_exact(rs,
+        "        let settings = std::mem::take(&mut tc.settings_requested);\n"
+        "        if let Some(held_use) = tap {\n",
+        "        let settings = std::mem::take(&mut tc.settings_requested);\n"
+        "        // The held hotbar finger throws the stack one item at a time (#7); sent here,\n"
+        "        // when `tc` is done for the frame.\n"
+        "        if drop_due {\n"
+        "            self.android_dispatch_custom_token(\"action:key.drop\", true);\n"
+        "            self.android_dispatch_custom_token(\"action:key.drop\", false);\n"
+        "        }\n"
+        "        if let Some(held_use) = tap {\n")
+
+    # The press itself: record the finger alongside the tap's selection. A second finger is not
+    # tracked over the first's.
+    replace_exact(rs,
+        "        {\n"
+        "            self.selected = slot;\n"
+        "            self.client.mobile.controls.ignore(t.id);\n"
+        "            return;\n"
+        "        }\n",
+        "        {\n"
+        "            self.selected = slot;\n"
+        "            self.client.mobile.controls.ignore(t.id);\n"
+        "            if self.client.mobile.hotbar.is_none() {\n"
+        "                self.client.mobile.hotbar = Some(HotbarTouch {\n"
+        "                    id: t.id,\n"
+        "                    start: p,\n"
+        "                    since: std::time::Instant::now(),\n"
+        "                    moved: false,\n"
+        "                    last_drop: None,\n"
+        "                });\n"
+        "            }\n"
+        "            return;\n"
+        "        }\n")
+
+
 def patch_browse_label(root: Path) -> None:
     """Rename the in-game mods/packs "Catalog" button to "Browse".
 
@@ -2153,6 +2396,11 @@ def patch_browse_label(root: Path) -> None:
 
     catalog = root / "crates/sunrise-client-gameplay/src/game/starling/mod_catalog.rs"
     replace_all(catalog, '"Catalog"', '"Browse"')
+
+    # The shader packs page's catalog button (Item::Catalog): same rename.
+    shader_ui = root / "crates/sunrise-client-render/src/shader_ui.rs"
+    replace_exact(shader_ui, 'Item::Catalog => (lang::get("Catalog"), None),',
+                  'Item::Catalog => (lang::get("Browse"), None),')
 
 
 NEW_DRAW_LIST = """/// The projects, two per row, as cards: the monogram tile, the name, what it is, and its action.
@@ -2550,6 +2798,157 @@ def patch_catalog_overhaul(root: Path) -> None:
         "/// The build this game runs, when it is one (StarlingActivity names it).\n"
         "pub(super) fn running() -> Option<String> {")
 
+def patch_title_screen_cleanup(root: Path) -> None:
+    """The title screen's clean-up (workstream B): remove the top-left "Playing as…" account
+    chip, the compact fps chip drawn over menus, and the Bedrock-style player preview (with its
+    name and "Customize..." button) at the right of the main menu — the preview's code is gone
+    too, not just its draw call.
+
+    Note: the in-game Account screen was only reachable through the chip; it stays in the
+    binary (and is still reachable from tests) but nothing opens it from the menu. Skin
+    Customization remains reachable via Options → Skin Customization... . The fps Overlay
+    setting still applies in the world. The wardrobe's preview (Options → Skin
+    Customization) shares the model machinery, which is kept.
+    """
+    # 1. The top-left account chip in Mode::Main (title/preset_buttons.rs).
+    preset = root / "crates/sunrise-client/src/title/preset_buttons.rs"
+    replace_exact(preset,
+        "                if crate::accounts::in_game() {\n"
+        "                    buttons.push(b(4.0, 4.0, 120.0, &account::main_label(), true, 80));\n"
+        "                }\n",
+        "                // Nemesis: the account chip is gone; sign-in happens in the launcher.\n")
+
+    # The label helper only the chip used goes with it.
+    account = root / "crates/sunrise-client/src/title/account.rs"
+    replace_span(account,
+        "pub(super) fn main_label() -> String {\n",
+        "fn rows(h: f32) -> usize {",
+        "")
+
+    # 2. The compact fps chip over menus (sunrise-perf-overlay).
+    overlay = root / "crates/sunrise-perf-overlay/src/lib.rs"
+    replace_span(overlay,
+        "    /// Starling: over a menu (`Canvas::over_menu`), on a phone, the frames per second alone in a\n",
+        "    pub fn draw(&self, mode: Overlay, canvas: &mut dyn Canvas) {",
+        "")
+    replace_exact(overlay,
+        "        if cfg!(target_os = \"android\") && canvas.over_menu() {\n"
+        "            self.draw_compact(canvas);\n"
+        "            return;\n"
+        "        }\n",
+        "        if cfg!(target_os = \"android\") && canvas.over_menu() {\n"
+        "            // Nemesis: no compact fps chip over menus.\n"
+        "            return;\n"
+        "        }\n")
+
+    # 3. The Bedrock-style player preview and everything only it used, gone: the model
+    #    drawing, the name tag, the Customize... button, the layout, the drag/turn/press
+    #    machinery, the constants, the fields and the imports (CI builds with -D warnings;
+    #    a never-read item is an error, not a warning). The wardrobe preview shares the
+    #    model machinery (read_title_player / title_mob_tables / the `title` field), which
+    #    stays.
+    own_skin = root / "crates/sunrise-client-gameplay/src/game/starling/own_skin.rs"
+    # From title_main's doc comment through draw_title_player's closing brace: the model, its
+    # layout, its drag/press/release handlers and the draw entry point itself.
+    replace_span(own_skin,
+        "    /// Whether the title screen is on its main page, where its player stands.\n",
+        "    /// The title screen's player's model",
+        "")
+    # TitleLayout, BUTTON_WIDTH and title_layout_in.
+    replace_span(own_skin,
+        "/// Where the title screen's player stands (GUI pixels).\n",
+        "impl crate::game::ClientGame<'_> {",
+        "")
+    # Constants only the preview used.
+    replace_exact(own_skin,
+        "/// Degrees the title screen's player turns per GUI pixel dragged.\n"
+        "const TITLE_TURN_PER_PIXEL: f32 = 2.0;\n\n",
+        "")
+    replace_exact(own_skin,
+        "/// How far the title screen's player is turned toward the menu, in degrees, as Bedrock's stands.\n"
+        "const TITLE_TURN: f32 = 25.0;\n",
+        "")
+    replace_exact(own_skin,
+        "/// How long the title screen waits for a skin to come before it shows the default one.\n"
+        "const SKIN_WAIT: Duration = Duration::from_secs(3);\n\n",
+        "")
+    # Fields only the preview read or wrote.
+    replace_exact(own_skin,
+        "    /// When the title screen first had its player to show (a skin to come is waited for a while),\n"
+        "    /// and whether it shows now (its drag and button answer only then).\n"
+        "    title_since: Option<Instant>,\n"
+        "    title_visible: bool,\n"
+        "    /// How far a drag turned it, and the drag going on: where it began and the turn then.\n"
+        "    title_turn: f32,\n"
+        "    title_drag: Option<(f32, f32)>,\n",
+        "")
+    # TitlePlayer keeps only the model (the wardrobe preview wears it).
+    replace_exact(own_skin,
+        "/// The title screen's player: the model wearing the own skin, and the name worlds open with.\n"
+        "pub(in crate::game) struct TitlePlayer {\n"
+        "    mob: Mob,\n"
+        "    name: String,\n"
+        "}",
+        "/// The title screen's player: the model wearing the own skin.\n"
+        "pub(in crate::game) struct TitlePlayer {\n"
+        "    mob: Mob,\n"
+        "}")
+    replace_exact(own_skin,
+        "        self.client.own_skin.title = Some(TitlePlayer {\n"
+        "            mob: Mob::new(0, kind, Vec3::ZERO, 0.0),\n"
+        "            name: String::new(),\n"
+        "        });",
+        "        self.client.own_skin.title = Some(TitlePlayer {\n"
+        "            mob: Mob::new(0, kind, Vec3::ZERO, 0.0),\n"
+        "        });")
+    # Comments that still spoke of the preview.
+    replace_exact(own_skin,
+        "    /// The title screen's player, its skin and name looked at every frame.\n"
+        "    title: Option<TitlePlayer>,",
+        "    /// The title screen's player's model, kept for the wardrobe preview before the world's.\n"
+        "    title: Option<TitlePlayer>,")
+    replace_exact(own_skin,
+        "    /// The title screen's player's model (its skin and name come every frame): the world's\n",
+        "    /// The title screen's player's model (its skin comes every frame): the world's\n")
+    # Imports only the preview used.
+    replace_exact(own_skin, "    text::Text,\n", "")
+    replace_exact(own_skin, "    title::Mode,\n", "")
+    replace_exact(own_skin, "    options_ui::Page,\n", "")
+    replace_exact(own_skin, "    ui,\n", "")
+
+    # 4. The preview's call sites.
+    game_client = root / "crates/sunrise-client-gameplay/src/game/game_client.rs"
+    replace_exact(game_client,
+        "                            // Starling: the title screen's player turns under the pointer.\n"
+        "                            self.drag_title_player();\n",
+        "")
+    replace_exact(game_client,
+        "            self.draw_title_player(&mut batch);\n",
+        "")
+    replace_exact(game_client,
+        "            if !pressed {\n"
+        "                if left && self.client.screen != Screen::Options {\n"
+        "                    self.release_title_player();\n"
+        "                }\n"
+        "                return Ok(left",
+        "            if !pressed {\n"
+        "                return Ok(left")
+    replace_exact(game_client,
+        "            if left && self.title_player_at(self.client.cursor) {\n"
+        "                self.press_title_player();\n"
+        "                return Ok(true);\n"
+        "            }\n",
+        "")
+
+    touch_mod = root / "crates/sunrise-client-gameplay/src/game/starling/touch/mod.rs"
+    replace_exact(touch_mod,
+        "        // The title screen's player turns under the finger whichever way it moves.\n"
+        "        if self.on_title_player((x, y)) {\n"
+        "            return true;\n"
+        "        }\n",
+        "")
+
+
 def patch_wavy_capes_and_elyby_cape(root: Path) -> None:
     # 1. Sync in-launcher equipped cape (`nemesis-cape.png`) cleanly into Starling's wardrobe
     #    for Ely.by, Offline, and Microsoft accounts without forcing an external browser.
@@ -2825,6 +3224,9 @@ def main() -> None:
     patch_accounts_sync(root)
     patch_starling_catalog(root)
     patch_browse_label(root)
+    patch_scrollbar_smooth(root)
+    patch_hotbar_touch_gestures(root)
+    patch_title_screen_cleanup(root)
     patch_options_main_page(root)
     patch_rebrand_sunrise(root)
     patch_rename_settings_keys(root)
