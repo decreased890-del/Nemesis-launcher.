@@ -138,9 +138,10 @@ jobs:
           git clone https://github.com/BZLZHH/NGG-FCLRendererPlugin.git krypton
           cd krypton
           git checkout "$KRYPTON_PLUGIN_COMMIT"
-          # the root .gitmodules uses an SSH URL, which CI cannot use; rewrite all git@github.com to https
-          git config --global url."https://github.com/".insteadOf "git@github.com:"
-          git submodule update --init recursive
+          # the root .gitmodules uses an SSH URL, which CI cannot use; rewrite it in-place instead of
+          # url.insteadOf (which GIT_DIR-scoped submodule clones do not reliably honour)
+          sed -i 's|git@github.com:|https://github.com/|g' .gitmodules
+          git submodule update --init --recursive
           chmod +x ./gradlew
           ./gradlew :NGG:assembleRelease --console=plain 2>&1 | tee /tmp/krypton-build.log
           mkdir -p ../renderer-natives
