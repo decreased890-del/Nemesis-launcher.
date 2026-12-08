@@ -463,9 +463,14 @@ public class SkinLibraryFragment extends Fragment {
         } else if (item.textureBytes != null && item.cape) {
             showBytesPreview(item, item.textureBytes);
         } else if (item.previewUrl != null && !item.cape) {
+            final Object previewToken = new Object();
+            mPreviewImage.setTag(previewToken);
             mPreviewReceiver = bitmap -> {
                 mPreviewReceiver = null;
-                if (bitmap != null && mSelected == item) mPreviewImage.setImageBitmap(bitmap);
+                // The 3D render swaps in when the texture lands; never repaint it with the site portrait.
+                if (bitmap != null && mSelected == item && mPreviewImage.getTag() == previewToken) {
+                    mPreviewImage.setImageBitmap(bitmap);
+                }
             };
             ICON_CACHE.getImage(mPreviewReceiver, item.getCacheTag(), item.previewUrl);
         }
@@ -575,6 +580,7 @@ public class SkinLibraryFragment extends Fragment {
                     }
                     if (threeD != null) {
                         mPreviewImage.stop();
+                        mPreviewImage.setTag(null);
                         mPreviewImage.setImageBitmap(threeD);
                     }
                 }

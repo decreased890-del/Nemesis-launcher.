@@ -54,7 +54,7 @@ public class CommonApi implements ModpackApi {
         }
         // Rust Mode browses the same open sources as Java Mode: Modrinth always, CurseForge too
         // when a key is configured. The legacy Sunrise index is gone, so it is not queried at all.
-        apis = mModpackApis;
+        ModpackApi[] apis = mModpackApis;
         CommonApiSearchResult commonApiSearchResult = (CommonApiSearchResult) previousPageResult;
         // If there are no previous page results, create a new array. Otherwise, use the one from the previous page
         SearchResult[] results = commonApiSearchResult == null || commonApiSearchResult.searchResults.length != apis.length ?
