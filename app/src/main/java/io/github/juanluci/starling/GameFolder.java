@@ -34,7 +34,7 @@ final class GameFolder {
             "resourcepacks",
             "datapacks",
             "shaderpacks",
-            "sunrise-mods",
+            "nemesis-mods",
             "screenshots",
             "servers.dat",
             "nemesis-mods.txt",
@@ -50,7 +50,7 @@ final class GameFolder {
     private static final List<String> LOGS = Arrays.asList("logs", "crash-reports");
 
     /** Made when the app's own files are listed: nothing can be added at their top. */
-    private static final String[] FOLDERS = {"saves", "resourcepacks", "shaderpacks", "sunrise-mods"};
+    private static final String[] FOLDERS = {"saves", "resourcepacks", "shaderpacks", "nemesis-mods"};
 
     /** How many taken names a new document tries before it gives up. */
     private static final int NAME_TRIES = 1000;

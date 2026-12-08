@@ -275,6 +275,9 @@ public class Downloader {
 
     private static HttpURLConnection openConnection(URL url) throws IOException {
         HttpURLConnection connection = (HttpURLConnection) url.openConnection();
+        // Without a connect timeout a blackholed connection blocks forever, the task
+        // never completes and the download waits indefinitely.
+        connection.setConnectTimeout(15000);
         connection.setReadTimeout(10000);
         connection.setRequestProperty("User-Agent", DownloadUtils.USER_AGENT);
         connection.setDoInput(true);

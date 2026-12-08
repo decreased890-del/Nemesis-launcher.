@@ -79,20 +79,100 @@ public final class WallpaperTheme {
 
     private WallpaperTheme() {}
 
+    /**
+     * GradientDrawables built from a palette are immutable to every caller and re-built on
+     * every screen transition today; a screen with hundreds of themed views pays hundreds of
+     * allocations per navigation for the exact same artwork. Cache them per palette.
+     */
+    private static final java.util.concurrent.ConcurrentHashMap<String, Drawable> sDrawableCache =
+            new java.util.concurrent.ConcurrentHashMap<>();
+
+    private static String paletteKey(Palette p) {
+        return p.accent + ":" + p.accentLight + ":" + p.accentDark + ":" + p.onAccent + ":"
+                + p.surface + ":" + p.stroke;
+    }
+
+    /** Assigns the background only when it differs from the current one: re-setting a background
+     *  re-attaches it and invalidates the view, which is wasted work on every screen transition. */
+    private static void setBg(View root, @Nullable Drawable next) {
+        if (root.getBackground() != next) root.setBackground(next);
+    }
+
+    private static void setBgColor(View root, int color) {
+        Drawable bg = root.getBackground();
+        if (bg instanceof android.graphics.drawable.ColorDrawable
+                && ((android.graphics.drawable.ColorDrawable) bg).getColor() == color) {
+            return;
+        }
+        root.setBackgroundColor(color);
+    }
+
+    private static Drawable cachedDrawable(String key, java.util.concurrent.Callable<Drawable> factory) {
+        if (sDrawableCache.size() > 240) sDrawableCache.clear();
+        Drawable cached = sDrawableCache.get(key);
+        if (cached != null) return cached;
+        try {
+            Drawable created = factory.call();
+            sDrawableCache.put(key, created);
+            return created;
+        } catch (Exception e) {
+            throw new AssertionError(e);
+        }
+    }
+
+    @Nullable
+    private static volatile Palette sCachedPalette;
+    private static int sCachedActive;
+    private static int sCachedAccent, sCachedAccentLight, sCachedAccentDark, sCachedOnAccent,
+            sCachedSurface, sCachedStroke;
+    private static final java.util.concurrent.ConcurrentHashMap<String, ColorStateList> sTintCache =
+            new java.util.concurrent.ConcurrentHashMap<>();
+
+    private static ColorStateList cachedTint(String key, int color) {
+        ColorStateList csl = sTintCache.get(key);
+        if (csl == null) {
+            if (sTintCache.size() > 120) sTintCache.clear();
+            csl = ColorStateList.valueOf(color);
+            sTintCache.put(key, csl);
+        }
+        return csl;
+    }
+
+    private static ColorStateList cachedSwitchTint(String key, int[][] states, int[] colors) {
+        ColorStateList csl = sTintCache.get(key);
+        if (csl == null) {
+            if (sTintCache.size() > 120) sTintCache.clear();
+            csl = new ColorStateList(states, colors);
+            sTintCache.put(key, csl);
+        }
+        return csl;
+    }
+
     public static Palette current(@Nullable Context context) {
         if (context == null) return Palette.defaults();
         SharedPreferences prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
-        if (!prefs.getBoolean(KEY_ACTIVE, false)) return Palette.defaults();
+        boolean active = prefs.getBoolean(KEY_ACTIVE, false);
+        if (!active) return Palette.defaults();
         Palette def = Palette.defaults();
-        return new Palette(
-                true,
-                prefs.getInt(KEY_ACCENT, def.accent),
-                prefs.getInt(KEY_ACCENT_LIGHT, def.accentLight),
-                prefs.getInt(KEY_ACCENT_DARK, def.accentDark),
-                prefs.getInt(KEY_ON_ACCENT, def.onAccent),
-                prefs.getInt(KEY_SURFACE, def.surface),
-                prefs.getInt(KEY_STROKE, def.stroke)
-        );
+        int accent = prefs.getInt(KEY_ACCENT, def.accent);
+        int accentLight = prefs.getInt(KEY_ACCENT_LIGHT, def.accentLight);
+        int accentDark = prefs.getInt(KEY_ACCENT_DARK, def.accentDark);
+        int onAccent = prefs.getInt(KEY_ON_ACCENT, def.onAccent);
+        int surface = prefs.getInt(KEY_SURFACE, def.surface);
+        int stroke = prefs.getInt(KEY_STROKE, def.stroke);
+        Palette cached = sCachedPalette;
+        if (cached != null && sCachedActive == 1
+                && sCachedAccent == accent && sCachedAccentLight == accentLight
+                && sCachedAccentDark == accentDark && sCachedOnAccent == onAccent
+                && sCachedSurface == surface && sCachedStroke == stroke) {
+            return cached;
+        }
+        Palette fresh = new Palette(true, accent, accentLight, accentDark, onAccent, surface, stroke);
+        sCachedPalette = fresh;
+        sCachedActive = 1;
+        sCachedAccent = accent; sCachedAccentLight = accentLight; sCachedAccentDark = accentDark;
+        sCachedOnAccent = onAccent; sCachedSurface = surface; sCachedStroke = stroke;
+        return fresh;
     }
 
     public static void clear(Context context) {
@@ -106,6 +186,15 @@ public final class WallpaperTheme {
                 .remove(KEY_SURFACE)
                 .remove(KEY_STROKE)
                 .commit();
+        invalidateCachedPalette();
+    }
+
+    /** Palette caches are derived from these prefs: drop them whenever the theme is rebuilt or removed. */
+    private static void invalidateCachedPalette() {
+        sCachedPalette = null;
+        sCachedActive = 0;
+        sDrawableCache.clear();
+        sTintCache.clear();
     }
 
     /** Extracts a palette from the wallpaper file and persists it synchronously. */
@@ -136,6 +225,7 @@ public final class WallpaperTheme {
                 .putString(KEY_FILE_PATH, file.getAbsolutePath())
                 .putLong(KEY_FILE_MTIME, file.lastModified())
                 .commit();
+        invalidateCachedPalette();
         return palette;
     }
 
@@ -320,80 +410,101 @@ public final class WallpaperTheme {
     /** Styles a dark container box (surface + subtle accent border) with given corner radius in dp. */
     public static Drawable makeBoxDrawable(Context context, Palette palette, float radiusDp) {
         float density = context.getResources().getDisplayMetrics().density;
-        GradientDrawable gd = new GradientDrawable();
-        gd.setShape(GradientDrawable.RECTANGLE);
-        gd.setColor(palette.surface);
-        gd.setStroke(Math.max(1, Math.round(density)), palette.stroke);
-        gd.setCornerRadius(radiusDp * density);
-        return gd;
+        String key = "box|" + paletteKey(palette) + "|" + radiusDp + "|" + Math.round(density);
+        return cachedDrawable(key, () -> {
+            GradientDrawable gd = new GradientDrawable();
+            gd.setShape(GradientDrawable.RECTANGLE);
+            gd.setColor(palette.surface);
+            gd.setStroke(Math.max(1, Math.round(density)), palette.stroke);
+            gd.setCornerRadius(radiusDp * density);
+            return gd;
+        });
     }
 
     /** Styles a primary CTA gradient button (e.g., PLAY, Download, Launch) matching the wallpaper. */
     public static Drawable makePrimaryButtonDrawable(Context context, Palette palette, float radiusDp) {
         float density = context.getResources().getDisplayMetrics().density;
-        GradientDrawable gd = new GradientDrawable(
-                GradientDrawable.Orientation.TOP_BOTTOM,
-                new int[]{palette.accentLight, palette.accent, palette.accentDark});
-        gd.setCornerRadius(radiusDp * density);
-        return gd;
+        String key = "primary|" + paletteKey(palette) + "|" + radiusDp + "|" + Math.round(density);
+        return cachedDrawable(key, () -> {
+            GradientDrawable gd = new GradientDrawable(
+                    GradientDrawable.Orientation.TOP_BOTTOM,
+                    new int[]{palette.accentLight, palette.accent, palette.accentDark});
+            gd.setCornerRadius(radiusDp * density);
+            return gd;
+        });
     }
 
     /** Styles a pill outline button matching the wallpaper stroke. */
     public static Drawable makeOutlineButtonDrawable(Context context, Palette palette, float radiusDp) {
         float density = context.getResources().getDisplayMetrics().density;
-        GradientDrawable gd = new GradientDrawable();
-        gd.setShape(GradientDrawable.RECTANGLE);
-        gd.setColor(withAlpha(palette.surface, 0xB8));
-        gd.setStroke(Math.max(1, Math.round(density)), withAlpha(palette.accentLight, 0x70));
-        gd.setCornerRadius(radiusDp * density);
-        return gd;
+        String key = "outline|" + paletteKey(palette) + "|" + radiusDp + "|" + Math.round(density);
+        return cachedDrawable(key, () -> {
+            GradientDrawable gd = new GradientDrawable();
+            gd.setShape(GradientDrawable.RECTANGLE);
+            gd.setColor(withAlpha(palette.surface, 0xB8));
+            gd.setStroke(Math.max(1, Math.round(density)), withAlpha(palette.accentLight, 0x70));
+            gd.setCornerRadius(radiusDp * density);
+            return gd;
+        });
     }
 
     /** Styles a recessed search/input well matching the wallpaper. */
     public static Drawable makeWellDrawable(Context context, Palette palette, float radiusDp) {
         float density = context.getResources().getDisplayMetrics().density;
-        GradientDrawable gd = new GradientDrawable();
-        gd.setShape(GradientDrawable.RECTANGLE);
-        gd.setColor(withAlpha(mix(0xFF06070A, palette.accentDark, 0.16f), 0xD8));
-        gd.setStroke(Math.max(1, Math.round(density)), withAlpha(palette.accentLight, 0x45));
-        gd.setCornerRadius(radiusDp * density);
-        return gd;
+        String key = "well|" + paletteKey(palette) + "|" + radiusDp + "|" + Math.round(density);
+        return cachedDrawable(key, () -> {
+            GradientDrawable gd = new GradientDrawable();
+            gd.setShape(GradientDrawable.RECTANGLE);
+            gd.setColor(withAlpha(mix(0xFF06070A, palette.accentDark, 0.16f), 0xD8));
+            gd.setStroke(Math.max(1, Math.round(density)), withAlpha(palette.accentLight, 0x45));
+            gd.setCornerRadius(radiusDp * density);
+            return gd;
+        });
     }
 
     /** Styles a selected card (e.g. skin, wallpaper, or instance card) with an accent ring. */
     public static Drawable makeSelectedCardDrawable(Context context, Palette palette, float radiusDp) {
         float density = context.getResources().getDisplayMetrics().density;
-        GradientDrawable gd = new GradientDrawable();
-        gd.setShape(GradientDrawable.RECTANGLE);
-        gd.setColor(withAlpha(mix(palette.surface, palette.accent, 0.18f), 0xE2));
-        gd.setStroke(Math.max(2, Math.round(2f * density)), palette.accentLight);
-        gd.setCornerRadius(radiusDp * density);
-        return gd;
+        String key = "selcard|" + paletteKey(palette) + "|" + radiusDp + "|" + Math.round(density);
+        return cachedDrawable(key, () -> {
+            GradientDrawable gd = new GradientDrawable();
+            gd.setShape(GradientDrawable.RECTANGLE);
+            gd.setColor(withAlpha(mix(palette.surface, palette.accent, 0.18f), 0xE2));
+            gd.setStroke(Math.max(2, Math.round(2f * density)), palette.accentLight);
+            gd.setCornerRadius(radiusDp * density);
+            return gd;
+        });
     }
 
     /** Styles a chip/tab pill (accent-tinted when selected, dark glass when idle). */
     public static Drawable makeChipDrawable(Context context, Palette palette, boolean selected, float radiusDp) {
         float density = context.getResources().getDisplayMetrics().density;
-        GradientDrawable gd = new GradientDrawable();
-        gd.setShape(GradientDrawable.RECTANGLE);
-        if (selected) {
-            gd.setColor(withAlpha(palette.accent, 0x42));
-            gd.setStroke(Math.max(1, Math.round(density)), withAlpha(palette.accentLight, 0x99));
-        } else {
-            gd.setColor(withAlpha(palette.surface, 0xB8));
-            gd.setStroke(Math.max(1, Math.round(density)), palette.stroke);
-        }
-        gd.setCornerRadius(radiusDp * density);
-        return gd;
+        String key = "chip|" + paletteKey(palette) + "|" + selected + "|" + radiusDp + "|" + Math.round(density);
+        return cachedDrawable(key, () -> {
+            GradientDrawable gd = new GradientDrawable();
+            gd.setShape(GradientDrawable.RECTANGLE);
+            if (selected) {
+                gd.setColor(withAlpha(palette.accent, 0x42));
+                gd.setStroke(Math.max(1, Math.round(density)), withAlpha(palette.accentLight, 0x99));
+            } else {
+                gd.setColor(withAlpha(palette.surface, 0xB8));
+                gd.setStroke(Math.max(1, Math.round(density)), palette.stroke);
+            }
+            gd.setCornerRadius(radiusDp * density);
+            return gd;
+        });
     }
 
     /** Styles a circular accent FAB (e.g. create instance button). */
     public static Drawable makeCircleAccentDrawable(Palette palette) {
-        GradientDrawable gd = new GradientDrawable(
-                GradientDrawable.Orientation.TOP_BOTTOM,
-                new int[]{palette.accentLight, palette.accent, palette.accentDark});
-        gd.setShape(GradientDrawable.OVAL);
-        return gd;
+        String key = "circle|" + paletteKey(palette);
+        return cachedDrawable(key, () -> {
+            GradientDrawable gd = new GradientDrawable(
+                    GradientDrawable.Orientation.TOP_BOTTOM,
+                    new int[]{palette.accentLight, palette.accent, palette.accentDark});
+            gd.setShape(GradientDrawable.OVAL);
+            return gd;
+        });
     }
 
     /** Applies the current wallpaper palette recursively to buttons, progress bars, switches, chips, cards, and search wells. */
@@ -416,14 +527,14 @@ public final class WallpaperTheme {
                 || id == R.id.onboarding_continue_btn
                 || "theme_primary_btn".equals(tag)) {
             float radius = id == R.id.play_button ? 10f : 7f;
-            root.setBackground(makePrimaryButtonDrawable(context, palette, radius));
+            setBg(root, makePrimaryButtonDrawable(context, palette, radius));
             if (root instanceof TextView) {
                 ((TextView) root).setTextColor(palette.onAccent);
             }
         } else if (id == R.id.boost_status_pill
                 || id == R.id.inst_playtime_chip
                 || "theme_status_pill".equals(tag)) {
-            root.setBackground(makeChipDrawable(context, palette, true, 100f));
+            setBg(root, makeChipDrawable(context, palette, true, 100f));
             if (root instanceof TextView) {
                 ((TextView) root).setTextColor(palette.accentLight);
             } else if (root instanceof ViewGroup) {
@@ -431,13 +542,13 @@ public final class WallpaperTheme {
                 for (int i = 0; i < g.getChildCount(); i++) {
                     View ch = g.getChildAt(i);
                     if (ch instanceof TextView) ((TextView) ch).setTextColor(0xFFFFFFFF);
-                    else if (ch instanceof ImageView) ((ImageView) ch).setImageTintList(ColorStateList.valueOf(palette.accentLight));
+                    else if (ch instanceof ImageView) ((ImageView) ch).setImageTintList(cachedTint("tint|" + paletteKey(palette) + "|accentLight", palette.accentLight));
                 }
             }
         } else if (id == R.id.instance_list_create) {
-            root.setBackground(makeCircleAccentDrawable(palette));
+            setBg(root, makeCircleAccentDrawable(palette));
             if (root instanceof ImageView) {
-                ((ImageView) root).setImageTintList(ColorStateList.valueOf(palette.onAccent));
+                ((ImageView) root).setImageTintList(cachedTint("tint|" + paletteKey(palette) + "|onAccent", palette.onAccent));
             }
         } else if (id == R.id.home_instance_button
                 || id == R.id.home_instance_settings_button
@@ -450,16 +561,16 @@ public final class WallpaperTheme {
                 || id == R.id.vprof_editor_ctrl_button
                 || id == R.id.search_mod_filter
                 || "theme_outline_btn".equals(tag)) {
-            root.setBackground(makeOutlineButtonDrawable(context, palette, 7f));
+            setBg(root, makeOutlineButtonDrawable(context, palette, 7f));
             if (root instanceof TextView) {
                 ((TextView) root).setTextColor(0xFFFFFFFF);
             } else if (root instanceof ImageView) {
-                ((ImageView) root).setImageTintList(ColorStateList.valueOf(palette.accentLight));
+                ((ImageView) root).setImageTintList(cachedTint("tint|" + paletteKey(palette) + "|accentLight", palette.accentLight));
             }
         } else if (id == R.id.launch_with_rust_pill || id == R.id.dark_ui_pill) {
-            root.setBackground(makeBoxDrawable(context, palette, 100f));
+            setBg(root, makeBoxDrawable(context, palette, 100f));
         } else if (id == R.id.account_chip_pill) {
-            root.setBackground(makeBoxDrawable(context, palette, 16f));
+            setBg(root, makeBoxDrawable(context, palette, 16f));
         } else if (id == R.id.nav_home_button
                 || id == R.id.nav_discover_button
                 || id == R.id.nav_instances_button
@@ -480,15 +591,15 @@ public final class WallpaperTheme {
                 || id == R.id.inst_header
                 || "dark_box".equals(tag)) {
             float radius = (id == R.id.sidebar) ? 14f : 10f;
-            root.setBackground(makeBoxDrawable(context, palette, radius));
+            setBg(root, makeBoxDrawable(context, palette, radius));
         } else if (id == R.id.skin_item_root
                 || id == R.id.background_item_root
                 || "theme_selectable_card".equals(tag)) {
-            root.setBackground(root.isSelected()
+            setBg(root, root.isSelected()
                     ? makeSelectedCardDrawable(context, palette, 10f)
                     : makeBoxDrawable(context, palette, 10f));
         } else if ("theme_preset_card".equals(tag)) {
-            root.setBackground(root.isSelected()
+            setBg(root, root.isSelected()
                     ? makeSelectedCardDrawable(context, palette, 9f)
                     : makeBoxDrawable(context, palette, 9f));
         } else if (id == R.id.skins_search
@@ -496,7 +607,7 @@ public final class WallpaperTheme {
                 || id == R.id.modpack_versions_search
                 || id == R.id.inst_search_input
                 || "theme_search".equals(tag)) {
-            root.setBackground(makeWellDrawable(context, palette, 8f));
+            setBg(root, makeWellDrawable(context, palette, 8f));
         } else if (id == R.id.search_mod_dropdown_version
                 || id == R.id.search_mod_dropdown_category
                 || id == R.id.search_mod_dropdown_sort
@@ -505,17 +616,22 @@ public final class WallpaperTheme {
                 || id == R.id.vprof_editor_spinner_runtime
                 || id == R.id.vprof_editor_instance_renderer
                 || "theme_dropdown".equals(tag)) {
-            root.setBackground(makeBoxDrawable(context, palette, 7f));
+            setBg(root, makeBoxDrawable(context, palette, 7f));
         } else if (id == R.id.home_chip_loader
                 || id == R.id.mod_loader_chip
                 || id == R.id.background_item_badge) {
             if (palette.custom || id != R.id.home_chip_loader) {
-                root.setBackground(makeChipDrawable(context, palette, true, 100f));
+                setBg(root, makeChipDrawable(context, palette, true, 100f));
+                // Clear the one-shot marker so the stock selector is re-applied if the palette is removed later.
+                root.setTag(null);
                 if (root instanceof TextView) {
                     ((TextView) root).setTextColor(palette.accentLight);
                 }
             } else {
-                root.setBackgroundResource(R.drawable.bg_chip_solid);
+                if (!"nemesis_chip_solid".equals(root.getTag())) {
+                    root.setTag("nemesis_chip_solid");
+                    root.setBackgroundResource(R.drawable.bg_chip_solid);
+                }
                 if (root instanceof TextView) {
                     ((TextView) root).setTextColor(0xFFF5A524);
                 }
@@ -529,7 +645,7 @@ public final class WallpaperTheme {
                 || id == R.id.skins_model_classic
                 || id == R.id.skins_model_slim
                 || "theme_chip".equals(tag)) {
-            root.setBackground(makeChipDrawable(context, palette, root.isSelected(), 100f));
+            setBg(root, makeChipDrawable(context, palette, root.isSelected(), 100f));
             if (root instanceof TextView) {
                 ((TextView) root).setTextColor(root.isSelected() ? 0xFFFFFFFF : 0xFFD0D4DC);
             }
@@ -574,37 +690,35 @@ public final class WallpaperTheme {
             if (root instanceof TextView) {
                 TextView tv = (TextView) root;
                 if (tv.isSelected()) {
-                    tv.setBackground(makeChipDrawable(context, palette, true, 8f));
+                    setBg(tv, makeChipDrawable(context, palette, true, 8f));
                     tv.setTextColor(0xFFFFFFFF);
                 } else {
-                    tv.setBackground(null);
+                    setBg(tv, null);
                     tv.setTextColor(0xFFCCCCCC);
                 }
             }
         } else if (id == R.id.mod_detail_tab_description_underline
                 || id == R.id.mod_detail_tab_versions_underline
                 || id == R.id.mod_detail_tab_gallery_underline) {
-            root.setBackgroundColor(palette.accentLight);
+            setBgColor(root, palette.accentLight);
         }
 
         if (root instanceof SeekBar) {
             SeekBar sb = (SeekBar) root;
-            sb.setProgressTintList(ColorStateList.valueOf(palette.accent));
-            sb.setThumbTintList(ColorStateList.valueOf(palette.accentLight));
+            sb.setProgressTintList(cachedTint("tint|" + paletteKey(palette) + "|accent", palette.accent));
+            sb.setThumbTintList(cachedTint("tint|" + paletteKey(palette) + "|accentLight", palette.accentLight));
         } else if (root instanceof ProgressBar) {
             ProgressBar pb = (ProgressBar) root;
-            pb.setProgressTintList(ColorStateList.valueOf(palette.accent));
-            pb.setIndeterminateTintList(ColorStateList.valueOf(palette.accentLight));
+            pb.setProgressTintList(cachedTint("tint|" + paletteKey(palette) + "|accent", palette.accent));
+            pb.setIndeterminateTintList(cachedTint("tint|" + paletteKey(palette) + "|accentLight", palette.accentLight));
         } else if (root instanceof SwitchCompat) {
             SwitchCompat sw = (SwitchCompat) root;
-            ColorStateList thumbStates = new ColorStateList(
+            sw.setThumbTintList(cachedSwitchTint("switchThumb|" + paletteKey(palette),
                     new int[][]{new int[]{android.R.attr.state_checked}, new int[]{}},
-                    new int[]{palette.accentLight, 0xFFEAEAEA});
-            ColorStateList trackStates = new ColorStateList(
+                    new int[]{palette.accentLight, 0xFFEAEAEA}));
+            sw.setTrackTintList(cachedSwitchTint("switchTrack|" + paletteKey(palette),
                     new int[][]{new int[]{android.R.attr.state_checked}, new int[]{}},
-                    new int[]{withAlpha(palette.accent, 0x88), 0x44FFFFFF});
-            sw.setThumbTintList(thumbStates);
-            sw.setTrackTintList(trackStates);
+                    new int[]{withAlpha(palette.accent, 0x88), 0x44FFFFFF}));
         } else if (root instanceof Button && id == View.NO_ID) {
             // Leave generic dialog/list buttons untouched unless tagged.
         }
@@ -620,15 +734,23 @@ public final class WallpaperTheme {
     /** Creates a dynamic nav-rail pill drawable using the active wallpaper accent. */
     private static Drawable makeNavPillDrawable(Context context, Palette palette) {
         float radius = 8f * context.getResources().getDisplayMetrics().density;
-        GradientDrawable selected = new GradientDrawable();
-        selected.setShape(GradientDrawable.RECTANGLE);
-        selected.setColor(palette.accent);
-        selected.setCornerRadius(radius);
-
-        GradientDrawable idle = new GradientDrawable();
-        idle.setShape(GradientDrawable.RECTANGLE);
-        idle.setColor(Color.TRANSPARENT);
-        idle.setCornerRadius(radius);
+        int cacheDensity = Math.round(context.getResources().getDisplayMetrics().density);
+        GradientDrawable selected = (GradientDrawable) cachedDrawable(
+                "navpillSel|" + paletteKey(palette) + "|" + cacheDensity, () -> {
+                    GradientDrawable gd = new GradientDrawable();
+                    gd.setShape(GradientDrawable.RECTANGLE);
+                    gd.setColor(palette.accent);
+                    gd.setCornerRadius(radius);
+                    return gd;
+                });
+        GradientDrawable idle = (GradientDrawable) cachedDrawable(
+                "navpillIdle|" + cacheDensity, () -> {
+                    GradientDrawable gd = new GradientDrawable();
+                    gd.setShape(GradientDrawable.RECTANGLE);
+                    gd.setColor(Color.TRANSPARENT);
+                    gd.setCornerRadius(radius);
+                    return gd;
+                });
 
         StateListDrawable sld = new StateListDrawable();
         sld.addState(new int[]{android.R.attr.state_selected}, selected);
@@ -639,10 +761,13 @@ public final class WallpaperTheme {
     /** Creates an atmospheric scrim matching the active wallpaper palette. */
     public static Drawable makeScrimDrawable(Palette palette) {
         if (!palette.custom) return null;
-        int top = withAlpha(mix(0xFF000000, palette.accentDark, 0.25f), 0x55);
-        int mid = withAlpha(mix(0xFF050608, palette.accentDark, 0.20f), 0x40);
-        int bot = withAlpha(mix(0xFF06070A, palette.accentDark, 0.30f), 0xCC);
-        return new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{top, mid, bot});
+        String key = "scrim|" + paletteKey(palette);
+        return cachedDrawable(key, () -> {
+            int top = withAlpha(mix(0xFF000000, palette.accentDark, 0.25f), 0x55);
+            int mid = withAlpha(mix(0xFF050608, palette.accentDark, 0.20f), 0x40);
+            int bot = withAlpha(mix(0xFF06070A, palette.accentDark, 0.30f), 0xCC);
+            return new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{top, mid, bot});
+        });
     }
 
     private static int mix(int a, int b, float ratio) {

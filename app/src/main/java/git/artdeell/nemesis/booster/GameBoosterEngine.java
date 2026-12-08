@@ -51,6 +51,7 @@ public final class GameBoosterEngine {
     private static final String KEY_PAUSE_WALLPAPER = "booster_pause_wallpaper";
     private static final String KEY_LOW_LATENCY_GC = "booster_low_latency_gc";
     private static final String KEY_REDUCE_PARTICLES = "booster_reduce_particles";
+    private static final String KEY_DISABLE_MENU_BLUR = "booster_disable_menu_blur";
     private static final String KEY_FPS_CAP = "booster_fps_cap";
     private static final String KEY_DARK_UI = "ui_dark_mode";
     private static final String KEY_ONBOARDING_DONE = "nemesis_onboarding_v1_done";
@@ -89,6 +90,7 @@ public final class GameBoosterEngine {
                   .putBoolean(KEY_PAUSE_WALLPAPER, true)
                   .putBoolean(KEY_LOW_LATENCY_GC, true)
                   .putBoolean(KEY_REDUCE_PARTICLES, true)
+                  .putBoolean(KEY_DISABLE_MENU_BLUR, true)
                   .putInt(KEY_FPS_CAP, 0);
                 break;
             case MODE_PVP:
@@ -99,6 +101,7 @@ public final class GameBoosterEngine {
                   .putBoolean(KEY_PAUSE_WALLPAPER, true)
                   .putBoolean(KEY_LOW_LATENCY_GC, true)
                   .putBoolean(KEY_REDUCE_PARTICLES, true)
+                  .putBoolean(KEY_DISABLE_MENU_BLUR, true)
                   .putInt(KEY_FPS_CAP, 120);
                 break;
             case MODE_BALANCED:
@@ -109,6 +112,7 @@ public final class GameBoosterEngine {
                   .putBoolean(KEY_PAUSE_WALLPAPER, true)
                   .putBoolean(KEY_LOW_LATENCY_GC, true)
                   .putBoolean(KEY_REDUCE_PARTICLES, false)
+                  .putBoolean(KEY_DISABLE_MENU_BLUR, true)
                   .putInt(KEY_FPS_CAP, 60);
                 break;
             case MODE_SAVER:
@@ -119,6 +123,7 @@ public final class GameBoosterEngine {
                   .putBoolean(KEY_PAUSE_WALLPAPER, true)
                   .putBoolean(KEY_LOW_LATENCY_GC, false)
                   .putBoolean(KEY_REDUCE_PARTICLES, true)
+                  .putBoolean(KEY_DISABLE_MENU_BLUR, true)
                   .putInt(KEY_FPS_CAP, 45);
                 break;
         }
@@ -152,6 +157,14 @@ public final class GameBoosterEngine {
 
     public static boolean isReduceParticles(@NonNull Context c) { return prefs(c).getBoolean(KEY_REDUCE_PARTICLES, true); }
     public static void setReduceParticles(@NonNull Context c, boolean v) { prefs(c).edit().putBoolean(KEY_REDUCE_PARTICLES, v).apply(); }
+
+    /**
+     * The 1.20.5+ / 26.x menu background blur runs fullscreen box-blur passes behind every
+     * menu screen (pause, Options, title). On mobile GPUs this is the main reason any menu
+     * tanks the frame rate, so it is forced off before launch when enabled.
+     */
+    public static boolean isMenuBlurDisabled(@NonNull Context c) { return prefs(c).getBoolean(KEY_DISABLE_MENU_BLUR, true); }
+    public static void setMenuBlurDisabled(@NonNull Context c, boolean v) { prefs(c).edit().putBoolean(KEY_DISABLE_MENU_BLUR, v).apply(); }
 
     public static int getFpsCap(@NonNull Context c) { return prefs(c).getInt(KEY_FPS_CAP, 0); }
     public static void setFpsCap(@NonNull Context c, int fps) { prefs(c).edit().putInt(KEY_FPS_CAP, fps).apply(); }
@@ -336,6 +349,11 @@ public final class GameBoosterEngine {
                 map.put("maxFps", String.valueOf(fpsCap));
             } else if (MODE_ULTRA.equals(mode)) {
                 map.put("maxFps", "260");
+            }
+            if (isMenuBlurDisabled(context)) {
+                // Opening any menu redraws a blurred world/panorama behind it at full resolution;
+                // on mobile this drops the frame rate far below the in-game one. Off by default.
+                map.put("menuBackgroundBlurriness", "0");
             }
             if (MODE_ULTRA.equals(mode) || MODE_PVP.equals(mode)) {
                 map.put("enableVsync", "false");

@@ -180,7 +180,7 @@ public class RustSettingsVideoFragment extends RustSettingsBaseFragment {
                 mStore.getOption("renderClouds", "true"),
                 val -> mStore.setOption("renderClouds", val));
         addSlider(gfxCard, "Menu Background Blur", 0, 10,
-                mStore.getOptionInt("menuBackgroundBlurriness", 5, 0, 10),
+                mStore.getOptionInt("menuBackgroundBlurriness", 0, 0, 10),
                 v -> v == 0 ? "Off" : String.valueOf(v),
                 v -> mStore.setOption("menuBackgroundBlurriness", String.valueOf(v)));
         addToggle(gfxCard, "Disable In-Game Animations",

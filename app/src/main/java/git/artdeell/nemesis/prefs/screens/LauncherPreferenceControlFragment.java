@@ -23,6 +23,7 @@ import java.io.OutputStream;
 import java.util.Locale;
 
 import fr.spse.gamepad_remapper.Remapper;
+import git.artdeell.nemesis.CustomControlsActivity;
 import git.artdeell.nemesis.NemesisApplication;
 import git.artdeell.nemesis.R;
 import git.artdeell.nemesis.Tools;
@@ -169,10 +170,14 @@ public class LauncherPreferenceControlFragment extends SettingsTabFragment {
                 mImportControlsLauncher.launch(new String[]{"application/json", "*/*"}));
 
         view.findViewById(R.id.settings_controls_edit).setOnClickListener(v -> {
-            Intent intent = new Intent(".CustomControlsActivity");
-            intent.setClassName(requireContext().getString(R.string.application_package),
-                    "git.artdeell.nemesis.CustomControlsActivity");
-            startActivity(intent);
+            // Direct component: the literal-class intent works regardless of the applicationIdSuffix build
+            // the app was assembled from, while a package-name string does not.
+            try {
+                startActivity(new Intent(requireContext(), CustomControlsActivity.class));
+            } catch (RuntimeException e) {
+                android.util.Log.e("SettingsControls", "Unable to open the control editor", e);
+                Toast.makeText(requireContext(), R.string.controls_editor_unavailable, Toast.LENGTH_SHORT).show();
+            }
         });
 
         SettingsTabFragment.ValueFormatter percent = value -> value + "%";

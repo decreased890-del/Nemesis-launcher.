@@ -80,4 +80,27 @@ public abstract class GLESRenderSpec implements RenderSpec {
             return 2;
         }
     }
+
+    // Krypton Wrapper (NG-GL4ES): gl4es fork with real shader translation; desktop GL on GLES 3.x
+    public static class KryptonRenderSpec extends GLESRenderSpec {
+        public boolean compatibleDevice(Context context) {
+            return JREUtils.getDetectedVersion() >= 3 && new File(Tools.NATIVE_LIB_DIR, this.library()).exists();
+        }
+        public String name() {
+            return "Krypton Wrapper";
+        }
+        public int displayName() {
+            return R.string.mcl_setting_renderer_krypton;
+        }
+        public String tag() {
+            return Renderers.KRYPTON_RENDERER;
+        }
+        public String library() {
+            return "libng_gl4es.so";
+        }
+        protected int glesVersion() {
+            return 3;
+        }
+    }
+
 }

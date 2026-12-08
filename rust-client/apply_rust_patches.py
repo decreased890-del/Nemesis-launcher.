@@ -3231,6 +3231,48 @@ def patch_rename_settings_keys(root: Path) -> None:
         print(f"    renamed {totals[old]:4d} x  {old} -> {new}")
 
 
+def patch_rename_mod_folders(root: Path) -> None:
+    """Rename the engine's mod folder names to the Nemesis ones.
+
+    The launcher (ContentInstaller, RustClientManager, GameFolder) moved the mod folders to
+    nemesis-mods and nemesis-native-mods; the engine side goes with it here. The registry URL the
+    game downloads mods from (sunrise-org.github.io/sunrise-mods) is a third-party service and
+    keeps its name. Runs after patch_rename_settings_keys, which has already renamed
+    sunrise-mods.txt to nemesis-mods.txt.
+    """
+    renames = [
+        ("sunrise-native-mods", "nemesis-native-mods"),
+        ("sunrise-mods", "nemesis-mods"),
+    ]
+    url_sentinel = "\x00SUNRISE_REGISTRY_URL\x00"
+    skip_dirs = {".git", "target", "node_modules", "docs", "changes"}
+    allowed_suffixes = {".rs", ".py", ".java", ".toml", ".json", ".gitignore"}
+    totals = {old: 0 for old, _ in renames}
+    for path in root.rglob("*"):
+        if not path.is_file():
+            continue
+        if set(path.parts) & skip_dirs:
+            continue
+        if path.suffix.lower() not in allowed_suffixes and path.name != ".gitignore":
+            continue
+        try:
+            text = path.read_text(encoding="utf-8")
+        except (UnicodeDecodeError, ValueError):
+            continue
+        original = text
+        text = text.replace("sunrise-org.github.io/sunrise-mods", url_sentinel)
+        for old, new in renames:
+            count = text.count(old)
+            if count:
+                totals[old] += count
+                text = text.replace(old, new)
+        text = text.replace(url_sentinel, "sunrise-org.github.io/sunrise-mods")
+        if text != original:
+            path.write_text(text, encoding="utf-8")
+    for old, new in renames:
+        print(f"    renamed {totals[old]:4d} x  {old} -> {new}")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("starling_dir", type=Path)
@@ -3255,6 +3297,7 @@ def main() -> None:
     patch_options_main_page(root)
     patch_rebrand_sunrise(root)
     patch_rename_settings_keys(root)
+    patch_rename_mod_folders(root)
     patch_catalog_overhaul(root)
     patch_wavy_capes_and_elyby_cape(root)
     print(f"Successfully patched Starling at {root} -> Rust {args.version} (code {args.version_code})")

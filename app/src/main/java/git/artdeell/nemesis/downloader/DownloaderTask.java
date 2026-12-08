@@ -21,6 +21,11 @@ public abstract class DownloaderTask implements Runnable {
         } catch (InterruptedIOException ignored) {
         } catch (IOException e) {
             mDownloader.taskException(e);
+        } catch (Throwable t) {
+            // An uncaught exception kills this worker without ever completing the
+            // task, leaving the download waiting forever. Surface it instead.
+            mDownloader.taskException(t instanceof IOException ? (IOException) t
+                    : new IOException(t));
         }
     }
 

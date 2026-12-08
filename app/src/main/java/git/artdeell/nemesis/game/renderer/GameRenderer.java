@@ -2,6 +2,7 @@ package git.artdeell.nemesis.game.renderer;
 
 import static git.artdeell.nemesis.game.renderer.def.Renderers.FREEDRENO_RENDERER;
 import static git.artdeell.nemesis.game.renderer.def.Renderers.GL4ES_RENDERER;
+import static git.artdeell.nemesis.game.renderer.def.Renderers.KRYPTON_RENDERER;
 import static git.artdeell.nemesis.game.renderer.def.Renderers.LEGACYZINK_RENDERER;
 import static git.artdeell.nemesis.game.renderer.def.Renderers.LTW_RENDERER;
 import static git.artdeell.nemesis.game.renderer.def.Renderers.MESA_RENDERER;
@@ -69,6 +70,7 @@ public class GameRenderer {
             case "opengles2_4":
             case "opengles2_5":
             case GL4ES_RENDERER: return new GLESRenderSpec.GL4ESRenderSpec();
+            case KRYPTON_RENDERER: return new GLESRenderSpec.KryptonRenderSpec();
             case LTW_RENDERER: return new GLESRenderSpec.LTWRenderSpec();
             case ZINK_RENDERER: return new MesaRenderSpec.ZinkRenderSpec();
             case FREEDRENO_RENDERER: return new MesaRenderSpec.FreedrenoRenderSpec();

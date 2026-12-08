@@ -122,6 +122,8 @@ public class LauncherActivity extends BaseActivity {
     private androidx.appcompat.widget.SwitchCompat mDarkUiSwitch;
     private boolean mUpdatingDarkSwitch;
     private int mActiveSettingsTab = -1;
+    /* Last artwork/blur resource applied to the backdrop; avoids re-decoding full-screen bitmaps on every navigation */
+    private int mAppliedArtRes, mAppliedBlurRes;
     private LiveBackgroundView mBackgroundArt;
     private ImageView mBackgroundBlur;
     private View mBackgroundScrim;
@@ -768,9 +770,16 @@ public class LauncherActivity extends BaseActivity {
         mBackgroundScrim.setVisibility(isHome && darkUi ? View.VISIBLE : View.GONE);
         mBackgroundDim.setVisibility(modal && darkUi ? View.VISIBLE : View.GONE);
         if(!showCustomBackground()) {
-            mBackgroundArt.setStillResource(art);
+            if (mAppliedArtRes != art) {
+                mBackgroundArt.setStillResource(art);
+                mAppliedArtRes = art;
+            }
             mBackgroundArt.setStillScaleType(ImageView.ScaleType.CENTER_CROP);
-            mBackgroundBlur.setImageResource(blurFor(art));
+            int blur = blurFor(art);
+            if (mAppliedBlurRes != blur) {
+                mBackgroundBlur.setImageResource(blur);
+                mAppliedBlurRes = blur;
+            }
             mBackgroundBlur.setVisibility((isHome || modal || !darkUi) ? View.GONE : View.VISIBLE);
         }
 
@@ -812,6 +821,8 @@ public class LauncherActivity extends BaseActivity {
     private boolean showCustomBackground() {
         File file = BackgroundStore.getCurrent(this);
         if(file == null || !file.canRead()) return false;
+        mAppliedArtRes = 0;
+        mAppliedBlurRes = 0;
         WallpaperTheme.extractAndSaveIfNeededAsync(this, file);
         // Decoding a 4K image is not free: do it once and keep the result.
         if(mCustomBackgroundFile != null && mCustomBackgroundFile.equals(file.getAbsolutePath())

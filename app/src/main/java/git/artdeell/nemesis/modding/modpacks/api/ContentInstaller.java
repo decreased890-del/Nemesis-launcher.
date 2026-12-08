@@ -144,7 +144,7 @@ public class ContentInstaller {
             try {
                 download(url, hash, tmpJar, buffer);
                 String modId = RustClientManager.portJavaMod(context, tmpJar);
-                return "sunrise-mods/" + modId;
+                return "nemesis-mods/" + modId;
             } finally {
                 //noinspection ResultOfMethodCallIgnored
                 tmpJar.delete();
@@ -157,9 +157,9 @@ public class ContentInstaller {
         } else if (detail.contentType == SearchFilters.CONTENT_SHADER) {
             subDir = DIR_SHADERPACKS;
         } else if ("Native Mod".equals(detail.loader) || fileName.endsWith(".hnmod")) {
-            subDir = "sunrise-native-mods";
+            subDir = "nemesis-native-mods";
         } else {
-            subDir = "sunrise-mods";
+            subDir = "nemesis-mods";
         }
 
         File destination = new File(new File(gameDir, subDir), fileName);

@@ -29,7 +29,7 @@ public class SettingsGameBoosterFragment extends Fragment {
     private TextView mRamText, mTempText, mPurgeBtn;
     private ProgressBar mRamBar;
     private View mCardUltra, mCardPvp, mCardBalanced, mCardSaver;
-    private SwitchCompat mSwPurge, mSwHeap, mSwThermal, mSwTurbo, mSwWallpaper, mSwGc, mSwParticles;
+    private SwitchCompat mSwPurge, mSwHeap, mSwThermal, mSwTurbo, mSwWallpaper, mSwGc, mSwParticles, mSwMenuBlur;
 
     @Nullable
     @Override
@@ -175,6 +175,10 @@ public class SettingsGameBoosterFragment extends Fragment {
                 "Applies Decreased particles & fast clouds in options.txt on Ultra/PvP.",
                 GameBoosterEngine.isReduceParticles(requireContext()),
                 v -> GameBoosterEngine.setReduceParticles(requireContext(), v));
+        mSwMenuBlur = addToggle(root, "Disable Menu Background Blur",
+                "Writes menuBackgroundBlurriness:0 in options.txt. Fixes the FPS tank when a menu opens.",
+                GameBoosterEngine.isMenuBlurDisabled(requireContext()),
+                v -> GameBoosterEngine.setMenuBlurDisabled(requireContext(), v));
 
         refreshTelemetry();
         syncPresetSelection();
@@ -276,6 +280,7 @@ public class SettingsGameBoosterFragment extends Fragment {
         mSwWallpaper.setChecked(GameBoosterEngine.isPauseWallpaperInGame(requireContext()));
         mSwGc.setChecked(GameBoosterEngine.isLowLatencyGc(requireContext()));
         mSwParticles.setChecked(GameBoosterEngine.isReduceParticles(requireContext()));
+        if (mSwMenuBlur != null) mSwMenuBlur.setChecked(GameBoosterEngine.isMenuBlurDisabled(requireContext()));
     }
 
     private void refreshTelemetry() {

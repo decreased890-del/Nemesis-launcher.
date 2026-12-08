@@ -63,7 +63,7 @@ public final class RustClientManager {
 
     private static final String[] RUST_SUBFOLDERS = {
             "saves", "backups", "resourcepacks", "datapacks",
-            "shaderpacks", "sunrise-mods", "sunrise-native-mods",
+            "shaderpacks", "nemesis-mods", "nemesis-native-mods",
             "screenshots", "logs", "crash-reports", "profiles"
     };
 
@@ -274,6 +274,10 @@ public final class RustClientManager {
         File base = sharedRustFolder(context);
         if (base != null) ensureRustSubfolders(base);
         ensureRustSubfolders(context.getFilesDir());
+        // One-time migration of legacy engine file/folder names to the Nemesis ones.
+        LegacyNameMigration.sweep(dir);
+        if (base != null && base != dir) LegacyNameMigration.sweep(base);
+        if (!context.getFilesDir().equals(dir)) LegacyNameMigration.sweep(context.getFilesDir());
         return dir;
     }
 
@@ -297,6 +301,8 @@ public final class RustClientManager {
         ensureRustSubfolders(context.getFilesDir());
         File shared = sharedRustFolder(context);
         if (shared != null) ensureRustSubfolders(shared);
+        LegacyNameMigration.sweep(context.getFilesDir());
+        if (shared != null) LegacyNameMigration.sweep(shared);
 
         Uri docUri = DocumentsContract.buildDocumentUri(
                 context.getPackageName() + ".documents", "starling");

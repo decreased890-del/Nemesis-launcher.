@@ -356,6 +356,7 @@
     <string name="mcl_setting_renderer_freedreno_kgsl">Freedreno (KGSL) - all versions</string>
     <string name="mcl_setting_renderer_mesa_desktop">Mesa (DRM) - all versions</string>
     <string name="mcl_setting_renderer_mesa_desktop_ext">Mesa (DRM, external) - all versions</string>
+    <string name="mcl_setting_renderer_krypton">Krypton Wrapper (OpenGL ES 3) - all versions up to 26.2</string>
     <string name="mcl_setting_veroption_release">Release</string>
     <string name="mcl_setting_veroption_snapshot">Snapshot</string>
     <string name="mcl_setting_veroption_oldalpha">Old-alpha</string>
@@ -811,7 +812,7 @@
     <string name="vml_err_version">Incompatible JNI version</string>
     <string name="vml_err_nomem">Out of RAM</string>
     <string name="vml_err_exists">The VM is already loaded</string>
-    <string name="vml_err_inval">Bad arguments</string>
+    <string name="vml_err_inval">Bad arguments (check latestlog.txt for the offending flag)</string>
     <string name="gr_err_renderer_load_Failed">Failed to load renderer library</string>
     <string name="ltw_4x_msaa_warning_msg">It appears that you have turned on "Force 4x MSAA" in Developer settings. Please turn it off to avoid rendering issues.</string>
     <string name="no_instance">No instance is selected. Please create an instance or select one.</string>
@@ -917,6 +918,7 @@
     <string name="ui_settings_java_title">Java Settings</string>
     <string name="ui_settings_misc_title">Miscellaneous Settings</string>
     <string name="ui_settings_edit_controls">Edit Controls</string>
+    <string name="controls_editor_unavailable" translatable="false">Couldn\'t open the control editor</string>
     <string name="ui_settings_renderer">Renderer</string>
     <string name="ui_settings_ignore_notch">Ignore notch</string>
     <string name="ui_settings_resolution_scale">Resolution scale</string>

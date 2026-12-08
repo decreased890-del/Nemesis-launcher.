@@ -82,10 +82,10 @@ public class LiveBackgroundView extends FrameLayout {
         final String uriString = uri.toString();
         mVideoUri = uriString;
         mVideoFailed = false;
-        // Keep a poster frame in mStillView and fade mPlayerView in only after the first video
-        // frame renders so 2K/4K decoder initialization never flashes black.
-        if (mStillView.getDrawable() == null) mStillView.setImageResource(R.drawable.bg_home_hero);
-        mStillView.setVisibility(VISIBLE);
+        // The launcher itself is backdrop of last resort: until the poster frame or the first
+        // decoded video frame is on screen, keep the still hidden instead of flashing the
+        // default artwork over the wallpaper the user picked.
+        mStillView.setVisibility(mStillView.getDrawable() != null ? View.VISIBLE : View.INVISIBLE);
         mPlayerView.animate().cancel();
         mPlayerView.setAlpha(0f);
         mPlayerView.setResizeMode(AspectRatioFrameLayout.RESIZE_MODE_ZOOM);
@@ -113,6 +113,9 @@ public class LiveBackgroundView extends FrameLayout {
                 mVideoFailed = true;
                 mPlayerView.animate().cancel();
                 mPlayerView.setAlpha(0f);
+                // Never leave the backdrop blank, and never substitute the default artwork:
+                // fall back to a plain dark surface.
+                if (mStillView.getDrawable() == null) mStillView.setImageResource(R.color.background_app);
                 mStillView.setVisibility(VISIBLE);
             }
         });
@@ -143,6 +146,7 @@ public class LiveBackgroundView extends FrameLayout {
                     return;
                 }
                 mStillView.setImageBitmap(poster);
+                mStillView.setVisibility(VISIBLE);
             });
         });
     }
