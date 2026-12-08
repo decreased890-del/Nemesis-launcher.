@@ -82,11 +82,11 @@ public final class SkinRenderer3D {
                     uv(40, 36, 44, 48), uv(44 + arm, 36, 44 + 2 * arm, 48));
         }
         // Left arm + sleeve (classic skins mirror the right arm texture)
-        float[] leftArm = legacy
-                ? new float[]{uv(44, 20, 44 + arm, 32), uv(44 + 2 * arm, 20, 44 + 3 * arm, 32),
+        float[][] leftArm = legacy
+                ? new float[][]{uv(44, 20, 44 + arm, 32), uv(44 + 2 * arm, 20, 44 + 3 * arm, 32),
                               uv(44, 16, 44 + arm, 20), uv(44 + arm, 16, 44 + 2 * arm, 20),
                               uv(40, 20, 44, 32), uv(44 + arm, 20, 44 + 2 * arm, 32)}
-                : new float[]{uv(36, 52, 36 + arm, 64), uv(36 + 2 * arm, 52, 36 + 3 * arm, 64),
+                : new float[][]{uv(36, 52, 36 + arm, 64), uv(36 + 2 * arm, 52, 36 + 3 * arm, 64),
                               uv(36, 48, 36 + arm, 52), uv(36 + arm, 48, 36 + 2 * arm, 52),
                               uv(32, 52, 36, 64), uv(36 + arm, 52, 36 + 2 * arm, 64)};
         addBox(faces, 4, 4 + arm, 12, 24, -2, 2,
@@ -106,10 +106,10 @@ public final class SkinRenderer3D {
                     uv(0, 36, 4, 48), uv(8, 36, 12, 48));
         }
         // Left leg + pants (classic skins reuse the right leg texture)
-        float[] leftLeg = legacy
-                ? new float[]{uv(4, 20, 8, 32), uv(12, 20, 16, 32), uv(4, 16, 8, 20),
+        float[][] leftLeg = legacy
+                ? new float[][]{uv(4, 20, 8, 32), uv(12, 20, 16, 32), uv(4, 16, 8, 20),
                               uv(8, 16, 12, 20), uv(0, 20, 4, 32), uv(8, 20, 12, 32)}
-                : new float[]{uv(20, 52, 24, 64), uv(28, 52, 32, 64), uv(20, 48, 24, 52),
+                : new float[][]{uv(20, 52, 24, 64), uv(28, 52, 32, 64), uv(20, 48, 24, 52),
                               uv(24, 48, 28, 52), uv(16, 52, 20, 64), uv(24, 52, 28, 64)};
         addBox(faces, 0, 4, 0, 12, -2, 2,
                 leftLeg[0], leftLeg[1], leftLeg[2], leftLeg[3], leftLeg[4], leftLeg[5]);
