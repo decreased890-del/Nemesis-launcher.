@@ -28,7 +28,6 @@ public class CommonApi implements ModpackApi {
 
     private final ModpackApi mCurseforgeApi;
     private final ModpackApi mModrinthApi;
-    private final ModpackApi mSunriseApi;
     private final ModpackApi[] mModpackApis;
 
     public static final byte PACK_MODRINTH = 1;
@@ -37,7 +36,6 @@ public class CommonApi implements ModpackApi {
 
     public CommonApi(String curseforgeApiKey) {
         mModrinthApi = new ModrinthApi();
-        mSunriseApi = new RustModCatalogApi();
         if ("DUMMY".equals(curseforgeApiKey)) {
             mCurseforgeApi = null;
             mModpackApis = new ModpackApi[]{mModrinthApi};
@@ -54,19 +52,9 @@ public class CommonApi implements ModpackApi {
             effectiveFilters = searchFilters.copy();
             effectiveFilters.mcVersion = "1.21.11";
         }
-        ModpackApi[] apis;
-        if (searchFilters.rustMode) {
-            if (searchFilters.contentType == SearchFilters.CONTENT_MOD
-                    || searchFilters.contentType == SearchFilters.CONTENT_SHADER) {
-                apis = new ModpackApi[]{mSunriseApi};
-            } else if (searchFilters.contentType == SearchFilters.CONTENT_RESOURCEPACK) {
-                apis = new ModpackApi[]{mModrinthApi};
-            } else {
-                apis = new ModpackApi[]{mSunriseApi};
-            }
-        } else {
-            apis = mModpackApis;
-        }
+        // Rust Mode browses the same open sources as Java Mode: Modrinth always, CurseForge too
+        // when a key is configured. The legacy Sunrise index is gone, so it is not queried at all.
+        apis = mModpackApis;
         CommonApiSearchResult commonApiSearchResult = (CommonApiSearchResult) previousPageResult;
         // If there are no previous page results, create a new array. Otherwise, use the one from the previous page
         SearchResult[] results = commonApiSearchResult == null || commonApiSearchResult.searchResults.length != apis.length ?
@@ -168,9 +156,8 @@ public class CommonApi implements ModpackApi {
             case Constants.SOURCE_CURSEFORGE:
                 if (mCurseforgeApi == null) return null;
                 else return mCurseforgeApi;
-            case Constants.SOURCE_SUNRISE:
-                return mSunriseApi;
             default:
+                // The Sunrise/Rust catalog source no longer exists; nothing routes here anymore.
                 throw new UnsupportedOperationException("Unknown API source: " + apiSource);
         }
     }

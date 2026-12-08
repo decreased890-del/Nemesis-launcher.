@@ -99,7 +99,12 @@ public class SkinHttp {
             try {
                 byte[] bytes = getBytes(url);
                 if (bytes == null || bytes.length < 64) continue;
-                if (bytes[0] != (byte) 0x89 || bytes[1] != 'P' || bytes[2] != 'N' || bytes[3] != 'G') continue;
+                // The library re-serves some of its cape images as webp even under a .png name,
+                // so validity is judged by decoding, not by the file signature.
+                BitmapFactory.Options bounds = new BitmapFactory.Options();
+                bounds.inJustDecodeBounds = true;
+                BitmapFactory.decodeByteArray(bytes, 0, bytes.length, bounds);
+                if (bounds.outWidth <= 0 || bounds.outHeight <= 0) continue;
                 Bitmap bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.length);
                 if (bitmap == null) continue;
                 boolean valid = cape

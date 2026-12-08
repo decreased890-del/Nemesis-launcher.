@@ -226,15 +226,15 @@ public class InstallTargetFragment extends Fragment {
         final ModDetail detail = mDetail;
         final int versionIndex = mVersionIndex;
         final android.content.Context app = requireContext().getApplicationContext();
-
-        // Back out of the picker once the download is running: the progress card takes over
-        dismissFromBackStack();
-        Toast.makeText(requireContext(),
-                getString(R.string.install_target_download_toast, item.title),
+        // Everything that needs the fragment has to happen before dismissing it: once the
+        // picker is popped the fragment is detached and requireContext()/getString() throw.
+        Toast.makeText(app,
+                app.getString(R.string.install_target_download_toast, item.title),
                 Toast.LENGTH_SHORT).show();
-
         ProgressLayout.setProgress(ProgressLayout.INSTALL_MODPACK, 0, R.string.global_waiting);
         ProgressLayout.setTitle(ProgressLayout.INSTALL_MODPACK, item.title);
+        // Back out of the picker once the download is running: the progress card takes over
+        dismissFromBackStack();
 
         NemesisApplication.sExecutorService.execute(() -> {
             try {
@@ -263,7 +263,7 @@ public class InstallTargetFragment extends Fragment {
         boolean popped = fm.popBackStackImmediate(
                 ModpackVersionsFragment.class.getName(),
                 androidx.fragment.app.FragmentManager.POP_BACK_STACK_INCLUSIVE);
-        if (!popped) Tools.removeCurrentFragment(requireActivity());
+        if (!popped && isAdded()) Tools.removeCurrentFragment(requireActivity());
     }
 
     private static String detectLoader(@Nullable Instance instance) {

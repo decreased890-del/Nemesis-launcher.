@@ -230,8 +230,7 @@ public class SearchModFragment extends Fragment implements ModItemAdapter.Search
         mChipCurseforge = view.findViewById(R.id.search_mod_chip_curseforge);
         mChipAll.setOnClickListener(v -> selectSource(ModItemAdapter.SOURCE_ALL));
         mChipModrinth.setOnClickListener(v -> selectSource(Constants.SOURCE_MODRINTH));
-        mChipCurseforge.setOnClickListener(v -> selectSource(
-                mSearchFilters.rustMode ? Constants.SOURCE_SUNRISE : Constants.SOURCE_CURSEFORGE));
+        mChipCurseforge.setOnClickListener(v -> selectSource(Constants.SOURCE_CURSEFORGE));
         selectSource(ModItemAdapter.SOURCE_ALL);
 
         mVersionDropdown = view.findViewById(R.id.search_mod_dropdown_version);
@@ -323,22 +322,9 @@ public class SearchModFragment extends Fragment implements ModItemAdapter.Search
             tab.setSelected(TAB_TYPES[i] == contentType);
             if (TAB_TYPES[i] == contentType) hint = TAB_HINTS[i];
         }
+        // Rust Mode searches Modrinth and CurseForge as well, so the source chips behave
+        // exactly like they do in Java Mode.
         mSearchEditText.setHint(hint);
-        boolean rustSunriseOnly = mSearchFilters.rustMode
-                && (mSearchFilters.contentType == SearchFilters.CONTENT_MOD
-                        || mSearchFilters.contentType == SearchFilters.CONTENT_SHADER
-                        || mSearchFilters.contentType == SearchFilters.CONTENT_RESOURCEPACK);
-        if (mChipCurseforge instanceof TextView) {
-            ((TextView) mChipCurseforge).setText(
-                    mSearchFilters.rustMode ? R.string.search_mod_chip_horizon : R.string.ui_chip_curseforge);
-        }
-        mChipAll.setVisibility(rustSunriseOnly ? View.GONE : View.VISIBLE);
-        mChipModrinth.setVisibility(rustSunriseOnly ? View.GONE : View.VISIBLE);
-        mChipCurseforge.setVisibility(rustSunriseOnly ? View.GONE : View.VISIBLE);
-        if (rustSunriseOnly) {
-            mSource = ModItemAdapter.SOURCE_ALL;
-            mModItemAdapter.setSourceFilter(ModItemAdapter.SOURCE_ALL);
-        }
         mVersionDropdown.setVisibility(mSearchFilters.rustMode ? View.GONE : View.VISIBLE);
         mLoaderDropdown.setVisibility(!mSearchFilters.rustMode && mSearchFilters.usesLoader() ? View.VISIBLE : View.GONE);
         updateDropdownLabels();
@@ -414,8 +400,7 @@ public class SearchModFragment extends Fragment implements ModItemAdapter.Search
         switch (error) {
             case ERROR_INTERNAL:
                 mStatusTextView.setTextColor(getResources().getColor(R.color.ui_danger));
-                mStatusTextView.setText(mSearchFilters.rustMode
-                        ? R.string.search_content_error_rust : R.string.search_content_error);
+                mStatusTextView.setText(R.string.search_content_error);
                 break;
             case ERROR_NO_RESULTS:
                 mStatusTextView.setTextColor(getResources().getColor(R.color.ui_text_secondary));

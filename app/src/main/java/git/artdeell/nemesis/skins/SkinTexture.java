@@ -9,10 +9,11 @@ import android.graphics.BitmapFactory;
  * <p>Cape sources serve two kinds of files:
  * <ul>
  *     <li>a single 64x32 (or larger multiple) cape texture, and</li>
- *     <li>an animated sprite sheet, e.g. 256x1792, which is a grid of 4x56 frames of 64x32.</li>
+ *     <li>an animated sprite sheet, e.g. 256x1920, which is fifteen frames of 256x128 stacked one under another.</li>
  * </ul>
- * The game only animates stacked textures, so the sheet is cut into frames here and the frames are
- * re-stacked once the cape is applied.</p>
+ * The game plays a cape as a single texture in this layout, so a stacked sheet is never a valid
+ * stored cape — see {@link git.artdeell.nemesis.skins.SkinApplier}, which stores the first frame.
+ * The frames cut here are used for the animated preview and for the in-game front-face crop.</p>
  */
 public class SkinTexture {
     /** Longest side of a texture the library accepts. Keeps a broken url out of memory. */
@@ -133,25 +134,5 @@ public class SkinTexture {
             frame.recycle();
         }
         return new Frames(outW, outH, frontFrames, raw.frameMillis, raw.animated);
-    }
-
-    /**
-     * Stacks the frames of an animated cape into the format the game plays: every frame is put
-     * under the previous one, so the result is 64x32x(frames).
-     * @return the stacked texture, or the original bytes for a static cape
-     */
-    public static Bitmap stack(Frames frames) {
-        if (frames == null || frames.bitmaps.length == 0) return null;
-        if (frames.bitmaps.length == 1) return frames.bitmaps[0];
-        int width = frames.width;
-        int height = frames.height * frames.bitmaps.length;
-        Bitmap output = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
-        android.graphics.Canvas canvas = new android.graphics.Canvas(output);
-        android.graphics.Paint paint = new android.graphics.Paint();
-        paint.setFilterBitmap(false);
-        for (int i = 0; i < frames.bitmaps.length; i++) {
-            canvas.drawBitmap(frames.bitmaps[i], 0, i * frames.height, paint);
-        }
-        return output;
     }
 }

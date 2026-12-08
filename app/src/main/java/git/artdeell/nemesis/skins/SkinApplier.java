@@ -82,22 +82,27 @@ public class SkinApplier {
     }
 
     /**
-     * Minecraft plays an animated cape when its frames are stacked in a single texture, one under
-     * the other (e.g. 64x64 for two frames). The library hands out sprite sheets, so they are
-     * re-stacked here before the file is stored or uploaded.
+     * The game plays a cape as a single texture in the usual 64x32 layout (its multiples keep the
+     * layout too). The cape library hands out animated sprite sheets — frames stacked one under
+     * the other — and a stacked file is not a valid cape: stacked ghost frames stretched over the
+     * cape UVs. The first frame of the sheet is a proper cape texture, so that is what is stored.
      */
     private static byte[] capeTexture(byte[] png) {
         SkinTexture.Frames frames = SkinTexture.decode(png, true);
-        if (frames == null) return png;
-        if (frames.bitmaps.length <= 1) return png;
-        Bitmap stacked = SkinTexture.stack(frames);
-        if (stacked == null) return png;
+        if (frames == null || frames.bitmaps.length == 0) return png;
+        if (frames.bitmaps.length == 1) {
+            frames.bitmaps[0].recycle();
+            return png;
+        }
+        Bitmap first = frames.bitmaps[0];
         try {
             ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
-            stacked.compress(Bitmap.CompressFormat.PNG, 100, outputStream);
+            first.compress(Bitmap.CompressFormat.PNG, 100, outputStream);
             return outputStream.toByteArray();
         } finally {
-            stacked.recycle();
+            for (Bitmap frame : frames.bitmaps) {
+                if (frame != null && !frame.isRecycled()) frame.recycle();
+            }
         }
     }
 
@@ -286,12 +291,24 @@ public class SkinApplier {
             if (account == null) return;
             File stored = new File(new File(Tools.DIR_DATA, "skins"), account.getStorageKey() + "_cape.png");
             if (stored.isFile()) {
-                byte[] bytes = org.apache.commons.io.FileUtils.readFileToByteArray(stored);
+                byte[] raw = org.apache.commons.io.FileUtils.readFileToByteArray(stored);
+                // Older builds stored the whole sprite sheet here; normalize to a single cape
+                // frame and heal the stored file, so the engine and CustomSkinLoader always see
+                // a valid 64x32-layout cape.
+                byte[] bytes = capeTexture(raw);
+                if (!java.util.Arrays.equals(raw, bytes)) {
+                    try {
+                        org.apache.commons.io.FileUtils.writeByteArrayToFile(stored, bytes);
+                    } catch (Throwable ignored) {
+                        // the normalized bytes are still forwarded below
+                    }
+                }
                 syncCapeBytesToRust(context, bytes);
             } else {
                 removeRustCapeFile(context.getFilesDir());
                 removeRustCapeFile(new File(context.getFilesDir(), "starling"));
                 removeRustCapeFile(RustClientManager.sharedRustFolder(context));
+                removeRustCapeFile(RustClientManager.getActiveGameDir(context));
             }
         } catch (Throwable ignored) {}
     }
@@ -300,6 +317,7 @@ public class SkinApplier {
         writeCapeFile(context.getFilesDir(), png);
         writeCapeFile(new File(context.getFilesDir(), "starling"), png);
         writeCapeFile(RustClientManager.sharedRustFolder(context), png);
+        writeCapeFile(RustClientManager.getActiveGameDir(context), png);
     }
 
     private static void writeCapeFile(File dir, byte[] png) throws IOException {
