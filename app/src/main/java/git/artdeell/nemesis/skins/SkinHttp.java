@@ -61,7 +61,9 @@ public class SkinHttp {
             connection.setConnectTimeout(TIMEOUT_MS);
             connection.setReadTimeout(TIMEOUT_MS);
             connection.setRequestProperty("User-Agent", userAgent == null ? USER_AGENT : userAgent);
-            connection.setRequestProperty("Accept", "*/*");
+            String referer = refererFor(current);
+            if (referer != null) connection.setRequestProperty("Referer", referer);
+            connection.setRequestProperty("Accept", "image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8");
             connection.setRequestProperty("Accept-Language", "en-US,en;q=0.9");
             int code = connection.getResponseCode();
             if (code == HttpURLConnection.HTTP_MOVED_PERM || code == HttpURLConnection.HTTP_MOVED_TEMP
@@ -91,6 +93,20 @@ public class SkinHttp {
 
     /** Longest side of a texture the library will load, in pixels. */
     private static final int MAX_TEXTURE_SIZE = 4096;
+    /**
+     * Longest side accepted when the caller asked for "any decodable image" (strict == false).
+     * Animated cape sheets stacked 32+ frames at HD scale legitimately exceed 4096px, so the
+     * loose path allows more. BitmapFactory is queried bounds-only first, and the full decode
+     * happens only on the frames the caller keeps.
+     */
+    private static final int MAX_LOOSE_TEXTURE_SIZE = 8192;
+    /** Hotlink-protected cape CDN: it answers 403/503 to clients that send no Referer. */
+    private static String refererFor(String url) {
+        if (url == null) return null;
+        if (url.contains("klaun.ch")) return "https://klauncher.gg/en/capes";
+        if (url.contains("klauncher.gg")) return "https://klauncher.gg/";
+        return null;
+    }
 
     /**
      * Downloads the first url that holds a texture of the wanted kind.
@@ -117,7 +133,8 @@ public class SkinHttp {
                 bounds.inJustDecodeBounds = true;
                 BitmapFactory.decodeByteArray(bytes, 0, bytes.length, bounds);
                 if (bounds.outWidth <= 0 || bounds.outHeight <= 0) continue;
-                if (bounds.outWidth > MAX_TEXTURE_SIZE || bounds.outHeight > MAX_TEXTURE_SIZE) continue;
+                int maxSide = strict ? MAX_TEXTURE_SIZE : MAX_LOOSE_TEXTURE_SIZE;
+                if (bounds.outWidth > maxSide || bounds.outHeight > maxSide) continue;
                 if (strict) {
                     Bitmap bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.length);
                     if (bitmap == null) continue;

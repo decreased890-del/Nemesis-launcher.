@@ -122,17 +122,14 @@ public class LauncherPreferenceFragment extends Fragment {
         view.findViewById(R.id.settings_back).setOnClickListener(
                 v -> Tools.backToMainMenu(requireActivity()));
 
-        for (int i = 0; i < JAVA_TAB_IDS.length; i++) {
-            final int tab = i;
-            view.findViewById(JAVA_TAB_IDS[i]).setOnClickListener(v -> {
-                if (!mRustMode) showTab(tab);
-            });
-        }
-        for (int i = 0; i < RUST_TAB_IDS.length; i++) {
-            final int tab = i;
-            view.findViewById(RUST_TAB_IDS[i]).setOnClickListener(v -> {
-                if (mRustMode) showTab(tab);
-            });
+        // Bind each tab exactly once. The shared tabs exist in both mode lists; binding them
+        // twice left the Rust listener on top (gated on mRustMode), which made every shared
+        // tab dead in Java mode. Instead resolve the index against the ACTIVE mode at click time.
+        java.util.LinkedHashSet<Integer> bound = new java.util.LinkedHashSet<>();
+        for (int id : JAVA_TAB_IDS) bound.add(id);
+        for (int id : RUST_TAB_IDS) bound.add(id);
+        for (final int id : bound) {
+            view.findViewById(id).setOnClickListener(v -> onTabClicked(id));
         }
         applyModeVisibility(view);
 
@@ -183,6 +180,16 @@ public class LauncherPreferenceFragment extends Fragment {
 
     private String[] activeTags() {
         return mRustMode ? RUST_TAB_TAGS : JAVA_TAB_TAGS;
+    }
+
+    private void onTabClicked(int id) {
+        int[] ids = activeIds();
+        for (int i = 0; i < ids.length; i++) {
+            if (ids[i] == id) {
+                showTab(i);
+                return;
+            }
+        }
     }
 
     private void applyModeVisibility(View view) {

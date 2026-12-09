@@ -176,11 +176,14 @@ public final class SkinRenderer3D {
         Path clip = new Path();
         float scale = texture.getWidth() / 64f;
         for (Face face : order) {
-            // Cull backfaces
+            // Cull faces pointing away from the camera; dot(normal, face - camera) < 0 means
+            // the face normal points toward the camera, i.e. it is visible. The old test was
+            // inverted, so the renderer drew the far-side faces and hid the front — skins
+            // looked inside-out.
             float fcx = (face.p00[0] + face.p11[0]) * 0.5f - camX;
             float fcy = (face.p00[1] + face.p11[1]) * 0.5f - camY;
             float fcz = (face.p00[2] + face.p11[2]) * 0.5f - camZ;
-            if (face.normal[0] * fcx + face.normal[1] * fcy + face.normal[2] * fcz <= 0) continue;
+            if (face.normal[0] * fcx + face.normal[1] * fcy + face.normal[2] * fcz >= 0) continue;
             float[][] corners = {face.p00, face.p10, face.p11, face.p01};
             float[] quad = new float[8];
             boolean degenerate = false;

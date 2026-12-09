@@ -511,13 +511,18 @@ public class SkinLibraryFragment extends Fragment {
                 if (result == null) {
                     // Show the flat card image rather than an empty preview.
                     if (item.previewUrl != null) {
-                        mPreviewReceiver = bitmap -> {
-                            mPreviewReceiver = null;
-                            if (bitmap != null && mSelected == item && mPreviewImage.getTag() == tag) {
-                                mPreviewImage.setImageBitmap(bitmap);
-                            }
-                        };
-                        ICON_CACHE.getImage(mPreviewReceiver, item.getCacheTag(), item.previewUrl);
+                        NemesisApplication.sExecutorService.execute(() -> {
+                            byte[] img = SkinHttp.getImage(item.previewUrl);
+                            Bitmap bmp = img == null ? null
+                                    : BitmapFactory.decodeByteArray(img, 0, img.length);
+                            Tools.runOnUiThread(() -> {
+                                if (!isAdded() || mSelected != item || mPreviewImage.getTag() != tag) return;
+                                if (bmp != null) mPreviewImage.setImageBitmap(bmp);
+                                else mPreviewImage.setImageResource(R.drawable.ic_nav_skins);
+                            });
+                        });
+                    } else {
+                        mPreviewImage.setImageResource(R.drawable.ic_nav_skins);
                     }
                     return;
                 }
@@ -582,6 +587,7 @@ public class SkinLibraryFragment extends Fragment {
                     mApplyButton.setEnabled(true);
                     mPreviewMeta.setText(R.string.skins_texture_failed);
                     mPreviewMeta.setVisibility(View.VISIBLE);
+                    mPreviewImage.setImageResource(R.drawable.ic_nav_skins);
                     toast(getString(R.string.skins_texture_failed), true);
                     return;
                 }
@@ -873,15 +879,20 @@ public class SkinLibraryFragment extends Fragment {
                             }
                         }
                         if (frames == null) {
-                            // Download or decode failed: fall back to the flat card image through
-                            // the shared preview cache instead of leaving a blank cell.
+                            // Download or decode failed: last shot at the flat card image with
+                            // the browser headers (the cache downloader sends an app bot UA,
+                            // which the cape host refuses) — otherwise a placeholder, never a
+                            // blank card.
+                            byte[] preview = SkinHttp.getImage(fallbackUrl);
                             Tools.runOnUiThread(() -> {
                                 if (mImage.getTag() != tag) return;
-                                mReceiver = bitmap -> {
-                                    mReceiver = null;
-                                    if (bitmap != null) mImage.setImageBitmap(bitmap);
-                                };
-                                ICON_CACHE.getImage(mReceiver, item.getCacheTag(), fallbackUrl);
+                                Bitmap placeholder = preview == null ? null
+                                        : BitmapFactory.decodeByteArray(preview, 0, preview.length);
+                                if (placeholder != null) {
+                                    mImage.setImageBitmap(placeholder);
+                                } else {
+                                    mImage.setImageResource(R.drawable.ic_nav_skins);
+                                }
                             });
                             return;
                         }
@@ -946,6 +957,7 @@ public class SkinLibraryFragment extends Fragment {
                         }
                         if (result != null) mImage.setFrames(result.bitmaps, result.frameMillis);
                         else if (still != null) mImage.setImageBitmap(still);
+                        else mImage.setImageResource(R.drawable.ic_nav_skins);
                     });
                 });
             }

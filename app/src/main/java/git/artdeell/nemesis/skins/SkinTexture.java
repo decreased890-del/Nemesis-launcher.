@@ -18,6 +18,11 @@ import android.graphics.BitmapFactory;
 public class SkinTexture {
     /** Longest side of a texture the library accepts. Keeps a broken url out of memory. */
     private static final int MAX_TEXTURE_SIZE = 4096;
+    /**
+     * Longest side accepted for cape sheets. Animated HD capes stack 15-30 frames of 256x128+,
+     * which legitimately exceeds 4096px; the frame-count cap below keeps the memory in check.
+     */
+    private static final int MAX_CAPE_TEXTURE_SIZE = 16384;
     /** How many frames of an animated cape are played in the preview. */
     public static final int MAX_PREVIEW_FRAMES = 64;
 
@@ -56,7 +61,8 @@ public class SkinTexture {
         bounds.inJustDecodeBounds = true;
         BitmapFactory.decodeByteArray(bytes, 0, bytes.length, bounds);
         if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null;
-        if (bounds.outWidth > MAX_TEXTURE_SIZE || bounds.outHeight > MAX_TEXTURE_SIZE) return null;
+        int maxSide = cape ? MAX_CAPE_TEXTURE_SIZE : MAX_TEXTURE_SIZE;
+        if (bounds.outWidth > maxSide || bounds.outHeight > maxSide) return null;
         // Every frame is at least 64x32 pixels, so this also tells how many frames fit.
         if (bounds.outWidth % 64 != 0 || bounds.outHeight % 32 != 0) return null;
         int frameWidth = bounds.outWidth;
@@ -121,7 +127,19 @@ public class SkinTexture {
         if (strict != null) return strict;
         if (bytes == null || bytes.length == 0) return null;
         try {
-            Bitmap single = BitmapFactory.decodeByteArray(bytes, 0, bytes.length);
+            BitmapFactory.Options bounds = new BitmapFactory.Options();
+            bounds.inJustDecodeBounds = true;
+            BitmapFactory.decodeByteArray(bytes, 0, bytes.length, bounds);
+            int maxSide = cape ? MAX_CAPE_TEXTURE_SIZE : MAX_TEXTURE_SIZE;
+            if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null;
+            if (bounds.outWidth > maxSide || bounds.outHeight > maxSide) return null;
+            // Keep the whole sheet cheap to hold: subsample until the longest side is sane.
+            int longest = Math.max(bounds.outWidth, bounds.outHeight);
+            int sample = 1;
+            while (longest / (sample * 2) >= 640) sample *= 2;
+            BitmapFactory.Options options = new BitmapFactory.Options();
+            options.inSampleSize = sample;
+            Bitmap single = BitmapFactory.decodeByteArray(bytes, 0, bytes.length, options);
             if (single == null) return null;
             return new Frames(single.getWidth(), single.getHeight(),
                     new Bitmap[]{single}, 0, false);
