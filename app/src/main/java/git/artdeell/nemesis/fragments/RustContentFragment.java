@@ -267,10 +267,13 @@ public class RustContentFragment extends Fragment {
             File[] children = dir.isDirectory() ? dir.listFiles() : null;
             int n = 0;
             if (children != null) {
+                // Worlds live in saves/ and only count as folders; packs count archives and folders.
+                boolean worldsOnly = DIR_SAVES.equals(subs[i]);
                 for (File f : children) {
                     String fname = f.getName();
                     if (fname.startsWith(".")) continue;
-                    if (i == SECTION_WORLDS ? f.isDirectory()
+                    if (worldsOnly
+                            ? f.isDirectory()
                             : (f.isDirectory() || fname.toLowerCase(Locale.ROOT).endsWith(".zip"))) n++;
                 }
             }

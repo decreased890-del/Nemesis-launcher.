@@ -95,7 +95,11 @@ public final class WallpaperTheme {
     /** Assigns the background only when it differs from the current one: re-setting a background
      *  re-attaches it and invalidates the view, which is wasted work on every screen transition. */
     private static void setBg(View root, @Nullable Drawable next) {
-        if (root.getBackground() != next) root.setBackground(next);
+        // The cached drawable instance is shared by every view that picked this theme. Android lets
+        // a view own the bounds of its background, so the shared instance must be mutated per view —
+        // otherwise each view paints with the bounds of whichever view laid out last ("cut in half").
+        // Theme application is a rare user-triggered event, so the allocation is negligible.
+        root.setBackground(next == null ? null : next.mutate());
     }
 
     private static void setBgColor(View root, int color) {

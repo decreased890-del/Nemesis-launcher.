@@ -289,6 +289,9 @@ public final class GameBoosterEngine {
         }
 
         if (isLowLatencyGc(context)) {
+            // The bundled JVM (Internal-25) treats G1NewSizePercent as an experimental VM option,
+            // and refuses to start the VM when it appears without this unlock before it.
+            addFlagIfMissing(jvmArgs, "-XX:+UnlockExperimentalVMOptions", "-XX:+UnlockExperimentalVMOptions");
             addFlagIfMissing(jvmArgs, "-XX:+UseG1GC", "-XX:+Use");
             addFlagIfMissing(jvmArgs, "-XX:+ParallelRefProcEnabled", "-XX:+ParallelRefProcEnabled");
             addFlagIfMissing(jvmArgs, "-XX:MaxGCPauseMillis=30", "-XX:MaxGCPauseMillis=");
