@@ -405,8 +405,13 @@ public class GameRunner {
             git.artdeell.nemesis.booster.GameBoosterEngine.recordPlaytime(
                     activity, instKey, System.currentTimeMillis() - launchStart);
         }catch (VMLoadException e) {
+            final String vmMessage = e.toString(activity);
+            final File crashReport = findNewestHsErr(gamedir);
+            final String message = crashReport == null
+                    ? vmMessage
+                    : vmMessage + "\n\n" + activity.getString(R.string.vml_hs_err_pointer, crashReport.getAbsolutePath());
             LifecycleAwareAlertDialog.DialogCreator dialogCreator = (dialog, builder) ->
-                builder.setMessage(e.toString(activity)).setPositiveButton(android.R.string.ok, (d, w)->{});
+                builder.setMessage(message).setPositiveButton(android.R.string.ok, (d, w)->{});
 
             if(LifecycleAwareAlertDialog.haltOnDialog(activity.getLifecycle(), activity, dialogCreator)) {
                 return;
@@ -415,6 +420,32 @@ public class GameRunner {
 
         Tools.restartLauncherActivity(activity);
         Tools.fullyExit();
+    }
+
+    /**
+     * Finds the newest HotSpot error report (hs_err_pid*) the JVM may have written. The launcher
+     * starts the JVM with the game directory as its working directory, so the report usually
+     * lands in the game directory root; some setups put it under logs/ instead.
+     * @return the newest hs_err_pid file, or null when there is none (or it cannot be read)
+     */
+    private static File findNewestHsErr(File gamedir) {
+        File newest = null;
+        newest = newestHsErrIn(gamedir, newest);
+        File logs = gamedir == null ? null : new File(gamedir, "logs");
+        newest = newestHsErrIn(logs, newest);
+        return newest;
+    }
+
+    private static File newestHsErrIn(File dir, File current) {
+        File[] files = dir != null && dir.isDirectory() && dir.canRead() ? dir.listFiles() : null;
+        if (files == null) return current;
+        for (File file : files) {
+            if (file == null || !file.isFile()) continue;
+            String name = file.getName();
+            if (name == null || !name.startsWith("hs_err_pid")) continue;
+            if (current == null || file.lastModified() > current.lastModified()) current = file;
+        }
+        return current;
     }
 
     private static void disableSplash(File dir) {

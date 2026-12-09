@@ -80,6 +80,18 @@ public class ModItemAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
                 .startOnExecutor(NemesisApplication.sExecutorService);
     }
 
+    /** Cancels any in-flight query and shows an empty grid (used when a tab has nothing to list). */
+    @SuppressLint("NotifyDataSetChanged")
+    public void clearResults() {
+        if (mTaskInProgress != null) {
+            mTaskInProgress.cancel(true);
+            mTaskInProgress = null;
+        }
+        mModItems = MOD_ITEMS_EMPTY;
+        mVisibleItems.clear();
+        notifyDataSetChanged();
+    }
+
     /** Show results of a single api only, or every source with {@link #SOURCE_ALL} */
     @SuppressLint("NotifyDataSetChanged")
     public void setSourceFilter(int source) {

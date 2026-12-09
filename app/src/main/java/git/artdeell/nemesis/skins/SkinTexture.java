@@ -112,6 +112,25 @@ public class SkinTexture {
     }
 
     /**
+     * Like {@link #decode(byte[], boolean)}, but any decodable image is accepted and shown as a
+     * single still frame. Used for previews, where an imperfect cape image beats an empty slot.
+     * Returns null when the bytes are not an image at all.
+     */
+    public static Frames decodeLoose(byte[] bytes, boolean cape) {
+        Frames strict = decode(bytes, cape);
+        if (strict != null) return strict;
+        if (bytes == null || bytes.length == 0) return null;
+        try {
+            Bitmap single = BitmapFactory.decodeByteArray(bytes, 0, bytes.length);
+            if (single == null) return null;
+            return new Frames(single.getWidth(), single.getHeight(),
+                    new Bitmap[]{single}, 0, false);
+        } catch (RuntimeException | OutOfMemoryError e) {
+            return null;
+        }
+    }
+
+    /**
      * Crops each frame of a cape texture (static or stacked animated sheet) to its exact
      * in-game front UV face (u=1, v=1, w=10, h=17 at 64x32 scale) with crisp nearest-neighbor scaling.
      */

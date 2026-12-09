@@ -89,11 +89,23 @@ public class SkinHttp {
         return null;
     }
 
+    /** Longest side of a texture the library will load, in pixels. */
+    private static final int MAX_TEXTURE_SIZE = 4096;
+
     /**
      * Downloads the first url that holds a texture of the wanted kind.
      * @return the png bytes, or null when none of the urls could be used
      */
     public static byte[] getTexture(String[] urls, boolean cape) {
+        return getTexture(urls, cape, true);
+    }
+
+    /**
+     * Downloads the first url that yields an image. With {@code strict} the cape-shape rules
+     * still apply; without it any decodable image is accepted, which is what the previews want:
+     * a cape card with the wrong-looking texture is more useful than an empty slot.
+     */
+    public static byte[] getTexture(String[] urls, boolean cape, boolean strict) {
         if (urls == null) return null;
         for (String url : urls) {
             try {
@@ -105,13 +117,17 @@ public class SkinHttp {
                 bounds.inJustDecodeBounds = true;
                 BitmapFactory.decodeByteArray(bytes, 0, bytes.length, bounds);
                 if (bounds.outWidth <= 0 || bounds.outHeight <= 0) continue;
-                Bitmap bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.length);
-                if (bitmap == null) continue;
-                boolean valid = cape
-                        ? (SkinRenderer.isValidCape(bitmap) || SkinTexture.decode(bytes, true) != null)
-                        : SkinRenderer.isValidSkin(bitmap);
-                bitmap.recycle();
-                if (valid) return bytes;
+                if (bounds.outWidth > MAX_TEXTURE_SIZE || bounds.outHeight > MAX_TEXTURE_SIZE) continue;
+                if (strict) {
+                    Bitmap bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.length);
+                    if (bitmap == null) continue;
+                    boolean valid = cape
+                            ? (SkinRenderer.isValidCape(bitmap) || SkinTexture.decode(bytes, true) != null)
+                            : SkinRenderer.isValidSkin(bitmap);
+                    bitmap.recycle();
+                    if (!valid) continue;
+                }
+                return bytes;
             } catch (IOException | RuntimeException e) {
                 // try the next url
             }

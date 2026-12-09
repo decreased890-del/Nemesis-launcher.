@@ -26,6 +26,7 @@ import java.util.Map;
 
 import git.artdeell.nemesis.Tools;
 import git.artdeell.nemesis.prefs.LauncherPreferences;
+import git.artdeell.nemesis.R;
 
 /**
  * Real performance & memory optimization engine for Java & Rust launches,
@@ -71,11 +72,11 @@ public final class GameBoosterEngine {
     public static String getModeLabel(@NonNull Context context) {
         String mode = getMode(context);
         switch (mode) {
-            case MODE_PVP: return "PvP";
-            case MODE_BALANCED: return "Balanced";
-            case MODE_SAVER: return "Saver";
+            case MODE_PVP: return context.getString(R.string.booster_mode_pvp);
+            case MODE_BALANCED: return context.getString(R.string.booster_mode_balanced);
+            case MODE_SAVER: return context.getString(R.string.booster_mode_saver);
             case MODE_ULTRA:
-            default: return "Ultra FPS";
+            default: return context.getString(R.string.booster_mode_ultra);
         }
     }
 

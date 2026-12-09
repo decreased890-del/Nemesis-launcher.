@@ -212,17 +212,19 @@ public class SkinLibraryFragment extends Fragment {
         return (int) (value * getResources().getDisplayMetrics().density + 0.5f);
     }
 
-    /** Tells which account the skin will be applied to, and what that account allows. */
+    /** Tells which account the selection will be applied to, and what that account allows. */
     private void loadAccountNote() {
         NemesisApplication.sExecutorService.execute(() -> {
             Account account = Accounts.getCurrent();
+            final boolean capes = mTab == TAB_CAPES;
             final String note;
             if (account == null) {
                 note = getString(R.string.skins_no_account);
             } else if (account.authType == AuthType.ELY_BY) {
-                note = getString(R.string.skins_applying_to, account.username) + " (Ely.by · in-launcher)";
+                note = getString(capes ? R.string.capes_applying_to : R.string.skins_applying_to, account.username)
+                        + " (Ely.by · in-launcher)";
             } else {
-                note = getString(R.string.skins_applying_to, account.username);
+                note = getString(capes ? R.string.capes_applying_to : R.string.skins_applying_to, account.username);
             }
             Tools.runOnUiThread(() -> {
                 if (!isAdded()) return;
@@ -241,6 +243,10 @@ public class SkinLibraryFragment extends Fragment {
         if (mWavyCapeSwitch != null) {
             mWavyCapeSwitch.setVisibility(skins ? View.GONE : View.VISIBLE);
         }
+        if (mApplyButton instanceof TextView) {
+            ((TextView) mApplyButton).setText(skins ? R.string.skins_apply : R.string.capes_apply);
+        }
+        loadAccountNote();
         if (!skins) mQuery = "";
         mSort = SkinProvider.SORT_DEFAULT;
         updateSortChips();
@@ -296,7 +302,7 @@ public class SkinLibraryFragment extends Fragment {
                             mLoading = false;
                             mProgress.setVisibility(View.GONE);
                             if (mItems.isEmpty()) {
-                                showStatus(R.string.skins_error, true);
+                                showStatus(mTab == TAB_CAPES ? R.string.capes_error : R.string.skins_error, true);
                                 // Nothing to show: point the user at the one path that always works.
                                 mImportButton.setVisibility(View.VISIBLE);
                             }
@@ -396,13 +402,13 @@ public class SkinLibraryFragment extends Fragment {
                 mLoadFuture = null;
                 if (loaded == null) {
                     // Only the first page reports an error; later pages just stop paging.
-                    if (page == 1 && mItems.isEmpty()) showStatus(R.string.skins_error, true);
+                    if (page == 1 && mItems.isEmpty()) showStatus(mTab == TAB_CAPES ? R.string.capes_error : R.string.skins_error, true);
                     else if (page == 1) mProgress.setVisibility(View.GONE);
                     return;
                 }
                 if (loaded.isEmpty()) {
                     mLastPage = true;
-                    if (mItems.isEmpty()) showStatus(R.string.skins_no_result, false);
+                    if (mItems.isEmpty()) showStatus(mTab == TAB_CAPES ? R.string.capes_no_result : R.string.skins_no_result, false);
                     mProgress.setVisibility(View.GONE);
                     return;
                 }
@@ -443,7 +449,7 @@ public class SkinLibraryFragment extends Fragment {
         mPreviewImage.setTag(null);
         mApplyButton.setEnabled(false);
         if (item == null) {
-            mPreviewName.setText(R.string.skins_select_hint);
+            mPreviewName.setText(mTab == TAB_CAPES ? R.string.capes_select_hint : R.string.skins_select_hint);
             mPreviewMeta.setVisibility(View.GONE);
             mModelRow.setVisibility(View.GONE);
             mOpenPageButton.setVisibility(View.GONE);
@@ -492,10 +498,29 @@ public class SkinLibraryFragment extends Fragment {
             } catch (RuntimeException e) {
                 e.printStackTrace();
             }
+            if (frames == null) {
+                try {
+                    frames = SkinTexture.decodeLoose(bytes, cape);
+                } catch (RuntimeException ignored) {
+                    // fall through to the flat image
+                }
+            }
             final SkinTexture.Frames result = frames;
             Tools.runOnUiThread(() -> {
                 if (!isAdded() || mSelected != item || mPreviewImage.getTag() != tag) return;
-                if (result == null) return;
+                if (result == null) {
+                    // Show the flat card image rather than an empty preview.
+                    if (item.previewUrl != null) {
+                        mPreviewReceiver = bitmap -> {
+                            mPreviewReceiver = null;
+                            if (bitmap != null && mSelected == item && mPreviewImage.getTag() == tag) {
+                                mPreviewImage.setImageBitmap(bitmap);
+                            }
+                        };
+                        ICON_CACHE.getImage(mPreviewReceiver, item.getCacheTag(), item.previewUrl);
+                    }
+                    return;
+                }
                 mPreviewImage.setFrames(result.bitmaps, result.frameMillis);
             });
         });
@@ -815,29 +840,57 @@ public class SkinLibraryFragment extends Fragment {
                     final Object tag = new Object();
                     mImage.setTag(tag);
                     final int height = dp(CAPE_IMAGE_HEIGHT_DP);
+                    // The grid image itself; used when the raw sheet cannot be used.
+                    final String fallbackUrl = item.previewUrl != null ? item.previewUrl
+                            : item.textureUrls[item.textureUrls.length - 1];
                     NemesisApplication.sExecutorService.execute(() -> {
                         byte[] bytes = SkinHttp.getTexture(item.textureUrls, true);
-                        if (bytes == null) {
-                            // Fall back to the flat card image through the shared preview cache.
-                            final String flat = item.textureUrls[Math.min(1, item.textureUrls.length - 1)];
+                        SkinTexture.Frames frames = null;
+                        if (bytes != null) {
+                            item.textureBytes = bytes;
+                            try {
+                                frames = SkinTexture.decodeCapeFrontFrames(bytes, height * 2);
+                            } catch (RuntimeException e) {
+                                e.printStackTrace();
+                            }
+                            if (frames == null) {
+                                try {
+                                    frames = SkinTexture.decodeLoose(bytes, true);
+                                } catch (RuntimeException ignored) {
+                                    // fall through to the flat image
+                                }
+                            }
+                        } else {
+                            // The strict cape-shape check rejected what the source serves (host
+                            // re-serves some flats at odd sizes): show the image anyway.
+                            byte[] loose = SkinHttp.getTexture(item.textureUrls, true, false);
+                            if (loose != null) {
+                                try {
+                                    frames = SkinTexture.decodeLoose(loose, true);
+                                } catch (RuntimeException ignored) {
+                                    // fall through to the flat image
+                                }
+                            }
+                        }
+                        if (frames == null) {
+                            // Download or decode failed: fall back to the flat card image through
+                            // the shared preview cache instead of leaving a blank cell.
                             Tools.runOnUiThread(() -> {
                                 if (mImage.getTag() != tag) return;
                                 mReceiver = bitmap -> {
                                     mReceiver = null;
                                     if (bitmap != null) mImage.setImageBitmap(bitmap);
                                 };
-                                ICON_CACHE.getImage(mReceiver, item.getCacheTag(), flat);
+                                ICON_CACHE.getImage(mReceiver, item.getCacheTag(), fallbackUrl);
                             });
                             return;
                         }
-                        item.textureBytes = bytes;
-                        SkinTexture.Frames frames = SkinTexture.decodeCapeFrontFrames(bytes, height * 2);
-                        if (frames == null) return;
+                        final SkinTexture.Frames decodedFrames = frames;
                         Tools.runOnUiThread(() -> {
                             if (mImage.getTag() == tag) {
-                                mImage.setFrames(frames.bitmaps, frames.frameMillis);
+                                mImage.setFrames(decodedFrames.bitmaps, decodedFrames.frameMillis);
                             } else {
-                                for (Bitmap frame : frames.bitmaps) {
+                                for (Bitmap frame : decodedFrames.bitmaps) {
                                     if (frame != null && !frame.isRecycled()) frame.recycle();
                                 }
                             }
@@ -866,6 +919,7 @@ public class SkinLibraryFragment extends Fragment {
                     try {
                         if (cape) {
                             frames = SkinTexture.decodeCapeFrontFrames(bytes, height * 2);
+                            if (frames == null) frames = SkinTexture.decodeLoose(bytes, true);
                         } else {
                             Bitmap texture = BitmapFactory.decodeByteArray(bytes, 0, bytes.length);
                             if (texture != null) {
@@ -875,6 +929,13 @@ public class SkinLibraryFragment extends Fragment {
                         }
                     } catch (RuntimeException e) {
                         e.printStackTrace();
+                        if (cape && frames == null) {
+                            try {
+                                frames = SkinTexture.decodeLoose(bytes, true);
+                            } catch (RuntimeException ignored) {
+                                // still blank; caller reports failure
+                            }
+                        }
                     }
                     final SkinTexture.Frames result = frames;
                     final Bitmap still = rendered;

@@ -531,8 +531,21 @@ public final class WallpaperTheme {
             if (root instanceof TextView) {
                 ((TextView) root).setTextColor(palette.onAccent);
             }
-        } else if (id == R.id.boost_status_pill
-                || id == R.id.inst_playtime_chip
+        } else if (id == R.id.boost_status_pill) {
+            // The top-bar boost pill shares the solid capsule of the other top-bar pills;
+            // the translucent chip was effectively invisible on most wallpapers.
+            setBg(root, makeBoxDrawable(context, palette, 100f));
+            if (root instanceof TextView) {
+                ((TextView) root).setTextColor(0xFFFFFFFF);
+            } else if (root instanceof ViewGroup) {
+                ViewGroup g = (ViewGroup) root;
+                for (int i = 0; i < g.getChildCount(); i++) {
+                    View ch = g.getChildAt(i);
+                    if (ch instanceof TextView) ((TextView) ch).setTextColor(0xFFFFFFFF);
+                    else if (ch instanceof ImageView) ((ImageView) ch).setImageTintList(cachedTint("tint|" + paletteKey(palette) + "|accentLight", palette.accentLight));
+                }
+            }
+        } else if (id == R.id.inst_playtime_chip
                 || "theme_status_pill".equals(tag)) {
             setBg(root, makeChipDrawable(context, palette, true, 100f));
             if (root instanceof TextView) {

@@ -399,8 +399,15 @@ public class SearchModFragment extends Fragment implements ModItemAdapter.Search
         mStatusTextView.setVisibility(View.VISIBLE);
         switch (error) {
             case ERROR_INTERNAL:
-                mStatusTextView.setTextColor(getResources().getColor(R.color.ui_danger));
-                mStatusTextView.setText(R.string.search_content_error);
+                if (mSearchFilters.contentType == SearchFilters.CONTENT_SHADER) {
+                    // Shaders have no hosted registry the launcher may read; the in-game
+                    // Iris screen is the supported path. Keep the note neutral, not red.
+                    mStatusTextView.setTextColor(getResources().getColor(R.color.ui_text_secondary));
+                    mStatusTextView.setText(R.string.search_content_shaders_ingame);
+                } else {
+                    mStatusTextView.setTextColor(getResources().getColor(R.color.ui_danger));
+                    mStatusTextView.setText(R.string.search_content_error);
+                }
                 break;
             case ERROR_NO_RESULTS:
                 mStatusTextView.setTextColor(getResources().getColor(R.color.ui_text_secondary));
@@ -410,6 +417,16 @@ public class SearchModFragment extends Fragment implements ModItemAdapter.Search
     }
 
     private void searchMods(String name) {
+        // Rust Edition ships shaders in-game only; Java shader projects are not usable there.
+        // Show the in-game note instead of querying a registry that cannot help the user.
+        if (mSearchFilters.rustMode && mSearchFilters.contentType == SearchFilters.CONTENT_SHADER) {
+            mModItemAdapter.clearResults();
+            mSearchProgressBar.setVisibility(View.GONE);
+            mStatusTextView.setTextColor(getResources().getColor(R.color.ui_text_secondary));
+            mStatusTextView.setText(R.string.search_content_shaders_ingame);
+            mStatusTextView.setVisibility(View.VISIBLE);
+            return;
+        }
         mSearchProgressBar.setVisibility(View.VISIBLE);
         mSearchFilters.name = name == null ? "" : name;
         mModItemAdapter.performSearchQuery(mSearchFilters);
