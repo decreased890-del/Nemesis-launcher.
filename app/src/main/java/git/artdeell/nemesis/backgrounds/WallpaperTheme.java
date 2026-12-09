@@ -95,11 +95,17 @@ public final class WallpaperTheme {
     /** Assigns the background only when it differs from the current one: re-setting a background
      *  re-attaches it and invalidates the view, which is wasted work on every screen transition. */
     private static void setBg(View root, @Nullable Drawable next) {
-        // The cached drawable instance is shared by every view that picked this theme. Android lets
-        // a view own the bounds of its background, so the shared instance must be mutated per view —
-        // otherwise each view paints with the bounds of whichever view laid out last ("cut in half").
-        // Theme application is a rare user-triggered event, so the allocation is negligible.
-        root.setBackground(next == null ? null : next.mutate());
+        // The theme factories hand out cached instances, but a view owns the bounds of its
+        // background: view A sets A's bounds on the shared drawable, view B sets B's right after,
+        // and the next draw of A paints B's rectangle. GradientDrawable.mutate() does not fix this,
+        // it mutates the shared instance in place and returns it. Every view therefore gets its own
+        // drawable backed by the same (immutable) constant state — fresh, empty bounds, no sharing.
+        if (next == null) {
+            root.setBackground(null);
+            return;
+        }
+        android.graphics.drawable.Drawable.ConstantState state = next.getConstantState();
+        root.setBackground(state != null ? state.newDrawable() : next);
     }
 
     private static void setBgColor(View root, int color) {
@@ -275,7 +281,7 @@ public final class WallpaperTheme {
                 scrim.setAlpha(1f);
                 Drawable scrimDrawable = makeScrimDrawable(palette);
                 if (scrimDrawable != null) {
-                    scrim.setBackground(scrimDrawable);
+                    setBg(scrim, scrimDrawable);
                 } else {
                     scrim.setBackgroundResource(R.drawable.bg_scrim_home);
                 }
@@ -748,26 +754,19 @@ public final class WallpaperTheme {
         }
     }
 
-    /** Creates a dynamic nav-rail pill drawable using the active wallpaper accent. */
+    /** Creates a dynamic nav-rail pill drawable using the active wallpaper accent. Built fresh
+     *  every time: the rail buttons used to share one cached StateListDrawable with shared child
+     *  drawables, so they all painted with the bounds of whichever button laid out last. */
     private static Drawable makeNavPillDrawable(Context context, Palette palette) {
         float radius = 8f * context.getResources().getDisplayMetrics().density;
-        int cacheDensity = Math.round(context.getResources().getDisplayMetrics().density);
-        GradientDrawable selected = (GradientDrawable) cachedDrawable(
-                "navpillSel|" + paletteKey(palette) + "|" + cacheDensity, () -> {
-                    GradientDrawable gd = new GradientDrawable();
-                    gd.setShape(GradientDrawable.RECTANGLE);
-                    gd.setColor(palette.accent);
-                    gd.setCornerRadius(radius);
-                    return gd;
-                });
-        GradientDrawable idle = (GradientDrawable) cachedDrawable(
-                "navpillIdle|" + cacheDensity, () -> {
-                    GradientDrawable gd = new GradientDrawable();
-                    gd.setShape(GradientDrawable.RECTANGLE);
-                    gd.setColor(Color.TRANSPARENT);
-                    gd.setCornerRadius(radius);
-                    return gd;
-                });
+        GradientDrawable selected = new GradientDrawable();
+        selected.setShape(GradientDrawable.RECTANGLE);
+        selected.setColor(palette.accent);
+        selected.setCornerRadius(radius);
+        GradientDrawable idle = new GradientDrawable();
+        idle.setShape(GradientDrawable.RECTANGLE);
+        idle.setColor(Color.TRANSPARENT);
+        idle.setCornerRadius(radius);
 
         StateListDrawable sld = new StateListDrawable();
         sld.addState(new int[]{android.R.attr.state_selected}, selected);

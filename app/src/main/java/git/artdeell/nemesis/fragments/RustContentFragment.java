@@ -1,5 +1,6 @@
 package git.artdeell.nemesis.fragments;
 
+import android.content.Context;
 import android.os.Bundle;
 import android.provider.OpenableColumns;
 import android.text.Editable;
@@ -210,13 +211,19 @@ public class RustContentFragment extends Fragment {
 
     private void loadDirectoryItems(int section) {
         if (section == SECTION_MODS) {
-            mAllItems.clear();
-            for (int i = 0; i < NATIVE_MOD_NAMES.length; i++) {
-                mAllItems.add(new ContentItem(null, NATIVE_MOD_NAMES[i],
-                        getString(R.string.rust_native_mod_meta), NATIVE_MOD_ICONS[i]));
-            }
-            applyFilter();
-            updateTabCounts();
+            NemesisApplication.sExecutorService.execute(() -> {
+                int[] counts = queryTabCounts();
+                Tools.runOnUiThread(() -> {
+                    if (!isAdded()) return;
+                    mAllItems.clear();
+                    for (int i = 0; i < NATIVE_MOD_NAMES.length; i++) {
+                        mAllItems.add(new ContentItem(null, NATIVE_MOD_NAMES[i],
+                                getString(R.string.rust_native_mod_meta), NATIVE_MOD_ICONS[i]));
+                    }
+                    applyFilter();
+                    applyTabCounts(counts);
+                });
+            });
             return;
         }
         final File folder = folderFor(section);
@@ -244,41 +251,55 @@ public class RustContentFragment extends Fragment {
                     found.add(new ContentItem(f, display, meta));
                 }
             }
-            List<ContentItem> counts = found;
+            List<ContentItem> items = found;
+            int[] counts = queryTabCounts();
             Tools.runOnUiThread(() -> {
                 if (!isAdded()) return;
                 mAllItems.clear();
-                mAllItems.addAll(counts);
+                mAllItems.addAll(items);
                 applyFilter();
-                updateTabCounts();
+                applyTabCounts(counts);
             });
         });
     }
 
-    private void updateTabCounts() {
-        if (getView() == null) return;
-        File gameDir = RustClientManager.getActiveGameDir(requireContext());
-        // Tab order: mods, worlds, resource packs, shader packs
+    /** I/O for the tab badges. Must run off the main thread: the game dir lives on shared
+     *  storage (FUSE), where listFiles() can block and can return null on error. */
+    private int[] queryTabCounts() {
         int[] counts = new int[4];
         counts[0] = NATIVE_MOD_NAMES.length;
-        String[] subs = {DIR_SAVES, DIR_RESOURCEPACKS, DIR_SHADERPACKS};
-        for (int i = 0; i < subs.length; i++) {
-            File dir = new File(gameDir, subs[i]);
-            File[] children = dir.isDirectory() ? dir.listFiles() : null;
-            int n = 0;
-            if (children != null) {
-                // Worlds live in saves/ and only count as folders; packs count archives and folders.
-                boolean worldsOnly = DIR_SAVES.equals(subs[i]);
-                for (File f : children) {
-                    String fname = f.getName();
-                    if (fname.startsWith(".")) continue;
-                    if (worldsOnly
-                            ? f.isDirectory()
-                            : (f.isDirectory() || fname.toLowerCase(Locale.ROOT).endsWith(".zip"))) n++;
+        final Context context = getContext();
+        if (context == null) return counts;
+        try {
+            File gameDir = RustClientManager.getActiveGameDir(context);
+            // Tab order: mods, worlds, resource packs, shader packs
+            String[] subs = {DIR_SAVES, DIR_RESOURCEPACKS, DIR_SHADERPACKS};
+            for (int i = 0; i < subs.length; i++) {
+                File dir = new File(gameDir, subs[i]);
+                File[] children = dir.isDirectory() ? dir.listFiles() : null;
+                int n = 0;
+                if (children != null) {
+                    // Worlds live in saves/ and only count as folders; packs count archives and folders.
+                    boolean worldsOnly = DIR_SAVES.equals(subs[i]);
+                    for (File f : children) {
+                        String fname = f.getName();
+                        if (fname.startsWith(".")) continue;
+                        if (worldsOnly
+                                ? f.isDirectory()
+                                : (f.isDirectory() || fname.toLowerCase(Locale.ROOT).endsWith(".zip"))) n++;
+                    }
                 }
+                counts[i + 1] = n;
             }
-            counts[i + 1] = n;
+        } catch (Throwable t) {
+            // Storage I/O must never kill the library screen; badges just read 0.
+            android.util.Log.w("RustContentFragment", "Counting Rust folders failed", t);
         }
+        return counts;
+    }
+
+    private void applyTabCounts(int[] counts) {
+        if (getView() == null || mTabs == null) return;
         for (int i = 0; i < mTabs.length; i++) {
             mTabs[i].setText(getString(TAB_LABELS[i]) + " (" + counts[i] + ")");
         }

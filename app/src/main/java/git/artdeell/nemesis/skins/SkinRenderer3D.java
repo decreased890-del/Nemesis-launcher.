@@ -151,12 +151,17 @@ public final class SkinRenderer3D {
         float spanX = (maxX - minX);
         float spanY = (maxY - minY);
         if (spanX <= 0f || spanY <= 0f) return null;
-        float focal = Math.min(widthPx * 0.94f / spanX, heightPx * 0.92f / spanY);
-        float cx = widthPx * 0.5f - ((minX + maxX) * 0.5f) * focal;
-        float cy = heightPx * 0.5f + ((minY + maxY) * 0.5f) * focal;
+        // Render at 2x and downscale so the quad edges come out anti-aliased instead of
+        // stair-stepped; that is most of what makes the small cards look low resolution.
+        int supersample = 2;
+        float focal = Math.min(widthPx * 0.88f / spanX, heightPx * 0.86f / spanY) * supersample;
+        float cx = widthPx * 0.5f * supersample - ((minX + maxX) * 0.5f) * focal;
+        float cy = heightPx * 0.5f * supersample + ((minY + maxY) * 0.5f) * focal;
 
-        Bitmap output = Bitmap.createBitmap(widthPx, heightPx, Bitmap.Config.ARGB_8888);
-        Canvas canvas = new Canvas(output);
+        int renderWidth = widthPx * supersample;
+        int renderHeight = heightPx * supersample;
+        Bitmap internal = Bitmap.createBitmap(renderWidth, renderHeight, Bitmap.Config.ARGB_8888);
+        Canvas canvas = new Canvas(internal);
         // Light from the upper front-left
         float[] light = normalize(-0.45f, 0.8f, 0.6f);
 
@@ -166,7 +171,7 @@ public final class SkinRenderer3D {
         order.sort((a, b) -> Float.compare(faceDepth(b, camPos, forward), faceDepth(a, camPos, forward)));
 
         Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        paint.setFilterBitmap(false);
+        paint.setFilterBitmap(true);
         Matrix matrix = new Matrix();
         Path clip = new Path();
         float scale = texture.getWidth() / 64f;
@@ -188,7 +193,7 @@ public final class SkinRenderer3D {
             }
             if (degenerate) continue;
             float lightDot = face.normal[0] * light[0] + face.normal[1] * light[1] + face.normal[2] * light[2];
-            float brightness = 0.72f + 0.28f * Math.max(0f, lightDot);
+            float brightness = 0.78f + 0.22f * Math.max(0f, lightDot);
 
             clip.reset();
             clip.moveTo(quad[0], quad[1]);
@@ -214,6 +219,11 @@ public final class SkinRenderer3D {
             }
             canvas.restore();
         }
+        Bitmap output = Bitmap.createBitmap(widthPx, heightPx, Bitmap.Config.ARGB_8888);
+        Paint downscale = new Paint(Paint.FILTER_BITMAP_FLAG | Paint.ANTI_ALIAS_FLAG);
+        new Canvas(output).drawBitmap(internal, null,
+                new android.graphics.RectF(0f, 0f, widthPx, heightPx), downscale);
+        internal.recycle();
         return output;
     }
 

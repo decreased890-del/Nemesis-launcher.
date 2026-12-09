@@ -33,6 +33,19 @@ static jlong ndlopen_bugfix(__attribute__((unused)) JNIEnv *env,
     }
     // Load renderer using egl_acquire
     if(strstr(filename, "libGLNemesis.so") == filename) {
+        // Krypton Wrapper (libng_gl4es.so) deliberately ships no EGL module: it is the desktop GL
+        // translation layer, nothing more. GLFW gets the real EGL library, so this hook must hand
+        // org.lwjgl.opengl the Krypton library itself when the launcher points us at it, otherwise
+        // every gl* symbol lookup by LWJGL would fail on the EGL handle.
+        const char* glPath = getenv("NEMESIS_GL_LIBRARY_PATH");
+        if(glPath != NULL) {
+            void* gl = dlopen(glPath, RTLD_NOW | RTLD_LOCAL);
+            if(gl != NULL) {
+                printf("LWJGL linkerhook: loaded GL driver %s\n", glPath);
+                return (jlong) gl;
+            }
+            printf("LWJGL linkerhook: %s failed to load (%s); using the EGL handle\n", glPath, dlerror());
+        }
         printf("LWJGL linkerhook: replacing OpenGL with renderspec driver\n");
         return (jlong) mojoexec_acq_egl_handle();
     }
