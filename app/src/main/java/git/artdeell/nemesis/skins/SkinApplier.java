@@ -18,6 +18,8 @@ import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
@@ -211,10 +213,9 @@ public class SkinApplier {
     }
 
     private static void syncSkinBytesToRust(Context context, byte[] png, boolean slim) throws IOException {
-        writeSkinFile(context.getFilesDir(), png, slim);
-        writeSkinFile(new File(context.getFilesDir(), "starling"), png, slim);
-        writeSkinFile(RustClientManager.sharedRustFolder(context), png, slim);
-        writeSkinFile(RustClientManager.getActiveGameDir(context), png, slim);
+        for (File dir : rustPlayerDirs(context)) {
+            writeSkinFile(dir, png, slim);
+        }
     }
 
     private static void writeSkinFile(File dir, byte[] png, boolean slim) throws IOException {
@@ -315,11 +316,36 @@ public class SkinApplier {
     }
 
     private static void syncCapeBytesToRust(Context context, byte[] png) throws IOException {
-        writeCapeFile(context.getFilesDir(), png);
-        writeCapeFile(new File(context.getFilesDir(), "starling"), png);
-        writeCapeFile(RustClientManager.sharedRustFolder(context), png);
-        writeCapeFile(RustClientManager.getActiveGameDir(context), png);
+        for (File dir : rustPlayerDirs(context)) {
+            writeCapeFile(dir, png);
+        }
         ensureCapeModelPart(context);
+    }
+
+    /**
+     * Every folder the Rust engine may treat as the player directory on this device.
+     *
+     * <p>The engine runs with {@code current_dir} = the shared Starling folder when the storage
+     * probe passed, otherwise the app's own files dir — and a profile appends
+     * {@code profiles/profile-<n>} to either. The launcher's own idea of the active folder only
+     * follows the shared folder, so a device that fell back to private storage (or the other way
+     * round between launches) would otherwise get a cape written where the game never looks.</p>
+     */
+    static List<File> rustPlayerDirs(Context context) {
+        List<File> dirs = new ArrayList<>();
+        File files = context.getFilesDir();
+        dirs.add(files);
+        dirs.add(new File(files, "starling"));
+        File shared = RustClientManager.sharedRustFolder(context);
+        if (shared != null) dirs.add(shared);
+        dirs.add(RustClientManager.getActiveGameDir(context));
+        int profile = new RustConfigStore(context).getProfile();
+        if (profile > 0) {
+            String sub = "profiles/profile-" + profile;
+            dirs.add(new File(files, sub));
+            if (shared != null) dirs.add(new File(shared, sub));
+        }
+        return dirs;
     }
 
     /**

@@ -92,6 +92,8 @@ public class SkinLibraryFragment extends Fragment {
     private boolean mLastPage;
     private int mRequestToken;
     private int mSpanCount = 3;
+    /** Which cape libraries the grid searches; only meaningful on the capes tab. */
+    private int mCapeFilter = git.artdeell.nemesis.skins.CapeSources.FILTER_ALL;
     private Future<?> mLoadFuture;
     private Future<?> mFillFuture;
     private SkinItem mSelected;
@@ -116,6 +118,9 @@ public class SkinLibraryFragment extends Fragment {
     private View mOpenPageButton;
     private SwitchCompat mWavyCapeSwitch;
     private TextView mNote;
+    private View mSourceRow;
+    private TextView mPreviewSource;
+    private TextView mPreviewFooter;
 
     private final ActivityResultLauncher<String> mImportLauncher = registerForActivityResult(
             new ActivityResultContracts.GetContent(), this::importSkin);
@@ -142,6 +147,10 @@ public class SkinLibraryFragment extends Fragment {
         mOpenPageButton = view.findViewById(R.id.skins_open_page);
         mWavyCapeSwitch = view.findViewById(R.id.skins_wavy_cape_switch);
         mNote = view.findViewById(R.id.skins_note);
+        mSourceRow = view.findViewById(R.id.skins_source_row);
+        mPreviewSource = view.findViewById(R.id.skins_preview_source);
+        mPreviewFooter = view.findViewById(R.id.skins_preview_footer);
+        wireSourceChips(view);
 
         if (mWavyCapeSwitch != null) {
             RustConfigStore configStore = new RustConfigStore(requireContext());
@@ -152,6 +161,9 @@ public class SkinLibraryFragment extends Fragment {
 
         mAdapter = new SkinAdapter();
         mList.setLayoutManager(new GridLayoutManager(requireContext(), mSpanCount));
+        // No cross-fade on updates: with an animator every card refresh re-animated the row,
+        // which reads as flicker while scrolling or resting two fingers on the grid.
+        mList.setItemAnimator(null);
         mList.setAdapter(mAdapter);
         mList.addOnScrollListener(new RecyclerView.OnScrollListener() {
             @Override
@@ -242,6 +254,9 @@ public class SkinLibraryFragment extends Fragment {
         mImportButton.setVisibility(skins ? View.VISIBLE : View.GONE);
         if (mWavyCapeSwitch != null) {
             mWavyCapeSwitch.setVisibility(skins ? View.GONE : View.VISIBLE);
+        }
+        if (mSourceRow != null) {
+            mSourceRow.setVisibility(skins ? View.GONE : View.VISIBLE);
         }
         if (mApplyButton instanceof TextView) {
             ((TextView) mApplyButton).setText(skins ? R.string.skins_apply : R.string.capes_apply);
@@ -384,8 +399,45 @@ public class SkinLibraryFragment extends Fragment {
 
     private SkinProvider createProvider() {
         if (mTab == TAB_SKINS) return new SkinMcProvider();
-        return new KLauncherCapeProvider(mSort == SkinProvider.SORT_LATEST
-                ? KLauncherCapeProvider.CATEGORY_HD : KLauncherCapeProvider.CATEGORY_ANIMATED);
+        return git.artdeell.nemesis.skins.CapeSources.create(mCapeFilter, mSort);
+    }
+
+    /** The source chips of the capes tab: pick which libraries the next search asks. */
+    private void wireSourceChips(@NonNull View view) {
+        final int[] ids = {R.id.skins_source_all, R.id.skins_source_klauncher,
+                R.id.skins_source_namemc, R.id.skins_source_skinmc, R.id.skins_source_emilart};
+        final int[] filters = {git.artdeell.nemesis.skins.CapeSources.FILTER_ALL,
+                git.artdeell.nemesis.skins.CapeSources.FILTER_KLAUNCHER,
+                git.artdeell.nemesis.skins.CapeSources.FILTER_NAMEMC,
+                git.artdeell.nemesis.skins.CapeSources.FILTER_SKINMC,
+                git.artdeell.nemesis.skins.CapeSources.FILTER_EMILART};
+        for (int i = 0; i < ids.length; i++) {
+            final int filter = filters[i];
+            TextView chip = view.findViewById(ids[i]);
+            chip.setOnClickListener(v -> {
+                if (mCapeFilter == filter) return;
+                mCapeFilter = filter;
+                updateSourceChips();
+                reload();
+            });
+        }
+        updateSourceChips();
+    }
+
+    private void updateSourceChips() {
+        if (mSourceRow == null) return;
+        int[] ids = {R.id.skins_source_all, R.id.skins_source_klauncher,
+                R.id.skins_source_namemc, R.id.skins_source_skinmc, R.id.skins_source_emilart};
+        int[] filters = {git.artdeell.nemesis.skins.CapeSources.FILTER_ALL,
+                git.artdeell.nemesis.skins.CapeSources.FILTER_KLAUNCHER,
+                git.artdeell.nemesis.skins.CapeSources.FILTER_NAMEMC,
+                git.artdeell.nemesis.skins.CapeSources.FILTER_SKINMC,
+                git.artdeell.nemesis.skins.CapeSources.FILTER_EMILART};
+        View parent = (View) mSourceRow.getParent();
+        for (int i = 0; i < ids.length; i++) {
+            View chip = parent == null ? null : parent.findViewById(ids[i]);
+            if (chip != null) chip.setSelected(filters[i] == mCapeFilter);
+        }
     }
 
     /** Loads the next page when the grid is scrolled to its end. */
@@ -413,8 +465,9 @@ public class SkinLibraryFragment extends Fragment {
                     return;
                 }
                 mPage = page;
+                int first = mItems.size();
                 mItems.addAll(loaded);
-                mAdapter.notifyDataSetChanged();
+                mAdapter.notifyItemRangeInserted(first, loaded.size());
                 mProgress.setVisibility(View.GONE);
                 mStatus.setVisibility(View.GONE);
             });
@@ -456,6 +509,11 @@ public class SkinLibraryFragment extends Fragment {
             return;
         }
         mPreviewName.setText(item.name == null ? getString(R.string.skins_unnamed) : item.name);
+        if (mPreviewSource != null) {
+            mPreviewSource.setText(item.sourceName());
+            mPreviewSource.setVisibility(item.cape ? View.VISIBLE : View.GONE);
+        }
+        updatePreviewFooter();
         mPreviewMeta.setText(item.meta == null ? "" : item.meta);
         mPreviewMeta.setVisibility(item.meta == null ? View.GONE : View.VISIBLE);
         mModelRow.setVisibility(item.cape ? View.GONE : View.VISIBLE);
@@ -481,6 +539,23 @@ public class SkinLibraryFragment extends Fragment {
             ICON_CACHE.getImage(mPreviewReceiver, item.getCacheTag(), item.previewUrl);
         }
         loadTexture(item);
+    }
+
+    /** The line under the apply button: where the cape comes from and what it is. */
+    private void updatePreviewFooter() {
+        if (mPreviewFooter == null) return;
+        SkinItem item = mSelected;
+        if (item == null || !item.cape) {
+            mPreviewFooter.setVisibility(View.GONE);
+            return;
+        }
+        String source = item.sourceName();
+        String kind = item.frameCount > 0
+                ? getString(R.string.capes_animated_frames, item.frameCount)
+                : getString(R.string.capes_kind_single);
+        mPreviewFooter.setText(getString(R.string.capes_source_line, source, kind,
+                getString(R.string.capes_source_resolution)));
+        mPreviewFooter.setVisibility(View.VISIBLE);
     }
 
     /** Shows a downloaded preview: cape sheets are cropped to their front UV face & played. */
@@ -563,6 +638,12 @@ public class SkinLibraryFragment extends Fragment {
                     }
                 } else if (bytes == null) {
                     bytes = SkinHttp.getTexture(item.textureUrls, item.cape);
+                    // SkinMC hands the texture out inside the cape page (as a data uri) and its
+                    // download url refuses anonymous clients, so read it from the page itself.
+                    if (bytes == null && item.cape && item.source == SkinItem.SOURCE_SKINMC
+                            && item.pageUrl != null) {
+                        bytes = git.artdeell.nemesis.skins.CapeSources.textureFromPage(item.pageUrl);
+                    }
                 }
             } catch (IOException | RuntimeException e) {
                 e.printStackTrace();
@@ -594,6 +675,8 @@ public class SkinLibraryFragment extends Fragment {
                 item.textureBytes = result;
                 item.frameCount = decoded.bitmaps.length;
                 item.frameMillis = decoded.frameMillis;
+                // The footer says whether the cape animates, which is only known now.
+                updatePreviewFooter();
                 mSelectedTexture = result;
                 mSelectedFrames = frontFrames != null ? frontFrames : decoded;
                 if (!item.cape && result != null) {
@@ -754,12 +837,16 @@ public class SkinLibraryFragment extends Fragment {
         class Holder extends RecyclerView.ViewHolder {
             private final CapePreviewView mImage;
             private final TextView mName;
+            private final TextView mSourceTag;
+            private final TextView mSourceSub;
             private ImageReceiver mReceiver;
 
             Holder(View view) {
                 super(view);
                 mImage = view.findViewById(R.id.skin_item_image);
                 mName = view.findViewById(R.id.skin_item_name);
+                mSourceTag = view.findViewById(R.id.skin_item_source);
+                mSourceSub = view.findViewById(R.id.skin_item_source_sub);
                 view.setOnClickListener(v -> {
                     int position = getBindingAdapterPosition();
                     if (position != RecyclerView.NO_POSITION) select(mItems.get(position));
@@ -777,6 +864,11 @@ public class SkinLibraryFragment extends Fragment {
                 params.height = dp(item.cape ? CAPE_IMAGE_HEIGHT_DP : SKIN_IMAGE_HEIGHT_DP);
                 mImage.setLayoutParams(params);
                 mName.setText(item.name == null ? getString(R.string.skins_unnamed) : item.name);
+                String sourceName = item.sourceName();
+                mSourceTag.setText(sourceName);
+                mSourceSub.setText(sourceName);
+                mSourceTag.setVisibility(item.cape ? View.VISIBLE : View.GONE);
+                mSourceSub.setVisibility(item.cape ? View.VISIBLE : View.GONE);
                 itemView.setSelected(item == mSelected);
                 WallpaperTheme.applyToViewTree(itemView, WallpaperTheme.current(itemView.getContext()));
                 if (item.localFile != null) {

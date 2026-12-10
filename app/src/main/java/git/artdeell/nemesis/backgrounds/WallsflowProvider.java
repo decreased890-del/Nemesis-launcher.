@@ -32,11 +32,12 @@ public class WallsflowProvider {
 
     /** Card of the tag page: the link of a wallpaper and the thumbnail it shows */
     private static final Pattern CARD = Pattern.compile(
-            "href=\"(?:https?://wallsflow\\.com)?(/live-wallpapers/([a-z-]+)/(\\d+)-([a-z0-9-]+)\\.html)\"[^>]*>\\s*<img[^>]*?src=\"(https://cloud\\.wallsflow\\.com/[^\"]+?)\"[^>]*?alt=\"([^\"]*)\"");
+            "href=\\\"(?:https?://wallsflow\\.com)?(/live-wallpapers/((?:[a-z0-9-]+/)*)(\\d+)-([a-z0-9-]+)\\.html)\\\"[^>]*>(?:(?!</a>).)*?<img[^>]*?src=\\\"(https://cloud\\.wallsflow\\.com/[^\\\"]+?)\\\"[^>]*?alt=\\\"([^\\\"]*)\\\"",
+            Pattern.DOTALL);
     /** Some cards put the image before the link, this one catches those */
     private static final Pattern CARD_IMAGE_FIRST = Pattern.compile(
-            "<img[^>]*?src=\"(https://cloud\\.wallsflow\\.com/[^\"]+?)\"[^>]*?alt=\"([^\"]*?)\"[^>]*>\\s*</a>\\s*<a[^>]*href=\"(?:https?://wallsflow\\.com)?(/live-wallpapers/([a-z-]+)/(\\d+)-([a-z0-9-]+)\\.html)\"");
-    /** Title of a wallpaper, from the heading that follows its card */
+            "<img[^>]*?src=\\\"(https://cloud\\.wallsflow\\.com/[^\\\"]+?)\\\"[^>]*?alt=\\\"([^\\\"]*?)\\\"[^>]*>\\s*</a>\\s*<a[^>]*href=\\\"(?:https?://wallsflow\\.com)?(/live-wallpapers/((?:[a-z0-9-]+/)*)(\\d+)-([a-z0-9-]+)\\.html)\\\"",
+            Pattern.DOTALL);
     private static final Pattern TITLE = Pattern.compile(
             "<h[23][^>]*>\\s*(?:<a[^>]*>)?([^<>]{2,120})");
 

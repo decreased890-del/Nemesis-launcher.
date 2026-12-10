@@ -78,6 +78,9 @@ public class BackgroundsFragment extends Fragment {
 
         mAdapter = new WallpaperAdapter();
         mList.setLayoutManager(new GridLayoutManager(requireContext(), GRID_COLUMNS));
+        // No cross-fade when a card updates itself: with an animator every tap and every appended
+        // page re-animated the whole row, which is the flicker while scrolling with two fingers.
+        mList.setItemAnimator(null);
         mList.setAdapter(mAdapter);
         mList.addOnScrollListener(new RecyclerView.OnScrollListener() {
             @Override
@@ -187,10 +190,11 @@ public class BackgroundsFragment extends Fragment {
                     mPage = loadedPage;
                     mStatus.setVisibility(View.GONE);
                     mProgress.setVisibility(View.GONE);
+                    int first = mItems.size();
                     for (Wallpaper wallpaper : wallpapers) {
                         if (!containsId(wallpaper.id)) mItems.add(wallpaper);
                     }
-                    mAdapter.notifyDataSetChanged();
+                    if (mItems.size() > first) mAdapter.notifyItemRangeInserted(first, mItems.size() - first);
                 });
                 next++;
                 if (next > MAX_PAGES) return;
@@ -230,7 +234,7 @@ public class BackgroundsFragment extends Fragment {
                     return;
                 }
                 mPage = page;
-                mAdapter.notifyDataSetChanged();
+                mAdapter.notifyItemRangeInserted(before, mItems.size() - before);
             });
         });
     }

@@ -177,11 +177,21 @@ public class ControlButton extends TextView implements ControlInterface {
         switch (action){
             case MotionEvent.ACTION_DOWN: // 0
             case MotionEvent.ACTION_POINTER_DOWN: // 5
+                // A second finger may land on this button without the first one leaving: only
+                // the pointer this event is about counts, and only while it is really on the
+                // button. Re-pressing on every extra pointer made the game see a stream of
+                // key presses, which showed up as the HUD and the view flickering.
+                if (action == MotionEvent.ACTION_POINTER_DOWN && !isActionPointerInside(event)) {
+                    return true;
+                }
                 handlePressed();
                 break;
             case MotionEvent.ACTION_UP: // 1
             case MotionEvent.ACTION_CANCEL: // 3
             case MotionEvent.ACTION_POINTER_UP: // 6
+                if (action == MotionEvent.ACTION_POINTER_UP && !isActionPointerInside(event)) {
+                    return true;
+                }
                 handleReleased();
                 break;
             default:
@@ -191,6 +201,14 @@ public class ControlButton extends TextView implements ControlInterface {
         return super.onTouchEvent(event);
     }
 
+    /** Whether the pointer this event is about is currently over this button. */
+    private boolean isActionPointerInside(MotionEvent event) {
+        int index = event.getActionIndex();
+        if (index < 0 || index >= event.getPointerCount()) return true;
+        float x = event.getX(index);
+        float y = event.getY(index);
+        return x >= 0 && y >= 0 && x <= getWidth() && y <= getHeight();
+    }
 
 
     @SuppressWarnings("BooleanMethodIsAlwaysInverted")

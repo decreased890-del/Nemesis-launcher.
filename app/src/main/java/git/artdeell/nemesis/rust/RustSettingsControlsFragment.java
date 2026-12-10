@@ -188,12 +188,15 @@ public class RustSettingsControlsFragment extends RustSettingsBaseFragment {
                 Math.round(mStore.getButtonScale() * 100f),
                 v -> v + "%",
                 v -> mStore.setButtonScale(v / 100f));
+        // The stored preference is the opacity (100 = fully opaque), so the slider shows it
+        // directly. It used to be inverted (100 - value), which made the default read as the
+        // minimum and turned the buttons invisible when the slider was pushed to 100%.
         addSlider(inputCard, "Button Opacity", 15, 100,
-                100 - LauncherPreferences.PREF_BUTTON_TRANSPARENCY,
+                Math.max(15, Math.min(100, LauncherPreferences.PREF_BUTTON_TRANSPARENCY)),
                 v -> v + "%",
                 v -> {
                     LauncherPreferences.DEFAULT_PREF.edit()
-                            .putInt("buttonTransparency", 100 - v).apply();
+                            .putInt("buttonTransparency", v).apply();
                     LauncherPreferences.loadPreferences(requireContext());
                     mStore.applyTouchOpacityMultiplier(v / 100f);
                 });
