@@ -64,10 +64,21 @@
 
         <!-- Header -->
         <LinearLayout
+            android:id="@+id/overlay_panel_header"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:gravity="center_vertical"
-            android:orientation="horizontal">
+            android:orientation="horizontal"
+            android:clickable="true"
+            android:focusable="true">
+
+            <ImageView
+                android:id="@+id/overlay_drag_handle"
+                android:layout_width="18dp"
+                android:layout_height="18dp"
+                android:layout_marginEnd="8dp"
+                android:src="@drawable/ic_overlay_drag"
+                android:contentDescription="@string/overlay_drag_desc" />
 
             <ImageView
                 android:layout_width="22dp"

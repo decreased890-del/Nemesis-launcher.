@@ -312,7 +312,8 @@ public class GameActivity extends BaseActivity implements ControlButtonMenuListe
             Tools.showError(this, th);
         }
         mDrawerPullButton.setVisibility(mControlLayout.hasMenuButton() ? View.GONE : View.VISIBLE);
-        mControlLayout.toggleControlVisible();
+        // The layout starts with the HUD enabled; toggleControlVisible() would just flip it off.
+        mControlLayout.setControlVisible(true);
     }
 
     @Override

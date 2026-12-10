@@ -1296,6 +1296,8 @@
 
     <!-- In-game overlay (view_in_game_overlay.xml) -->
     <string name="overlay_fab_desc">Nemesis in-game overlay</string>
+    <string name="overlay_drag_desc">Drag to move the overlay</string>
+    <string name="overlay_floating_failed">Overlay could not attach as a floating window; using the standard layer</string>
     <string name="overlay_close_desc">Close overlay</string>
     <string name="overlay_back_desc">Back</string>
     <string name="overlay_tab_menu">Menu</string>

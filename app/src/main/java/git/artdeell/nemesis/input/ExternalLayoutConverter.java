@@ -115,6 +115,14 @@ public final class ExternalLayoutConverter {
      * control layout at all. The Rust Edition importer handles it verbatim; every other caller
      * refuses it with a clear message. */
     public static final int FORMAT_RUST = 3;
+    /** PojRusH / Pojav custom touch layout ({@code pojarush} marker, Android keycodes, 0..1
+     * fractions for positions). Converted natively; imported files used to land in the ZL
+     * converter, which produced zero positioned, unbound controls. */
+    public static final int FORMAT_LOTUS = 4;
+    /** A recognizable-but-unsupported layout family (e.g. Obsidian PUBG-style HUDs with
+     * {@code controles}/{@code nombre}). Refused with a clear message rather than silently
+     * importing an empty shell. */
+    public static final int FORMAT_UNSUPPORTED = 5;
 
     private ExternalLayoutConverter() {}
 
@@ -146,6 +154,18 @@ public final class ExternalLayoutConverter {
     /** Detect the layout format. Only meaningful for parsed JSON objects. */
     public static int detectFormat(JSONObject root) {
         if (root == null) return FORMAT_UNKNOWN;
+        // PojRusH/Pojav custom touch layouts share the ZL marker ("layers") but carry their own
+        // schema ("pojarush", "buttons" + "sticks", Android keycodes). They must be detected
+        // before the ZL check, or every button converts to an unbound control at (0, 0).
+        if (root.has("pojarush")
+                || (root.has("buttons") && root.has("sticks") && root.has("layers"))) {
+            return FORMAT_LOTUS;
+        }
+        // Obsidian PUBG-style HUDs (Spanish keys) declare "version": 1 and used to pass through
+        // as native layouts with no recognized fields, producing an empty HUD with no error.
+        if (root.has("controles") && (root.has("nombre") || root.has("estilo"))) {
+            return FORMAT_UNSUPPORTED;
+        }
         // Native Nemesis layouts carry "version". Ancient v1 layouts had no version field but did
         // carry mControlDataList; both are handled natively by LayoutConverter.
         if (root.has("version") || root.has("mControlDataList")) return FORMAT_NATIVE;
@@ -198,6 +218,12 @@ public final class ExternalLayoutConverter {
                 return safeConvert(() -> convertFcl(root), "FCL");
             case FORMAT_ZL:
                 return safeConvert(() -> convertZl(root), "ZL");
+            case FORMAT_LOTUS:
+                return safeConvert(() -> convertLotus(root), "PojRusH");
+            case FORMAT_UNSUPPORTED:
+                return fail("this is an Obsidian-style HUD layout ('controles'), which Nemesis "
+                        + "cannot import; re-export it as a Nemesis, ZL2 (.json from the Zalith "
+                        + "editor) or FCL layout instead");
             case FORMAT_RUST:
                 return fail("this is a Rust Edition touch profile, not a control layout; "
                         + "import it from the Rust Edition controls settings instead");
@@ -1331,6 +1357,192 @@ public final class ExternalLayoutConverter {
         out.strokeWidth = 0f;
         out.cornerRadius = 0f;
         return out;
+    }
+
+    // ---------------------------------------------------------------------------
+    // PojRusH / Pojav custom touch layout conversion
+    // ---------------------------------------------------------------------------
+
+    /** Read a {@code {"dp": n}} size object (or a plain number) as density-independent pixels. */
+    private static float lotusDp(JSONObject size, float fallback) {
+        if (size == null) return fallback;
+        double v = size.optDouble("dp", Double.NaN);
+        if (Double.isNaN(v) || Double.isInfinite(v)) {
+            v = size.optDouble("value", Double.NaN);
+        }
+        if (Double.isNaN(v) || Double.isInfinite(v)) return fallback;
+        return clampFloat((float) v, 1f, 4096f);
+    }
+
+    /** Resolve a PojRusH event to a Nemesis keycode (a raw Android keycode or a special sentinel). */
+    private static int lotusEventToAndroid(JSONObject event, int[] counters) {
+        if (event == null || event == JSONObject.NULL) return KeyEvent.KEYCODE_UNKNOWN;
+        String type = event.optString("t", "");
+        switch (type) {
+            case "key": {
+                // PojRusH stores raw Android keycodes (e.g. 29 = KEYCODE_A, 62 = KEYCODE_SPACE)
+                int code = event.optInt("code", -1);
+                if (code >= 1 && code < 10000) {
+                    return code;
+                }
+                counters[0]++;
+                return KeyEvent.KEYCODE_UNKNOWN;
+            }
+            case "mouse": {
+                switch (event.optInt("button", -1)) {
+                    case 0: return ControlData.SPECIALBTN_MOUSEPRI;
+                    case 1: return ControlData.SPECIALBTN_MOUSESEC;
+                    case 2: return ControlData.SPECIALBTN_MOUSEMID;
+                    default: counters[0]++; return KeyEvent.KEYCODE_UNKNOWN;
+                }
+            }
+            case "scroll": {
+                int lines = event.optInt("lines", 0);
+                return lines >= 0 ? ControlData.SPECIALBTN_SCROLLDOWN : ControlData.SPECIALBTN_SCROLLUP;
+            }
+            case "keyboard":
+                return ControlData.SPECIALBTN_KEYBOARD;
+            default:
+                counters[0]++;
+                return KeyEvent.KEYCODE_UNKNOWN;
+        }
+    }
+
+    /** Collect resolvable keycodes from a press/tap/toggle event array. Returns true when the
+     * array was non-empty (an event list existing marks the button as an action button). */
+    private static boolean lotusCollectEvents(JSONArray events, List<Integer> codes, int[] counters) {
+        if (events == null || events.length() == 0) return false;
+        for (int i = 0; i < events.length(); i++) {
+            int code = lotusEventToAndroid(events.optJSONObject(i), counters);
+            if (code != KeyEvent.KEYCODE_UNKNOWN) {
+                codes.add(code);
+            }
+        }
+        return events.length() > 0;
+    }
+
+    private static double clampLoose(double v) {
+        if (Double.isNaN(v) || Double.isInfinite(v)) return 0.5;
+        return Math.max(-0.25, Math.min(1.25, v));
+    }
+
+    private static int firstLotusDirectionCode(JSONObject directions, String key, int fallback, int[] counters) {
+        if (directions == null) return fallback;
+        JSONArray events = directions.optJSONArray(key);
+        if (events == null) return fallback;
+        for (int i = 0; i < events.length(); i++) {
+            int code = lotusEventToAndroid(events.optJSONObject(i), counters);
+            if (code != KeyEvent.KEYCODE_UNKNOWN) return code;
+        }
+        return fallback;
+    }
+
+    private static JSONObject convertLotus(JSONObject root) throws JSONException {
+        ConversionStats stats = new ConversionStats();
+        JSONArray outButtons = new JSONArray();
+        JSONArray outJoysticks = new JSONArray();
+
+        // Layer visibility: hidden layers stay hidden everywhere; ALWAYS/IN_GAME/IN_MENU gates
+        // apply to the layer's children on top of the per-button visibility.
+        Map<String, boolean[]> layerFlags = new HashMap<>();
+        for (JSONObject layer : iterable(root.optJSONArray("layers"))) {
+            String id = layer.optString("id", null);
+            boolean hidden = !layer.optBoolean("visible", true);
+            boolean[] flags = visibilityFlags(layer.optString("visibility", "ALWAYS"), hidden);
+            if (id != null) layerFlags.put(id, flags);
+        }
+
+        // --- Buttons ---
+        for (JSONObject button : iterable(root.optJSONArray("buttons"))) {
+            double xP = clampLoose(button.optDouble("x", 0.5));
+            double yP = clampLoose(button.optDouble("y", 0.5));
+            float wDp = lotusDp(button.optJSONObject("width"), 56f);
+            float hDp = lotusDp(button.optJSONObject("height"), 56f);
+
+            int[] counters = new int[]{0, 0};
+            List<Integer> codes = new ArrayList<>();
+            lotusCollectEvents(button.optJSONArray("press"), codes, counters);
+            lotusCollectEvents(button.optJSONArray("tap"), codes, counters);
+            boolean hasToggle = lotusCollectEvents(button.optJSONArray("toggle"), codes, counters);
+            int[] keycodes = assembleKeycodes(codes);
+            boolean hasActions = !isEmptyKeycodes(keycodes);
+
+            JSONObject styleObj = button.optJSONObject("style");
+            StyleValues style = new StyleValues();
+            style.bgColor = styleObj != null ? styleObj.optInt("fill", 0) : 0;
+            if (hasActions && style.bgColor == 0) style.bgColor = 0x4D000000;
+            style.strokeColor = styleObj != null ? styleObj.optInt("stroke", 0) : 0;
+            if (style.strokeColor == 0) style.strokeColor = 0xFFFFFFFF;
+            style.strokeWidth = styleObj != null
+                    ? clampFloat((float) styleObj.optDouble("strokeDp", 0.0), 0f, 24f) : 0f;
+            double radiusDp = styleObj != null ? styleObj.optDouble("radiusDp", 0.0) : 0.0;
+            float minSide = Math.min(wDp, hDp);
+            style.cornerRadius = minSide > 0f
+                    ? clampFloat((float) (radiusDp / minSide * 100.0), 0f, 100f) : 0f;
+
+            boolean penetrable = button.optBoolean("penetrable", false)
+                    || !button.optBoolean("interactive", true);
+            boolean swipeable = button.optBoolean("swipe", false);
+
+            boolean[] flags = visibilityFlags(button.optString("visibility", "ALWAYS"), false);
+            boolean[] layer = layerFlags.get(button.optString("layer", null));
+            if (layer != null) {
+                flags = new boolean[]{flags[0] && layer[0], flags[1] && layer[1]};
+            }
+
+            String name = button.optString("text", "");
+            JSONObject converted = buildButton(name, keycodes, xP, yP, wDp, hDp,
+                    hasToggle, style, flags[0], flags[1], swipeable, penetrable);
+            outButtons.put(converted);
+            stats.buttons++;
+            if (!hasActions) stats.decorative++;
+            if (!flags[0] && !flags[1]) stats.hiddenButtons++;
+            stats.unmappedKeys += counters[0];
+            stats.droppedEvents += counters[1];
+        }
+
+        // --- Sticks (8-way directional, Android keycodes) ---
+        for (JSONObject stick : iterable(root.optJSONArray("sticks"))) {
+            double xP = clampLoose(stick.optDouble("x", 0.1));
+            double yP = clampLoose(stick.optDouble("y", 0.7));
+            float sizeDp = clampFloat(lotusDp(stick.optJSONObject("size"), 141f), 16f, 512f);
+            int[] counters = new int[]{0, 0};
+            // PojRusH encodes 8 directions starting at 0 (right) and going clockwise;
+            // 2 = up, 6 = down, 4 = left, 0 = right.
+            JSONObject directions = stick.optJSONObject("directions");
+            int[] keycodes = new int[]{
+                    firstLotusDirectionCode(directions, "2", KeyEvent.KEYCODE_W, counters),
+                    firstLotusDirectionCode(directions, "6", KeyEvent.KEYCODE_S, counters),
+                    firstLotusDirectionCode(directions, "4", KeyEvent.KEYCODE_A, counters),
+                    firstLotusDirectionCode(directions, "0", KeyEvent.KEYCODE_D, counters),
+            };
+            boolean forwardLock = stick.optBoolean("canLock", false) || stick.optBoolean("autoRun", false);
+
+            JSONObject styleObj = stick.optJSONObject("style");
+            StyleValues style = new StyleValues();
+            style.bgColor = styleObj != null ? styleObj.optInt("fill", 0) : 0;
+            if (style.bgColor == 0) style.bgColor = 0x80000000;
+            style.strokeColor = styleObj != null ? styleObj.optInt("stroke", 0) : 0;
+            if (style.strokeColor == 0) style.strokeColor = 0xFFFFFFFF;
+            style.strokeWidth = styleObj != null
+                    ? clampFloat((float) styleObj.optDouble("strokeDp", 0f), 0f, 24f) : 0f;
+            style.cornerRadius = 0f;
+
+            boolean[] flags = visibilityFlags(stick.optString("visibility", "ALWAYS"), false);
+            boolean[] layer = layerFlags.get(stick.optString("layer", null));
+            if (layer != null) {
+                flags = new boolean[]{flags[0] && layer[0], flags[1] && layer[1]};
+            }
+
+            JSONObject converted = buildJoystick("Joystick", keycodes, xP, yP, sizeDp,
+                    forwardLock, style, flags[0], flags[1]);
+            outJoysticks.put(converted);
+            stats.joysticks++;
+            if (!flags[0] && !flags[1]) stats.hiddenButtons++;
+            stats.unmappedKeys += counters[0];
+        }
+
+        return finish(outButtons, outJoysticks, stats);
     }
 
     // ---------------------------------------------------------------------------

@@ -33,6 +33,23 @@ public class LayoutConverter {
         }
         CustomControls controls = internalLoad(size, nativeJson);
         if(controls == null) throw new IOException("Unsupported control layout version");
+        int controlCount = 0;
+        if (controls.mControlDataList != null) controlCount += controls.mControlDataList.size();
+        if (controls.mDrawerDataList != null) {
+            for (ControlDrawerData drawer : controls.mDrawerDataList) {
+                if (drawer == null) continue;
+                if (drawer.buttonProperties != null) controlCount += drawer.buttonProperties.size();
+                else controlCount += 1; // the drawer button itself
+            }
+        }
+        if (controls.mJoystickDataList != null) controlCount += controls.mJoystickDataList.size();
+        if (controlCount == 0) {
+            // Passing formats that masquerade as native layouts (e.g. Obsidian PUBG-style HUDs
+            // with a "version" field) yield an empty shell; importing it would produce a
+            // silently blank HUD instead of a usable control layout.
+            throw new IOException("The file contains no buttons or joysticks (format not recognized). "
+                    + "Export it as a Nemesis, ZL2 or FCL layout instead");
+        }
         controls.mLayoutBitmaps = layoutBitmaps;
         return controls;
     }

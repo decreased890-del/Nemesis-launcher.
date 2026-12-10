@@ -299,6 +299,11 @@ public class StarlingActivity extends NativeActivity {
             overlay.attach();
         } catch (Throwable e) {
             android.util.Log.w("starling", "Failed to attach the in-game overlay", e);
+            try {
+                Toast.makeText(this, R.string.overlay_floating_failed, Toast.LENGTH_LONG).show();
+            } catch (Throwable ignored) {
+                // Toasts are best effort; the log line above is the record.
+            }
         }
     }
 

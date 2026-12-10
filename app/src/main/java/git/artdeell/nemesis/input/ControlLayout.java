@@ -54,7 +54,9 @@ public class ControlLayout extends FrameLayout {
 	private List<ControlInterface> mButtons;
 	private boolean mModifiable = false;
 	private boolean mIsModified;
-	private boolean mControlVisible = false;
+	// Controls start visible; every consumer toggles from here. (GameActivity re-applies
+	// this right after loading the layout; the recording path hides and restores explicitly.)
+	private boolean mControlVisible = true;
 
 	private float mButtonsOpacity = 1.0f;
 
@@ -135,6 +137,9 @@ public class ControlLayout extends FrameLayout {
 		setModified(sanitizedModified);
 		mButtons = null;
 		getButtonChildren(); // Force refresh
+		// Views created above start VISIBLE; re-apply the current gate so buttons hide correctly
+		// when the user deliberately hid the HUD (recording / toggle button).
+		setControlVisible(mControlVisible);
 	} // loadLayout
 
 	//CONTROL BUTTON

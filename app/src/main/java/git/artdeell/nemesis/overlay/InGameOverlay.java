@@ -57,6 +57,10 @@ public final class InGameOverlay {
     private static final String PREF_REC_FPS = "overlayRecFps";
     private static final String PREF_OPACITY = "overlayOpacity";
     private static final String PREF_SCALE = "overlayScale";
+    private static final String PREF_FAB_X = "overlayFabX";
+    private static final String PREF_FAB_Y = "overlayFabY";
+    private static final String PREF_PANEL_X = "overlayPanelX";
+    private static final String PREF_PANEL_Y = "overlayPanelY";
 
     /** Request code for the MediaProjection consent prompt routed through onActivityResult. */
     public static final int REQUEST_CAPTURE = 0x4F43; // 'OC'; clear of the activities' own codes (1, 2, 4101)
@@ -84,6 +88,7 @@ public final class InGameOverlay {
     private TextView recordButton;
 
     private volatile boolean isAttached;
+    private int restoreAttempts;
     private boolean isOpen;
     private boolean sessionFabHidden;
     private boolean rustHudNoteShown;
@@ -124,6 +129,7 @@ public final class InGameOverlay {
                 addFloatingWindow(activity);
             } catch (Throwable t) {
                 android.util.Log.w("NemesisOverlay", "Floating overlay failed; falling back to the decor view", t);
+                toast(activity.getString(R.string.overlay_floating_failed));
                 ViewGroup decor = (ViewGroup) activity.getWindow().getDecorView();
                 decor.addView(root, new FrameLayout.LayoutParams(
                         FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
@@ -142,6 +148,7 @@ public final class InGameOverlay {
         refreshRecordingUi();
         Platform.addGrabListener(grabListener);
         updateFabVisibility();
+        root.post(this::restorePositions);
 
         RecordingService.listener = new RecordingService.Listener() {
             @Override public void onRecordingStarted() {
@@ -199,6 +206,11 @@ public final class InGameOverlay {
                         addFloatingWindow(activity);
                     } catch (Throwable t) {
                         android.util.Log.w("NemesisOverlay", "Deferred floating overlay failed; falling back to the decor view", t);
+                        try {
+                            Toast.makeText(activity, R.string.overlay_floating_failed, Toast.LENGTH_LONG).show();
+                        } catch (Throwable ignored) {
+                            // The log line above is the record.
+                        }
                         ViewGroup parent = (ViewGroup) activity.getWindow().getDecorView();
                         if (root.getParent() == null) {
                             parent.addView(root, new FrameLayout.LayoutParams(
@@ -285,10 +297,11 @@ public final class InGameOverlay {
     }
 
     private void wire() {
-        fab.setOnClickListener(v -> {
-            if (sessionFabHidden) return;
-            if (isOpen) closePanel(); else openPanel();
-        });
+        View panelHeader = root.findViewById(R.id.overlay_panel_header);
+        fab.setOnTouchListener(makeDragListener(fab, PREF_FAB_X, PREF_FAB_Y, true));
+        if (panelHeader != null) {
+            panelHeader.setOnTouchListener(makeDragListener(panel, PREF_PANEL_X, PREF_PANEL_Y, false));
+        }
         closeButton.setOnClickListener(v -> closePanel());
 
         tabMenu.setOnClickListener(v -> selectTab(true));
@@ -446,6 +459,108 @@ public final class InGameOverlay {
             TextView chip = root.findViewById(viewIds[i]);
             chip.setOnClickListener(v -> onPick.accept(value));
         }
+    }
+
+    // ---------------------------------------------------------------- dragging
+
+    private static float clampFloat(float v, float min, float max) {
+        return v < min ? min : (v > max ? max : v);
+    }
+
+    /** Persisted overlay position (absolute pixels within the root); -1 means "not stored". */
+    private int prefPos(String key) {
+        return prefInt(key, -1);
+    }
+
+    private void restorePositions() {
+        if (root == null) return;
+        applyPos(fab, PREF_FAB_X, PREF_FAB_Y);
+        applyPos(panel, PREF_PANEL_X, PREF_PANEL_Y);
+    }
+
+    private void applyPos(View view, String xKey, String yKey) {
+        if (view == null) return;
+        int x = prefPos(xKey);
+        int y = prefPos(yKey);
+        if (x < 0 || y < 0) return;
+        if (root == null || root.getWidth() <= 0 || root.getHeight() <= 0) {
+            // Root not laid out yet (attach() posts before the first frame): retry next frame,
+            // but give up eventually so a never-attached overlay does not re-post forever.
+            if (restoreAttempts++ < 30 && root != null) {
+                root.post(this::restorePositions);
+            }
+            return;
+        }
+        float maxX = Math.max(0, root.getWidth() - view.getWidth());
+        float maxY = Math.max(0, root.getHeight() - view.getHeight());
+        view.setX(clampFloat(x, 0, maxX));
+        view.setY(clampFloat(y, 0, maxY));
+    }
+
+    private View.OnTouchListener makeDragListener(@NonNull View target,
+                                                  @NonNull String xKey,
+                                                  @NonNull String yKey,
+                                                  boolean isFab) {
+        return new View.OnTouchListener() {
+            private float downRawX, downRawY;
+            private float startX, startY;
+            private boolean dragging;
+            private final float touchSlop = 8 * target.getResources().getDisplayMetrics().density;
+
+            @Override
+            public boolean onTouch(View v, MotionEvent event) {
+                switch (event.getActionMasked()) {
+                    case MotionEvent.ACTION_DOWN:
+                        if (!isFab && closeButton != null) {
+                            // Touches on the close button fall through to its click handler.
+                            float rawX = event.getRawX();
+                            float rawY = event.getRawY();
+                            int[] loc = new int[2];
+                            closeButton.getLocationOnScreen(loc);
+                            if (rawX >= loc[0] && rawX <= loc[0] + closeButton.getWidth()
+                                    && rawY >= loc[1] && rawY <= loc[1] + closeButton.getHeight()) {
+                                return false;
+                            }
+                        }
+                        downRawX = event.getRawX();
+                        downRawY = event.getRawY();
+                        startX = target.getX();
+                        startY = target.getY();
+                        dragging = false;
+                        return true;
+                    case MotionEvent.ACTION_MOVE: {
+                        float dx = event.getRawX() - downRawX;
+                        float dy = event.getRawY() - downRawY;
+                        if (!dragging && (Math.abs(dx) > touchSlop || Math.abs(dy) > touchSlop)) {
+                            dragging = true;
+                        }
+                        if (dragging && root != null) {
+                            float maxX = Math.max(0, root.getWidth() - target.getWidth());
+                            float maxY = Math.max(0, root.getHeight() - target.getHeight());
+                            target.setX(clampFloat(startX + dx, 0, maxX));
+                            target.setY(clampFloat(startY + dy, 0, maxY));
+                        }
+                        return true;
+                    }
+                    case MotionEvent.ACTION_UP:
+                    case MotionEvent.ACTION_CANCEL:
+                        if (dragging) {
+                            savePref(xKey, String.valueOf((int) target.getX()));
+                            savePref(yKey, String.valueOf((int) target.getY()));
+                        } else if (isFab && event.getActionMasked() == MotionEvent.ACTION_UP) {
+                            togglePanel();
+                        }
+                        return true;
+                    default:
+                        return false;
+                }
+            }
+        };
+    }
+
+    private void togglePanel() {
+        if (sessionFabHidden) return;
+        if (isOpen) closePanel(); else openPanel();
     }
 
     // ---------------------------------------------------------------- pages & tabs
