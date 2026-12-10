@@ -81,7 +81,17 @@ public interface ControlInterface extends View.OnLongClickListener, PlatformGrab
     }
 
     default ControlLayout getControlLayoutParent() {
-        return (ControlLayout) getControlView().getParent();
+        // A control may sit inside a drawer (or any wrapper), so walk up instead of assuming the
+        // direct parent is the layout: a blind cast here throws inside Platform's listener loop
+        // and every listener after it silently misses the grab change.
+        View current = getControlView();
+        while (current != null) {
+            android.view.ViewParent parent = current.getParent();
+            if (!(parent instanceof View)) break;
+            current = (View) parent;
+            if (current instanceof ControlLayout) return (ControlLayout) current;
+        }
+        return null;
     }
 
     /**

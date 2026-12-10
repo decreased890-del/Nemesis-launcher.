@@ -294,6 +294,11 @@ public class StarlingActivity extends NativeActivity {
                     });
         }
         hideSystemBars();
+        // A previous session may have ended while the mouse was grabbed: the process (and the
+        // static grab flag with it) outlives the activity, and the engine only reports changes,
+        // so without this the overlay would start convinced it is in gameplay and never show
+        // its button. Clear it before the first reader.
+        git.artdeell.nemesis.game.platform.Platform.resetGrabState();
         try {
             overlay = new InGameOverlay(new RustOverlayHost(this));
             overlay.attach();

@@ -31,6 +31,7 @@ import git.artdeell.nemesis.authenticator.listener.LoginListener;
 import git.artdeell.nemesis.instances.Instance;
 import git.artdeell.nemesis.instances.Instances;
 import git.artdeell.nemesis.rust.RustClientManager;
+import git.artdeell.nemesis.rust.RustConfigStore;
 import git.artdeell.nemesis.utils.FileUtils;
 
 /**
@@ -318,6 +319,21 @@ public class SkinApplier {
         writeCapeFile(new File(context.getFilesDir(), "starling"), png);
         writeCapeFile(RustClientManager.sharedRustFolder(context), png);
         writeCapeFile(RustClientManager.getActiveGameDir(context), png);
+        ensureCapeModelPart(context);
+    }
+
+    /**
+     * The engine hides every cape while Options &gt; Skin Customization &gt; Cape is off, and an
+     * options.txt without the key (a fresh profile, or one the game rewrote before this existed)
+     * reads as off — the equipped cape was written to disk but never rendered. Equipping a cape
+     * means the player wants to see it, so turn the model part on before the game next reads it.
+     */
+    private static void ensureCapeModelPart(Context context) {
+        try {
+            new RustConfigStore(context).setOption("modelPart_cape", "true");
+        } catch (Throwable t) {
+            android.util.Log.w("SkinApplier", "Could not enable the cape model part", t);
+        }
     }
 
     private static void writeCapeFile(File dir, byte[] png) throws IOException {

@@ -92,6 +92,8 @@ public final class InGameOverlay {
     private int restoreAttempts;
     private boolean isOpen;
     private boolean sessionFabHidden;
+    /** How many times the floating panel failed to attach before falling back to the decor. */
+    private int attachRetries;
     private boolean rustHudNoteShown;
     /** True once the overlay window was added through the WindowManager (Rust/NativeActivity path). */
     private boolean floatingWindow;
@@ -207,16 +209,7 @@ public final class InGameOverlay {
                         addFloatingWindow(activity);
                     } catch (Throwable t) {
                         android.util.Log.w("NemesisOverlay", "Deferred floating overlay failed; falling back to the decor view", t);
-                        try {
-                            Toast.makeText(activity, R.string.overlay_floating_failed, Toast.LENGTH_LONG).show();
-                        } catch (Throwable ignored) {
-                            // The log line above is the record.
-                        }
-                        ViewGroup parent = (ViewGroup) activity.getWindow().getDecorView();
-                        if (root.getParent() == null) {
-                            parent.addView(root, new FrameLayout.LayoutParams(
-                                    FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
-                        }
+                        fallbackToDecor(activity);
                     }
                 }
                 @Override public void onViewDetachedFromWindow(View v) {
@@ -243,8 +236,72 @@ public final class InGameOverlay {
             lp.layoutInDisplayCutoutMode =
                     WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
         }
-        windowManager.addView(root, lp);
+        try {
+            windowManager.addView(root, lp);
+        } catch (Throwable t) {
+            // Some ROMs refuse the sub-panel token for a moment while the activity is still being
+            // resumed. Retrying once after the window settles is cheaper than losing the overlay.
+            android.util.Log.w("NemesisOverlay", "Floating overlay add failed; retrying", t);
+            floatingWindow = false;
+            mainHandler.postDelayed(() -> {
+                if (!isAttached || floatingWindow || root == null) return;
+                try {
+                    addFloatingWindow(activity);
+                } catch (Throwable t2) {
+                    android.util.Log.w("NemesisOverlay", "Retried floating overlay failed", t2);
+                    fallbackToDecor(activity);
+                }
+            }, 400);
+            return;
+        }
         floatingWindow = true;
+        // The call returning is no proof the panel is on screen: a window whose token is refused
+        // later never attaches, and an unattached panel is invisible (the NativeActivity keeps
+        // drawing over the decor), which is exactly "the FAB is gone". Check after a few frames.
+        mainHandler.postDelayed(() -> verifyFloatingWindow(activity), 700);
+    }
+
+    /** Looks that the panel really owns a window; retries, then falls back to the decor view. */
+    private void verifyFloatingWindow(@NonNull Activity activity) {
+        if (!floatingWindow || root == null) return;
+        if (root.getWindowToken() != null) return;
+        android.util.Log.w("NemesisOverlay", "Floating overlay did not attach; retrying");
+        try {
+            if (windowManager != null) windowManager.removeView(root);
+        } catch (Throwable ignored) {
+            // Not attached: nothing to remove.
+        }
+        floatingWindow = false;
+        if (attachRetries++ < 2) {
+            mainHandler.postDelayed(() -> {
+                if (!isAttached || floatingWindow || root == null) return;
+                try {
+                    addFloatingWindow(activity);
+                } catch (Throwable t) {
+                    android.util.Log.w("NemesisOverlay", "Retried floating overlay failed", t);
+                    fallbackToDecor(activity);
+                }
+            }, 300);
+        } else {
+            fallbackToDecor(activity);
+        }
+    }
+
+    /** Last resort: the decor view. A NativeActivity overdraws it, so this is only a fallback. */
+    private void fallbackToDecor(@NonNull Activity activity) {
+        try {
+            toast(activity.getString(R.string.overlay_floating_failed));
+        } catch (Throwable ignored) {
+            // The log line above is the record.
+        }
+        if (root == null || root.getParent() != null) return;
+        try {
+            ViewGroup decor = (ViewGroup) activity.getWindow().getDecorView();
+            decor.addView(root, new FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        } catch (Throwable t) {
+            android.util.Log.w("NemesisOverlay", "Decor fallback failed too", t);
+        }
     }
 
     // ----------------------------------------------------------- grab-state gating

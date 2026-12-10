@@ -37,6 +37,7 @@ import git.artdeell.nemesis.input.handleview.ActionRow;
 import git.artdeell.nemesis.input.handleview.ControlHandleView;
 import git.artdeell.nemesis.input.handleview.EditControlSideDialog;
 import git.artdeell.nemesis.game.platform.Platform;
+import git.artdeell.nemesis.game.platform.input.PlatformGrabListener;
 import git.artdeell.nemesis.prefs.LauncherPreferences;
 
 import java.io.File;
@@ -45,7 +46,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 
-public class ControlLayout extends FrameLayout {
+public class ControlLayout extends FrameLayout implements PlatformGrabListener {
 	protected CustomControls mLayout;
 	/* Accessible when inside the game by ControlInterface implementations, cached for perf. */
 	private GameView mGameSurface = null;
@@ -72,6 +73,30 @@ public class ControlLayout extends FrameLayout {
 
 	public ControlLayout(Context ctx, AttributeSet attrs) {
 		super(ctx, attrs);
+	}
+
+	/**
+	 * The layout re-applies the visibility gate itself on every grab change. Each control also
+	 * listens on its own, but a control that missed the change (added later, re-created by a
+	 * layout reload, detached before its listener fired) would otherwise keep the state it was
+	 * born with — invisible buttons in gameplay are exactly that.
+	 */
+	@Override
+	protected void onAttachedToWindow() {
+		super.onAttachedToWindow();
+		Platform.addGrabListener(this);
+	}
+
+	@Override
+	protected void onDetachedFromWindow() {
+		super.onDetachedFromWindow();
+		Platform.removeGrabListener(this);
+	}
+
+	@Override
+	public void onGrabState(boolean isGrabbing) {
+		if (mModifiable) return;
+		setControlVisible(mControlVisible);
 	}
 
 
@@ -157,6 +182,15 @@ public class ControlLayout extends FrameLayout {
 			view.setFocusableInTouchMode(false);
 		}
 		addView(view);
+
+		if (!mModifiable) {
+			// Born into a running game: match the grab state the game is in right now instead of
+			// waiting for the next grab change (which never comes while a menu stays open).
+			view.setVisible((LauncherPreferences.isAllScreensForced()
+					|| (view.getProperties().isDisplayInGame() && Platform.isGrabbing())
+					|| (view.getProperties().isDisplayInMenu() && !Platform.isGrabbing()))
+					&& mControlVisible);
+		}
 
 		setModified(true);
 	}

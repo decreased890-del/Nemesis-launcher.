@@ -7,6 +7,9 @@ public class LayoutSanitizer {
 
     // Maybe add more conditions here later?
     private static boolean isValidFormula(String formula) {
+        // A layout may carry a button without a position formula (a hand-edited or converted
+        // file). That button is not displayable, but it must not take the whole HUD down with it.
+        if (formula == null) return false;
         return !formula.contains("Infinity") && !formula.contains("NaN");
     }
 
@@ -23,7 +26,7 @@ public class LayoutSanitizer {
             if(!isSaneData(drawerData.properties)) return false;
             sanitizeList(drawerData.buttonProperties);
             return true;
-        }else throw new RuntimeException("Unknown data entry "+entry.getClass().getName());
+        }else return true; // Unknown entry: leave it alone instead of dropping the whole layout
     }
 
     private static boolean sanitizeList(List<?> controlDataList) {
