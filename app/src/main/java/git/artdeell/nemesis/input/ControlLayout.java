@@ -120,6 +120,9 @@ public class ControlLayout extends FrameLayout implements PlatformGrabListener {
 		boolean sanitizedModified = false;
 		if(controlLayout != null) {
 			sanitizedModified = LayoutSanitizer.sanitizeLayout(controlLayout);
+			// A layout saved by an editor whose visibility flags defaulted to "menu only" hides the
+			// whole HUD as soon as the game grabs the mouse; repair it once, here.
+			if(LayoutSanitizer.repairLegacyVisibility(controlLayout)) sanitizedModified = true;
 		}
 		if(mActionRow == null){
 			mActionRow = new ActionRow(getContext());
