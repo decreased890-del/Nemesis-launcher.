@@ -74,8 +74,9 @@
     </style>
 
     <!-- Framework-attr twin of Nemesis.Switch for views inflated outside appcompat themes
-         (the Rust NativeActivity uses a platform theme). -->
-    <style name="Nemesis.OverlaySwitch" parent="@android:style/Widget.CompoundButton.Switch">
+         (the Rust NativeActivity uses a platform theme). No parent on purpose: the platform
+         Switch carries its own default style, and the framework Widget.* styles are private. -->
+    <style name="Nemesis.OverlaySwitch">
         <item name="android:track">@drawable/ui_toggle_track</item>
         <item name="android:thumb">@drawable/ui_toggle_thumb</item>
         <item name="android:switchMinWidth">30dp</item>
