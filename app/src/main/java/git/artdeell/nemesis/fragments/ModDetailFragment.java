@@ -23,6 +23,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import git.artdeell.nemesis.NemesisApplication;
+import git.artdeell.nemesis.backgrounds.WallpaperTheme;
 import git.artdeell.nemesis.R;
 import git.artdeell.nemesis.Tools;
 import git.artdeell.nemesis.modding.modpacks.ModpackFormat;
@@ -118,6 +119,7 @@ public class ModDetailFragment extends Fragment {
             mDownloadsGroup.setVisibility(View.GONE);
         }
         mDescription.setText(mItem.description == null ? "" : mItem.description);
+        WallpaperTheme.applyToViewTree(view, WallpaperTheme.current(requireContext()));
         TextView heading = view.findViewById(R.id.mod_detail_heading);
         heading.setText(getString(R.string.ui_mod_detail_explore, mItem.title));
         // The install button says what it does now that it opens the version list
@@ -145,7 +147,6 @@ public class ModDetailFragment extends Fragment {
         selectTab(0);
 
         mInstall.setEnabled(false);
-        // The install button lets the user choose the version first
         mInstall.setOnClickListener(v -> openVersionPicker());
 
         NemesisApplication.sExecutorService.execute(() -> {
@@ -222,7 +223,7 @@ public class ModDetailFragment extends Fragment {
         if (mGalleryRow.getChildCount() == 0) mGalleryScroll.setVisibility(View.GONE);
     }
 
-    /** Opens the version picker, where a single tap installs the chosen version. */
+    /** Opens the version picker; tapping a version leads to the install target picker for mods. */
     private void openVersionPicker() {
         if (!ProgressLayout.ensureNoOngoingTasks(requireContext())) return;
         ModpackVersionsFragment.open(requireActivity(), mItem, mDetail);

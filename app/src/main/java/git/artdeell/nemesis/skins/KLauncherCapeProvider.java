@@ -27,12 +27,13 @@ public class KLauncherCapeProvider implements SkinProvider {
      * the closing bracket of the link.
      */
     private static final Pattern CARD = Pattern.compile(
-            "href=\"(?:https?://klauncher\\.gg)?/en/capes/(\\d+)\"[^>]*>"
-                    + "(?:(?!</a>).)*?<img[^>]*?src=\"([^\"]*?/([0-9a-f]{32})\\.png)\"",
+            "href=\"(?:https?://klauncher\\.gg)?(?:/en)?/capes/(\\d+)[^\"]*\"[^>]*>"
+                    + "(?:(?!</a>).)*?<img[^>]*?(?:data-src|src)=\"([^\"]+?)\"",
             Pattern.DOTALL);
+    private static final Pattern HASH_IN_URL = Pattern.compile("/([0-9a-f]{32})\\.(?:png|webp)", Pattern.CASE_INSENSITIVE);
     /** The rarity badge of a card, when the page renders one */
     private static final Pattern RARITY = Pattern.compile(
-            "href=\"(?:https?://klauncher\\.gg)?/en/capes/(\\d+)\"[^>]*title=\"([^\"]+)\"");
+            "href=\"(?:https?://klauncher\\.gg)?(?:/en)?/capes/(\\d+)[^\"]*\"[^>]*title=\"([^\"]+)\"");
     /** The caption under a card: "#39235" plus the rarity of the cape */
     private static final Pattern CAPTION = Pattern.compile(
             "aria-label=\"Open cape #(\\d+)\"[^>]*>(.*?)</a>", Pattern.DOTALL);
@@ -59,17 +60,14 @@ public class KLauncherCapeProvider implements SkinProvider {
                 }
             }
             String body = SkinHttp.getString(url);
-            if (body != null && body.contains("/en/capes/")) {
+            if (body != null && body.contains("/capes/")) {
                 html = body;
                 writeCache(cache, body);
             }
         }
         if (html == null) html = readCache(cache);
         if (html == null) throw new IOException("klauncher.gg did not answer");
-        List<SkinItem> items = parse(html);
-        // Keep listing latency independent of large cape texture downloads. The actual sheet is
-        // loaded only when a cape is selected for preview/apply.
-        return items;
+        return parse(html, mCategory);
     }
 
     /** Strips the tags of a caption and keeps its text. */
@@ -115,6 +113,10 @@ public class KLauncherCapeProvider implements SkinProvider {
      * capes stacked one under another.
      */
     public static List<SkinItem> parse(String html) {
+        return parse(html, CATEGORY_ANIMATED);
+    }
+
+    public static List<SkinItem> parse(String html, int category) {
         Map<String, String> rarity = new LinkedHashMap<>();
         Matcher rarityMatcher = RARITY.matcher(html);
         while (rarityMatcher.find()) {
@@ -133,15 +135,36 @@ public class KLauncherCapeProvider implements SkinProvider {
         while (matcher.find()) {
             String id = matcher.group(1);
             if (seen.containsKey(id)) continue;
+            String rawImg = matcher.group(2);
+            if (rawImg == null || rawImg.isEmpty()) continue;
+            if (rawImg.startsWith("//")) rawImg = "https:" + rawImg;
+            else if (rawImg.startsWith("/")) rawImg = BASE + rawImg;
+
+            String hash = null;
+            Matcher hm = HASH_IN_URL.matcher(rawImg);
+            if (hm.find()) hash = hm.group(1);
+
+            String[] textures;
+            String previewUrl;
+            if (hash != null) {
+                String animFlat = STORAGE + "/anim_flat/" + hash + ".png";
+                String flat = STORAGE + "/flat/" + hash + ".png";
+                String plain = STORAGE + "/" + hash + ".png";
+                if (category == CATEGORY_ANIMATED) {
+                    previewUrl = animFlat;
+                    textures = new String[]{animFlat, flat, rawImg, plain};
+                } else {
+                    // HD / static capes: prefer flat or matched src first, then plain/anim_flat
+                    previewUrl = rawImg;
+                    textures = new String[]{flat, rawImg, plain, animFlat};
+                }
+            } else {
+                previewUrl = rawImg;
+                textures = new String[]{rawImg};
+            }
             seen.put(id, true);
-            String hash = matcher.group(3);
-            // anim_flat holds the real sheet: 256x1792, i.e. 14 frames of an animated cape.
-            // The plain path next to it is a 200x320 website thumbnail, not a usable cape texture.
-            String texture = STORAGE + "/anim_flat/" + hash + ".png";
-            String plain = STORAGE + "/" + hash + ".png";
-            SkinItem item = new SkinItem(id, "#" + id, texture, BASE + "/en/capes/" + id, true,
-                    SkinItem.SOURCE_KLAUNCHER,
-                    new String[]{texture, plain});
+            SkinItem item = new SkinItem(id, "#" + id, previewUrl, BASE + "/en/capes/" + id, true,
+                    SkinItem.SOURCE_KLAUNCHER, textures);
             String meta = rarity.get(id);
             if (meta == null) meta = captions.get(id);
             item.meta = meta;

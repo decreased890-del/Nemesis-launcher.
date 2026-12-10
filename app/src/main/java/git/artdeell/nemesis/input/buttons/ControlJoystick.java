@@ -13,7 +13,10 @@ import static git.artdeell.nemesis.game.platform.Platform.PLATFORM;
 
 import android.annotation.SuppressLint;
 import android.view.KeyEvent;
+import android.view.MotionEvent;
 import android.view.View;
+
+import git.artdeell.nemesis.game.GameActivity;
 
 import git.artdeell.nemesis.Tools;
 import git.artdeell.nemesis.input.ControlData;
@@ -31,10 +34,10 @@ public class ControlJoystick extends JoystickView implements ControlInterface {
     public final static int DIRECTION_FORWARD_LOCK = 8;
     // Directions keycode
     private final int[] mDirectionForwardLock = new int[]{KeyEvent.KEYCODE_CTRL_LEFT};
-    private final int[] mDirectionForward = new int[]{KeyEvent.KEYCODE_W};
-    private final int[] mDirectionRight = new int[]{KeyEvent.KEYCODE_D};
-    private final int[] mDirectionBackward = new int[]{KeyEvent.KEYCODE_S};
-    private final int[] mDirectionLeft = new int[]{KeyEvent.KEYCODE_A};
+    private int[] mDirectionForward = new int[]{KeyEvent.KEYCODE_W};
+    private int[] mDirectionRight = new int[]{KeyEvent.KEYCODE_D};
+    private int[] mDirectionBackward = new int[]{KeyEvent.KEYCODE_S};
+    private int[] mDirectionLeft = new int[]{KeyEvent.KEYCODE_A};
     private ControlJoystickData mControlData;
     private int mLastDirectionInt = GamepadJoystick.DIRECTION_NONE;
     private int mCurrentDirectionInt = GamepadJoystick.DIRECTION_NONE;
@@ -43,15 +46,84 @@ public class ControlJoystick extends JoystickView implements ControlInterface {
         init(data, parent);
     }
 
-    private static void sendInput(int[] keys, boolean isDown) {
+    private static int[] directionKeys(int code) {
+        // 0 == KEYCODE_UNKNOWN: no key bound for this direction
+        return code != KeyEvent.KEYCODE_UNKNOWN ? new int[]{code} : new int[0];
+    }
+
+    private void sendInput(int[] keys, boolean isDown) {
         for (int key : keys) {
+            if (key < KeyEvent.KEYCODE_UNKNOWN) { // Special button (negative)
+                sendSpecialKey(key, isDown);
+                continue;
+            }
+            CallbackBridge.setModifiers(key, isDown);
             int modifiers = CallbackBridge.getCurrentMods();
             PLATFORM.sendKeyEvent(key, isDown, modifiers);
         }
     }
 
+    // Mirror of ControlButton's special-button dispatch so joystick directions bound to
+    // special buttons (e.g. ZL launcher events) behave exactly like buttons in-game.
+    private void sendSpecialKey(int keycode, boolean isDown) {
+        switch (keycode) {
+            case ControlData.SPECIALBTN_KEYBOARD:
+                if (isDown) GameActivity.switchKeyboardState(false);
+                break;
+            case ControlData.SPECIALBTN_KEYBOARDPAN:
+                if (isDown) GameActivity.switchKeyboardState(true);
+                break;
+            case ControlData.SPECIALBTN_TOGGLECTRL:
+                if (isDown) getControlLayoutParent().toggleControlVisible();
+                break;
+            case ControlData.SPECIALBTN_VIRTUALMOUSE:
+                if (isDown) GameActivity.toggleMouse(getContext());
+                break;
+            case ControlData.SPECIALBTN_MOUSEPRI:
+                CallbackBridge.sendMouseButton(MotionEvent.BUTTON_PRIMARY, isDown);
+                break;
+            case ControlData.SPECIALBTN_MOUSEMID:
+                CallbackBridge.sendMouseButton(MotionEvent.BUTTON_TERTIARY, isDown);
+                break;
+            case ControlData.SPECIALBTN_MOUSESEC:
+                CallbackBridge.sendMouseButton(MotionEvent.BUTTON_SECONDARY, isDown);
+                break;
+            case ControlData.SPECIALBTN_SCROLLDOWN:
+                if (!isDown) CallbackBridge.sendScroll(0, 1d);
+                break;
+            case ControlData.SPECIALBTN_SCROLLUP:
+                if (!isDown) CallbackBridge.sendScroll(0, -1d);
+                break;
+            case ControlData.SPECIALBTN_MENU:
+                getControlLayoutParent().notifyAppMenu();
+                break;
+            default:
+                break;
+        }
+    }
+
     private void init(ControlJoystickData data, ControlLayout layout) {
         mControlData = data;
+        // Imported (FCL/ZL) layouts carry the joystick direction keycodes in the inherited
+        // keycodes array: [forward (north), backward (south), left (west), right (east)].
+        // Native editor joysticks leave the array all-zero, so fall back to WASD for those.
+        // If at least one direction is mapped, unmapped directions are left dead on purpose.
+        int[] k = data.keycodes;
+        if (k != null) {
+            int[] resolved = new int[4];
+            int mapped = 0;
+            for (int i = 0; i < 4; i++) {
+                // KEYCODE_UNKNOWN (0) means "no key bound for this direction"
+                resolved[i] = i < k.length && k[i] != KeyEvent.KEYCODE_UNKNOWN ? k[i] : 0;
+                if (resolved[i] != 0) mapped++;
+            }
+            if (mapped > 0) {
+                mDirectionForward = directionKeys(resolved[0]);
+                mDirectionBackward = directionKeys(resolved[1]);
+                mDirectionLeft = directionKeys(resolved[2]);
+                mDirectionRight = directionKeys(resolved[3]);
+            }
+        }
         setProperties(preProcessProperties(data, layout));
         setDeadzone(35);
         setFixedCenter(data.absolute);

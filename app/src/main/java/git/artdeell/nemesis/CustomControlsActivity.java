@@ -9,6 +9,7 @@ import android.provider.DocumentsContract;
 import android.view.ViewGroup;
 import android.view.Window;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import androidx.activity.result.ActivityResultLauncher;
 
@@ -136,10 +137,54 @@ public class CustomControlsActivity extends BaseActivity implements EditorExitab
 			try {
 				mControlLayout.loadLayout(LauncherPreferences.PREF_DEFAULTCTRL_PATH);
 			} catch (IOException | JsonSyntaxException e) {
-				Tools.showError(this, e);
+				// A configured default that cannot load (e.g. a truncated import) would otherwise
+				// fail identically on every single open. Fall back to the built-in layout and only
+				// clear the preference; the broken file is left untouched for the user to inspect.
+				// A configured default that is a Rust Edition touch profile can never load as a
+				// Java layout: import it as the active Rust touch profile instead of discarding it.
+				String configured = LauncherPreferences.PREF_DEFAULTCTRL_PATH;
+				boolean rustTouchImported = false;
+				if (configured != null && !configured.equals(Tools.CTRLDEF_FILE)) {
+					java.io.File configuredFile = new java.io.File(configured);
+					if (git.artdeell.nemesis.input.ExternalLayoutConverter.isRustTouchProfile(configuredFile)) {
+						rustTouchImported = git.artdeell.nemesis.rust.JavaControlsConverter
+								.writeRustTouchProfile(getApplicationContext(), configuredFile) > 0;
+					}
+				}
+				if (recoverBrokenDefault()) {
+					try {
+						mControlLayout.loadLayout(Tools.CTRLDEF_FILE);
+					} catch (IOException | JsonSyntaxException ignored) {
+						// the built-in default failing is not recoverable here
+					}
+					// The configured default could not be loaded, so it was reset to the built-in
+					// layout. This is a one-time, non-fatal notice: show a toast instead of blocking
+					// the editor behind an error dialog.
+					String message = e.getMessage();
+					Toast.makeText(this,
+							rustTouchImported ? getString(R.string.import_rust_touch_reset)
+									: (message != null ? message : getString(R.string.customctrl_default_unreadable)),
+							Toast.LENGTH_LONG).show();
+				} else {
+					// Not recoverable (e.g. the built-in default itself failed to load).
+					Tools.showError(this, e);
+				}
 			}
 			updateTitle();
 		});
+	}
+
+	/** Clears a configured default-layout preference whose file cannot be loaded. */
+	private boolean recoverBrokenDefault() {
+		String configured = LauncherPreferences.PREF_DEFAULTCTRL_PATH;
+		String stored = LauncherPreferences.DEFAULT_PREF.getString("defaultCtrl", null);
+		if (stored == null || configured == null || configured.equals(Tools.CTRLDEF_FILE)) {
+			return false;
+		}
+		LauncherPreferences.DEFAULT_PREF.edit().remove("defaultCtrl").apply();
+		LauncherPreferences.PREF_DEFAULTCTRL_PATH = Tools.CTRLDEF_FILE;
+		LauncherPreferences.loadPreferences(this);
+		return true;
 	}
 
 	public void startCropping(CropperUtils.CropperReceiver cropperReceiver) {

@@ -194,16 +194,34 @@
             android:orientation="vertical"
             android:visibility="gone" />
 
-        <androidx.appcompat.widget.AppCompatButton
-            android:id="@+id/progress_cancel"
-            style="@style/Nemesis.Ui.Button.Outline"
+        <LinearLayout
             android:layout_width="wrap_content"
-            android:layout_height="24dp"
+            android:layout_height="wrap_content"
             android:layout_marginTop="10dp"
-            android:paddingStart="18dp"
-            android:paddingEnd="18dp"
-            android:text="@string/ui_progress_cancel"
-            android:textSize="9.5sp" />
+            android:gravity="center"
+            android:orientation="horizontal">
+
+            <androidx.appcompat.widget.AppCompatButton
+                android:id="@+id/progress_cancel"
+                style="@style/Nemesis.Ui.Button.Outline"
+                android:layout_width="wrap_content"
+                android:layout_height="24dp"
+                android:layout_marginEnd="8dp"
+                android:paddingStart="18dp"
+                android:paddingEnd="18dp"
+                android:text="@string/ui_progress_cancel"
+                android:textSize="9.5sp" />
+
+            <androidx.appcompat.widget.AppCompatButton
+                android:id="@+id/progress_hide"
+                style="@style/Nemesis.Ui.Button.Outline"
+                android:layout_width="wrap_content"
+                android:layout_height="24dp"
+                android:paddingStart="18dp"
+                android:paddingEnd="18dp"
+                android:text="@string/ui_progress_hide"
+                android:textSize="9.5sp" />
+        </LinearLayout>
     </LinearLayout>
 
     <TextView

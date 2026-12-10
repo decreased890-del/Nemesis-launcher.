@@ -210,7 +210,7 @@ public class JavaRunner {
         }
     }
 
-    private static boolean preprocessUserArgs(List<String> args) {
+    private static boolean preprocessUserArgs(List<String> args, int javaVersion) {
         ListIterator<String> iterator = args.listIterator();
         boolean hasJavaAgent = false;
         while(iterator.hasNext()) {
@@ -229,6 +229,11 @@ public class JavaRunner {
                     iterator.remove();
                     String argValue = iterator.next();
                     iterator.remove();
+                    if(javaVersion < 9) {
+                        // Java 8 doesn't know the modular flags at all. Passing one kills
+                        // the VM with JNI_EINVAL ("Bad arguments"), so strip them.
+                        break;
+                    }
                     iterator.add(arg+"="+argValue);
                     break;
                 case "-d32":
@@ -246,11 +251,29 @@ public class JavaRunner {
                     iterator.remove();
                     break;
                 default:
+                    if(javaVersion < 9 && isModularFlag(arg)) {
+                        // Java 8 doesn't know the modular flags at all, in either the
+                        // space-separated or the equals-separated form. Passing one kills
+                        // the VM with JNI_EINVAL ("Bad arguments"), so strip them.
+                        iterator.remove();
+                        break;
+                    }
                     if(arg.startsWith("-Xms") || arg.startsWith("-Xmx") || arg.startsWith("-XX:ActiveProcessorCount")) iterator.remove();
                     if(!hasJavaAgent && arg.startsWith("-javaagent:")) hasJavaAgent = true;
             }
         }
         return hasJavaAgent;
+    }
+
+    private static boolean isModularFlag(String arg) {
+        return arg.startsWith("--add-reads=")
+                || arg.startsWith("--add-exports=")
+                || arg.startsWith("--add-opens=")
+                || arg.startsWith("--add-modules=")
+                || arg.startsWith("--limit-modules=")
+                || arg.startsWith("--module-path=")
+                || arg.startsWith("--patch-module=")
+                || arg.startsWith("--upgrade-module-path=");
     }
 
     private static void addx86SignalWorkaround(List<String> args) {
@@ -278,7 +301,7 @@ public class JavaRunner {
             throw new VMLoadException("Unable to find the Java VM", 0, -1);
         }
 
-        boolean hasJavaAgent = preprocessUserArgs(vmArgs);
+        boolean hasJavaAgent = preprocessUserArgs(vmArgs, runtime.javaVersion);
         List<String> runtimeArgs = new ArrayList<>();
         if(getCacioJavaArgs(runtimeArgs,runtime.javaVersion == 8)) hasJavaAgent = true;
         runtimeArgs.addAll(getJavaArgs(runtimeHomeDir.getAbsolutePath(), vmArgs));
@@ -303,6 +326,7 @@ public class JavaRunner {
         // Since this function never returns, under normal circumstances these strings will never be
         // freed. Move them to manually-managed memory and invalidate references here to reduce memory
         // footprint
+        Logger.appendToLog("JVM arguments: " + String.join(" ", runtimeArgs));
         long javaArgsL = nativeTransferArguments(runtimeArgs.toArray(new String[0]));
         runtimeArgs.clear();
 

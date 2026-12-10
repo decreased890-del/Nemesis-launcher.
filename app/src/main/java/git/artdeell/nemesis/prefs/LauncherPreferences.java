@@ -35,6 +35,16 @@ public class LauncherPreferences {
 	public static float PREF_MOUSESCALE = 1f;
 	public static int PREF_LONGPRESS_TRIGGER = 300;
 	public static String PREF_DEFAULTCTRL_PATH = Tools.CTRLDEF_FILE;
+
+	/** In-game overlay: force the touch controls to be visible on every game screen
+	 *  (title, menus, pause and world), ignoring the per-button displayInGame/displayInMenu gates. */
+	public static boolean isAllScreensForced() {
+		try {
+			return DEFAULT_PREF != null && DEFAULT_PREF.getBoolean("overlayAllScreens", false);
+		} catch (Throwable t) {
+			return false;
+		}
+	}
 	public static String PREF_CUSTOM_JAVA_ARGS;
     public static boolean PREF_FORCE_ENGLISH = false;
     public static final String PREF_VERSION_REPOS = "https://piston-meta.mojang.com/mc/game/version_manifest_v2.json";

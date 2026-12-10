@@ -5,6 +5,7 @@ import org.json.JSONObject;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.net.URL;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -49,8 +50,14 @@ public class WallsflowProvider {
         // The site sits behind a bot challenge that some networks do not pass, so the bundled
         // catalog is the floor: the library is never empty, only older than the live page.
         List<Wallpaper> items = new ArrayList<>(getCatalog());
-        String url = TAGS;
-        if (page > 1) url += "?page=" + page;
+        String trimmedQuery = query == null ? "" : query.trim();
+        String url;
+        if (!trimmedQuery.isEmpty()) {
+            String encoded = java.net.URLEncoder.encode(trimmedQuery, "UTF-8");
+            url = BASE + "/search/?q=" + encoded + (page > 1 ? "&page=" + page : "");
+        } else {
+            url = TAGS + (page > 1 ? "?page=" + page : "");
+        }
         String html = null;
         try {
             html = getHtml(url);
@@ -58,23 +65,29 @@ public class WallsflowProvider {
         } catch (IOException ignored) {
             // offline or throttled: the bundled catalog is used
         }
+        if (html == null && !trimmedQuery.isEmpty()) {
+            try {
+                String tagUrl = TAGS + (page > 1 ? "?page=" + page : "");
+                String tagHtml = getHtml(tagUrl);
+                if (tagHtml != null && isWallpaperPage(tagHtml)) html = tagHtml;
+            } catch (IOException ignored) {}
+        }
         if (html != null) {
             List<Wallpaper> parsed = parse(html);
             if (!parsed.isEmpty()) items = parsed;
         }
-        if (query != null && !query.trim().isEmpty()) {
-            String needle = query.trim().toLowerCase();
+        if (!trimmedQuery.isEmpty()) {
+            String needle = trimmedQuery.toLowerCase();
             List<Wallpaper> filtered = new ArrayList<>();
             for (Wallpaper wallpaper : items) {
                 if (wallpaper.title != null && wallpaper.title.toLowerCase().contains(needle)) {
                     filtered.add(wallpaper);
                 }
             }
-            items = filtered;
+            if (!filtered.isEmpty() || html == null) items = filtered;
         }
-        if (page > 1) {
-            // The bundled catalog has no pages of its own: only the first page is served from it.
-            if (html == null) return new ArrayList<>();
+        if (page > 1 && html == null) {
+            return new ArrayList<>();
         }
         if (items.isEmpty() && html == null) throw new IOException("wallsflow.com is not reachable");
         return items;
@@ -108,11 +121,13 @@ public class WallsflowProvider {
                 String cloud = "https://cloud.wallsflow.com/posts/" + month + "/";
                 String still = cloud + hash + "_" + file + ".webp";
                 String thumb = cloud + "thumbs/" + hash + "_" + file + ".webp";
+                String videoUrl = entry.optString("videoUrl", "").trim();
+                if (videoUrl.isEmpty()) continue;
                 Wallpaper wallpaper = new Wallpaper(entry.optString("id"), entry.optString("title"),
                         thumb, still, null,
                         BASE + "/live-wallpapers/" + entry.optString("category") + "/"
                                 + entry.optString("id") + "-" + entry.optString("slug") + ".html");
-                wallpaper.videoUrl = entry.optString("videoUrl", null);
+                wallpaper.videoUrl = videoUrl;
                 items.add(wallpaper);
             }
         } catch (Exception e) {

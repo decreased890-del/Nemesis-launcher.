@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Video settings. -->
+<!-- Nemesis settings (Video tab): Sodium-style search + Apply/Done footer. -->
 <com.kdt.DefocusableScrollView
     xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
@@ -19,18 +19,87 @@
             android:paddingStart="12dp"
             android:paddingTop="10dp"
             android:paddingEnd="12dp"
-            android:paddingBottom="6dp">
+            android:paddingBottom="6dp"
+            android:tag="dark_box">
 
             <TextView
                 style="@style/Nemesis.Ui.SectionLabel"
-                android:layout_marginBottom="4dp"
+                android:layout_marginBottom="6dp"
                 android:text="@string/ui_settings_video_title" />
+
+            <EditText
+                android:id="@+id/video_search"
+                android:layout_width="match_parent"
+                android:layout_height="38dp"
+                android:layout_marginBottom="4dp"
+                android:background="@drawable/bg_search"
+                android:hint="@string/ui_video_search_hint"
+                android:imeOptions="actionSearch"
+                android:inputType="text|textNoSuggestions"
+                android:maxLines="1"
+                android:paddingStart="14dp"
+                android:paddingEnd="14dp"
+                android:singleLine="true"
+                android:textColor="@color/primary_text"
+                android:textColorHint="@color/hint_text"
+                android:textSize="12sp" />
 
             <LinearLayout
                 android:id="@+id/settings_video_rows"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="4dp"
+            android:paddingTop="8dp"
+            android:paddingEnd="4dp"
+            android:paddingBottom="4dp">
+
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="@string/ui_video_apply_caption"
+                android:textColor="@color/hint_text"
+                android:textSize="9.5sp" />
+
+            <TextView
+                android:id="@+id/video_apply"
+                android:layout_width="wrap_content"
+                android:layout_height="34dp"
+                android:background="@drawable/bg_pill_outline"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center"
+                android:minWidth="88dp"
+                android:paddingStart="16dp"
+                android:paddingEnd="16dp"
+                android:text="@string/generic_apply"
+                android:textColor="#FFFFFFFF"
+                android:textSize="12sp" />
+
+            <TextView
+                android:id="@+id/video_done"
+                android:layout_width="wrap_content"
+                android:layout_height="34dp"
+                android:layout_marginStart="8dp"
+                android:background="@drawable/bg_cta_amber"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center"
+                android:minWidth="88dp"
+                android:paddingStart="16dp"
+                android:paddingEnd="16dp"
+                android:text="@string/generic_done"
+                android:fontFamily="@font/inter_semibold"
+                android:textColor="#1A1205"
+                android:textSize="12sp" />
         </LinearLayout>
     </LinearLayout>
 </com.kdt.DefocusableScrollView>

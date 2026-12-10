@@ -21,6 +21,7 @@ import java.util.List;
 
 import git.artdeell.nemesis.R;
 import git.artdeell.nemesis.Tools;
+import git.artdeell.nemesis.backgrounds.WallpaperTheme;
 import git.artdeell.nemesis.instances.DisplayInstance;
 import git.artdeell.nemesis.instances.InstanceIconProvider;
 import git.artdeell.nemesis.instances.InstanceMeta;
@@ -52,6 +53,7 @@ public class InstanceListFragment extends Fragment {
                         ProfileTypeSelectFragment.TAG, null));
         view.findViewById(R.id.instance_list_close).setOnClickListener(
                 v -> Tools.backToMainMenu(requireActivity()));
+        WallpaperTheme.applyToViewTree(view, WallpaperTheme.current(requireContext()));
     }
 
     @Override
@@ -110,6 +112,7 @@ public class InstanceListFragment extends Fragment {
 
         row.setSelected(selected);
         row.findViewById(R.id.instance_card_play).setVisibility(selected ? View.VISIBLE : View.GONE);
+        WallpaperTheme.applyToViewTree(row, WallpaperTheme.current(requireContext()));
         row.setOnClickListener(v -> {
             Instances.setSelectedInstance(instance);
             Tools.backToMainMenu(requireActivity());
@@ -131,8 +134,12 @@ public class InstanceListFragment extends Fragment {
         content.findViewById(R.id.instance_menu_edit).setOnClickListener(v -> {
             window.dismiss();
             Instances.setSelectedInstance(instance);
-            Tools.swapFragment(requireActivity(), InstanceEditorFragment.class,
-                    InstanceEditorFragment.TAG, null);
+            Bundle args = new Bundle();
+            if (instance.getInstanceRoot() != null) {
+                args.putString(InstanceManageFragment.ARG_INSTANCE_ROOT, instance.getInstanceRoot().getName());
+            }
+            Tools.swapFragment(requireActivity(), InstanceManageFragment.class,
+                    InstanceManageFragment.TAG, args);
         });
         content.findViewById(R.id.instance_menu_delete).setOnClickListener(v -> {
             window.dismiss();

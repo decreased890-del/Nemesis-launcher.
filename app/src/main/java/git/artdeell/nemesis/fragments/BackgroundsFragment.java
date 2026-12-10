@@ -1,8 +1,6 @@
 package git.artdeell.nemesis.fragments;
 
-import android.graphics.Bitmap;
-import android.graphics.BitmapFactory;
-import android.net.Uri;
+import android.content.Context;
 import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -22,32 +20,29 @@ import androidx.recyclerview.widget.RecyclerView;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.concurrent.Future;
 
 import git.artdeell.nemesis.NemesisApplication;
 import git.artdeell.nemesis.R;
 import git.artdeell.nemesis.Tools;
 import git.artdeell.nemesis.backgrounds.BackgroundStore;
+import git.artdeell.nemesis.backgrounds.LiveWallpaperCatalog;
 import git.artdeell.nemesis.backgrounds.Wallpaper;
+import git.artdeell.nemesis.backgrounds.WallpaperTheme;
 import git.artdeell.nemesis.backgrounds.WallsflowProvider;
 import git.artdeell.nemesis.modding.modpacks.imagecache.ImageReceiver;
 import git.artdeell.nemesis.modding.modpacks.imagecache.ModIconCache;
 
 /**
- * Backgrounds library: the live wallpapers of wallsflow.com.
- *
- * <p>The grid shows a still of every wallpaper, the preview card shows how it will look behind the
- * launcher, and the download button fetches the full size image and applies it both to the launcher
- * and to the device wallpaper.</p>
+ * Backgrounds library: 4-column grid across Wallsflow, MotionBGs, and MoeWalls.
+ * Tapping any wallpaper card downloads (if needed) and applies it immediately.
  */
 public class BackgroundsFragment extends Fragment {
     public static final String TAG = "BackgroundsFragment";
 
-    /** 176dp image + 2 * 5dp padding + 2 * 4dp margin */
-    private static final int CARD_WIDTH_DP = 194;
-    /** Pages requested when the grid is first opened, so a full screen is filled at once */
+    private static final int GRID_COLUMNS = 4;
     private static final int AUTO_FILL_PAGES = 3;
-    /** Safety valve only: paging really stops when a page comes back empty */
     private static final int MAX_PAGES = 40;
     private static final ModIconCache ICON_CACHE = new ModIconCache();
 
@@ -56,29 +51,18 @@ public class BackgroundsFragment extends Fragment {
     private boolean mLoading;
     private boolean mLastPage;
     private int mRequestToken;
-    private int mSpanCount = 4;
     private String mQuery = "";
     private Future<?> mLoadFuture;
     private Wallpaper mSelected;
     private boolean mDownloading;
-    /** The wallpaper whose file is being downloaded right now, so its card can show progress */
     private Wallpaper mDownloadTarget;
     private int mDownloadPercent;
-    private ImageReceiver mPreviewReceiver;
 
     private EditText mSearch;
     private RecyclerView mList;
     private WallpaperAdapter mAdapter;
     private TextView mStatus;
     private ProgressBar mProgress;
-    private ImageView mPreview;
-    private TextView mPreviewName;
-    private TextView mPreviewMeta;
-    private TextView mDownloadStatus;
-    private ProgressBar mDownloadProgress;
-    private View mDownloadButton;
-    private View mOpenPageButton;
-    private View mLiveBadge;
 
     public BackgroundsFragment() {
         super(R.layout.fragment_backgrounds);
@@ -91,17 +75,9 @@ public class BackgroundsFragment extends Fragment {
         mList = view.findViewById(R.id.backgrounds_list);
         mStatus = view.findViewById(R.id.backgrounds_status);
         mProgress = view.findViewById(R.id.backgrounds_progress);
-        mPreview = view.findViewById(R.id.backgrounds_preview);
-        mPreviewName = view.findViewById(R.id.backgrounds_preview_name);
-        mPreviewMeta = view.findViewById(R.id.backgrounds_preview_meta);
-        mDownloadStatus = view.findViewById(R.id.backgrounds_download_status);
-        mDownloadProgress = view.findViewById(R.id.backgrounds_download_progress);
-        mDownloadButton = view.findViewById(R.id.backgrounds_download);
-        mOpenPageButton = view.findViewById(R.id.backgrounds_open_page);
-        mLiveBadge = view.findViewById(R.id.backgrounds_live_badge);
 
         mAdapter = new WallpaperAdapter();
-        mList.setLayoutManager(new GridLayoutManager(requireContext(), mSpanCount));
+        mList.setLayoutManager(new GridLayoutManager(requireContext(), GRID_COLUMNS));
         mList.setAdapter(mAdapter);
         mList.addOnScrollListener(new RecyclerView.OnScrollListener() {
             @Override
@@ -109,37 +85,17 @@ public class BackgroundsFragment extends Fragment {
                 if (dy > 0 && !recyclerView.canScrollVertically(1)) loadPage(mPage + 1);
             }
         });
-        mList.getViewTreeObserver().addOnGlobalLayoutListener(new android.view.ViewTreeObserver.OnGlobalLayoutListener() {
-            @Override
-            public void onGlobalLayout() {
-                if (!isAdded()) return;
-                int span = Math.max(1, mList.getWidth() / dp(CARD_WIDTH_DP));
-                if (span == mSpanCount) return;
-                mSpanCount = span;
-                mList.setLayoutManager(new GridLayoutManager(requireContext(), mSpanCount));
-            }
-        });
 
         mSearch.setOnEditorActionListener((v, actionId, event) -> {
             mQuery = mSearch.getText().toString();
             reload();
             mSearch.clearFocus();
-            return false;
-        });
-        mDownloadButton.setOnClickListener(v -> download());
-        mOpenPageButton.setOnClickListener(v -> {
-            if (mSelected == null) return;
-            try {
-                startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW,
-                        Uri.parse(mSelected.pageUrl)));
-            } catch (Exception e) {
-                Tools.showErrorRemote(e);
-            }
+            return true;
         });
         view.findViewById(R.id.backgrounds_reset).setOnClickListener(v -> reset());
 
         reload();
-        showCurrentBackground();
+        prependCurrentBackgroundIfMissing();
     }
 
     private boolean containsId(String id) {
@@ -150,56 +106,39 @@ public class BackgroundsFragment extends Fragment {
         return false;
     }
 
-    private int dp(int value) {
-        return (int) (value * getResources().getDisplayMetrics().density + 0.5f);
-    }
-
-    /** Puts the applied background on the preview, so it is obvious what is in use. */
-    private void showCurrentBackground() {
-        File current = BackgroundStore.getCurrent();
+    private void prependCurrentBackgroundIfMissing() {
+        Context context = requireContext();
+        File current = BackgroundStore.getCurrent(context);
         if (current == null) return;
-        // Put the applied background first in the grid, so it is one tap away from being re-applied.
-        Wallpaper applied = appliedWallpaper(current);
-        if (applied != null && !mItems.contains(applied)) {
+        Wallpaper applied = appliedWallpaper(current, context);
+        if (applied != null && !containsId(applied.id)) {
             mItems.add(0, applied);
             mAdapter.notifyDataSetChanged();
         }
-        final String title = BackgroundStore.getCurrentTitle();
-        NemesisApplication.sExecutorService.execute(() -> {
-            Bitmap bitmap = BitmapFactory.decodeFile(current.getAbsolutePath());
-            if (bitmap == null) return;
-            Tools.runOnUiThread(() -> {
-                if (!isAdded() || mSelected != null) {
-                    bitmap.recycle();
-                    return;
-                }
-                mPreview.setImageBitmap(bitmap);
-                mPreviewName.setText(title == null ? getString(R.string.backgrounds_current) : title);
-                mPreviewMeta.setVisibility(View.GONE);
-            });
-        });
     }
 
-    /** @return the wallpaper of the library that produced the applied file, or null */
-    private Wallpaper appliedWallpaper(File file) {
-        String id = file.getName().replaceAll("\\.[^.]+$", "");
+    @Nullable
+    private Wallpaper appliedWallpaper(File file, Context context) {
+        String sourceId = BackgroundStore.getCurrentSourceId(context);
+        String id = sourceId != null ? sourceId : file.getName().replaceAll("\\.[^.]+$", "");
         for (Wallpaper wallpaper : WallsflowProvider.getCatalog()) {
-            if (wallpaper.id.equals(id)) return wallpaper;
+            if (wallpaper.id.equals(id) || BackgroundStore.sanitize(wallpaper.id).equals(id)) return wallpaper;
         }
         for (Wallpaper wallpaper : mItems) {
-            if (wallpaper.id.equals(id)) return wallpaper;
+            if (wallpaper.id.equals(id) || BackgroundStore.sanitize(wallpaper.id).equals(id)) return wallpaper;
         }
         return null;
     }
 
     private void reset() {
+        WallpaperTheme.clear(requireContext());
         BackgroundStore.setCurrent(requireContext(), null, null, null);
-        mPreview.setImageResource(R.drawable.bg_home_hero);
-        mPreviewName.setText(R.string.backgrounds_select_hint);
-        mPreviewMeta.setVisibility(View.GONE);
-        select(null);
+        mSelected = null;
         toast(getString(R.string.backgrounds_reset_toast));
         mAdapter.notifyDataSetChanged();
+        if (getView() != null) {
+            WallpaperTheme.applyToViewTree(getView(), WallpaperTheme.current(requireContext()));
+        }
     }
 
     private void reload() {
@@ -211,11 +150,10 @@ public class BackgroundsFragment extends Fragment {
         mPage = 0;
         mItems.clear();
         mAdapter.notifyDataSetChanged();
-        select(null);
+        mProgress.setVisibility(View.VISIBLE);
         loadUntilFilled(1);
     }
 
-    /** Fills the first screen; a page of the site is smaller than the grid of a tablet. */
     private void loadUntilFilled(int page) {
         final int token = mRequestToken;
         mLoadFuture = NemesisApplication.sExecutorService.submit(() -> {
@@ -262,7 +200,7 @@ public class BackgroundsFragment extends Fragment {
 
     private List<Wallpaper> fetch(int page) {
         try {
-            return new WallsflowProvider().load(page, mQuery);
+            return LiveWallpaperCatalog.loadAll(page, mQuery);
         } catch (Exception e) {
             e.printStackTrace();
             return null;
@@ -283,7 +221,6 @@ public class BackgroundsFragment extends Fragment {
                     mLastPage = true;
                     return;
                 }
-                // A page may repeat cards that are already in the grid; only new ones are added.
                 int before = mItems.size();
                 for (Wallpaper wallpaper : loaded) {
                     if (!containsId(wallpaper.id)) mItems.add(wallpaper);
@@ -304,116 +241,75 @@ public class BackgroundsFragment extends Fragment {
         mStatus.setVisibility(View.VISIBLE);
     }
 
-    private void select(Wallpaper wallpaper) {
+    private void tapWallpaper(@NonNull Wallpaper wallpaper) {
+        Wallpaper previous = mSelected;
         mSelected = wallpaper;
-        mAdapter.notifyDataSetChanged();
-        if (mPreviewReceiver != null) {
-            ICON_CACHE.cancelImage(mPreviewReceiver);
-            mPreviewReceiver = null;
-        }
-        mDownloadProgress.setVisibility(View.GONE);
-        mDownloadStatus.setVisibility(View.GONE);
-        if (wallpaper == null) {
-            mDownloadButton.setEnabled(false);
-            mOpenPageButton.setVisibility(View.GONE);
-            mLiveBadge.setVisibility(View.GONE);
+        notifyItemUpdated(previous);
+        notifyItemUpdated(wallpaper);
+
+        File local = BackgroundStore.findDownloadedFile(requireContext(), wallpaper.id);
+        if (local != null) {
+            applyLocalFile(wallpaper, local);
             return;
         }
-        mPreviewName.setText(wallpaper.title == null ? wallpaper.id : wallpaper.title);
-        mOpenPageButton.setVisibility(View.VISIBLE);
-        // Say live as soon as it is known; loadDetails confirms it for the cards that need a page.
-        mLiveBadge.setVisibility(wallpaper.videoUrl != null ? View.VISIBLE : View.GONE);
-        updateMeta(wallpaper);
-        mPreview.setImageDrawable(null);
-        if (wallpaper.stillUrl != null) {
-            mPreviewReceiver = bitmap -> {
-                mPreviewReceiver = null;
-                if (bitmap != null && mSelected == wallpaper) mPreview.setImageBitmap(bitmap);
-            };
-            ICON_CACHE.getImage(mPreviewReceiver, "wall_preview_" + wallpaper.id, wallpaper.stillUrl);
-        }
-        // The button waits for the details of the wallpaper: the download is only offered once the
-        // file size and the resolution are known.
-        mDownloadButton.setEnabled(false);
-        loadDetails(wallpaper);
-    }
+        if (mDownloading) return;
 
-    private void updateMeta(Wallpaper wallpaper) {
-        if (wallpaper.resolution == null && wallpaper.fileSize == null) {
-            mPreviewMeta.setVisibility(View.GONE);
-            return;
-        }
-        String resolution = wallpaper.resolution == null ? "" : wallpaper.resolution;
-        String size = wallpaper.fileSize == null ? "" : wallpaper.fileSize;
-        String text;
-        if (!resolution.isEmpty() && !size.isEmpty()) text = getString(R.string.backgrounds_meta, resolution, size);
-        else text = resolution + size;
-        mPreviewMeta.setText(text);
-        mPreviewMeta.setVisibility(View.VISIBLE);
-    }
+        mDownloadTarget = wallpaper;
+        mDownloadPercent = 0;
+        notifyItemUpdated(wallpaper);
 
-    /** Reads resolution, publisher and file size of the selected wallpaper. */
-    private void loadDetails(Wallpaper wallpaper) {
-        mDownloadStatus.setText(R.string.backgrounds_detail_hint);
-        mDownloadStatus.setVisibility(View.VISIBLE);
         NemesisApplication.sExecutorService.execute(() -> {
             try {
-                if (wallpaper.videoUrl == null) WallsflowProvider.enrich(wallpaper);
+                if (wallpaper.videoUrl == null || wallpaper.videoUrl.trim().isEmpty()) {
+                    LiveWallpaperCatalog.enrich(wallpaper);
+                }
             } catch (Exception e) {
                 e.printStackTrace();
             }
             Tools.runOnUiThread(() -> {
-                if (!isAdded() || mSelected != wallpaper) return;
-                updateMeta(wallpaper);
-                TextView badge = mLiveBadge.findViewById(R.id.backgrounds_live_badge_text);
-                boolean live = wallpaper.videoUrl != null;
-                badge.setText(live ? R.string.backgrounds_live : R.string.backgrounds_still);
-                mLiveBadge.setVisibility(View.VISIBLE);
-                mDownloadButton.setEnabled(live);
-                if (live) {
-                    mDownloadStatus.setVisibility(View.GONE);
-                } else {
-                    mDownloadStatus.setText(R.string.backgrounds_not_animated);
-                    mDownloadStatus.setVisibility(View.VISIBLE);
-                }
+                if (!isAdded()) return;
+                applyOrDownload(wallpaper);
             });
         });
     }
 
-    private void download() {
-        final Wallpaper wallpaper = mSelected;
-        if (wallpaper == null || mDownloading) return;
-// Only animated videos may be applied from this live-wallpaper library. A still preview
-        // can look like a wallpaper, but it is not a playable animation and must never be applied.
-        if (wallpaper.videoUrl == null) {
-            mDownloadStatus.setText(R.string.backgrounds_not_animated);
-            mDownloadStatus.setVisibility(View.VISIBLE);
+    private void applyLocalFile(Wallpaper wallpaper, File local) {
+        if (!isAdded()) return;
+        BackgroundStore.apply(requireContext().getApplicationContext(), local, wallpaper.title, wallpaper.id);
+        mAdapter.notifyDataSetChanged();
+        toast(getString(R.string.backgrounds_applied));
+        WallpaperTheme.applyToViewTree(getView(), WallpaperTheme.current(requireContext()));
+    }
+
+    private void applyOrDownload(Wallpaper wallpaper) {
+        if (wallpaper == null || !isAdded()) return;
+        File existing = BackgroundStore.findDownloadedFile(requireContext(), wallpaper.id);
+        if (existing != null) {
+            applyLocalFile(wallpaper, existing);
             return;
         }
-        String url = wallpaper.videoUrl;
-        final String extension = videoExtension(url);
-        if (url == null) {
+        String url = (wallpaper.videoUrl != null && !wallpaper.videoUrl.trim().isEmpty())
+                ? wallpaper.videoUrl
+                : wallpaper.stillUrl;
+        if (url == null || url.trim().isEmpty()) {
+            mDownloading = false;
+            mDownloadTarget = null;
+            notifyItemUpdated(wallpaper);
             toast(getString(R.string.backgrounds_download_failed));
             return;
         }
+        final String extension = mediaExtension(url);
         mDownloading = true;
         mDownloadTarget = wallpaper;
         mDownloadPercent = 0;
-        mAdapter.notifyDataSetChanged();
-        mDownloadButton.setEnabled(false);
-        mDownloadStatus.setVisibility(View.VISIBLE);
-        mDownloadStatus.setText(R.string.backgrounds_downloading);
-        mDownloadProgress.setProgress(0);
-        mDownloadProgress.setVisibility(View.VISIBLE);
+        notifyItemUpdated(wallpaper);
+
         BackgroundStore.Callback callback = new BackgroundStore.Callback() {
             @Override
             public void onProgress(int percent) {
                 if (!isAdded()) return;
                 mDownloadPercent = percent;
-                mAdapter.notifyDataSetChanged();
-                if (mSelected != wallpaper) return;
-                mDownloadProgress.setProgress(percent);
-                mDownloadStatus.setText(getString(R.string.backgrounds_downloading, percent));
+                notifyItemUpdated(wallpaper);
             }
 
             @Override
@@ -421,54 +317,35 @@ public class BackgroundsFragment extends Fragment {
                 if (!isAdded()) return;
                 mDownloading = false;
                 mDownloadTarget = null;
-                mAdapter.notifyDataSetChanged();
-                mDownloadProgress.setVisibility(View.GONE);
                 if (!success || file == null) {
-                    mDownloadStatus.setText(R.string.backgrounds_download_failed);
-                    mDownloadButton.setEnabled(true);
+                    notifyItemUpdated(wallpaper);
+                    toast(getString(R.string.backgrounds_download_failed));
                     return;
                 }
-                mDownloadStatus.setText(R.string.backgrounds_applying);
-                showPreview(file);
                 BackgroundStore.apply(requireContext().getApplicationContext(), file, wallpaper.title, wallpaper.id);
                 mAdapter.notifyDataSetChanged();
-                mDownloadStatus.setText(R.string.backgrounds_applied);
                 toast(getString(R.string.backgrounds_applied));
-                mDownloadButton.setEnabled(true);
             }
         };
-        BackgroundStore.download(url, wallpaper.id, extension, callback);
+        BackgroundStore.download(url, wallpaper.pageUrl, wallpaper.id, extension, callback);
     }
 
-/** @return the extension of a remote video URL. */
-    private static String videoExtension(String url) {
-        String lower = url == null ? "" : url.toLowerCase(java.util.Locale.ROOT);
+    private void notifyItemUpdated(Wallpaper wallpaper) {
+        if (wallpaper == null) return;
+        int idx = mItems.indexOf(wallpaper);
+        if (idx >= 0) mAdapter.notifyItemChanged(idx, WallpaperAdapter.PAYLOAD_PROGRESS);
+    }
+
+    private static String mediaExtension(String url) {
+        String lower = url == null ? "" : url.toLowerCase(Locale.ROOT);
         int cut = lower.indexOf('?');
         if (cut >= 0) lower = lower.substring(0, cut);
         if (lower.endsWith(".webm")) return ".webm";
         if (lower.endsWith(".m4v")) return ".m4v";
-        return ".mp4";
-    }
-    }
-
-    /** Shows the downloaded file exactly as it is, so the preview is the applied background. */
-    private void showPreview(File file) {
-        String name = file.getName().toLowerCase(java.util.Locale.ROOT);
-        if (name.endsWith(".mp4") || name.endsWith(".webm") || name.endsWith(".m4v")) {
-            // The card badge already says it is live; a still cannot show a playing video.
-            return;
-        }
-        NemesisApplication.sExecutorService.execute(() -> {
-            Bitmap bitmap = BitmapFactory.decodeFile(file.getAbsolutePath());
-            if (bitmap == null) return;
-            Tools.runOnUiThread(() -> {
-                if (!isAdded()) {
-                    bitmap.recycle();
-                    return;
-                }
-                mPreview.setImageBitmap(bitmap);
-            });
-        });
+        if (lower.endsWith(".mp4")) return ".mp4";
+        if (lower.endsWith(".png")) return ".png";
+        if (lower.endsWith(".webp")) return ".webp";
+        return ".jpg";
     }
 
     private void toast(String message) {
@@ -479,8 +356,6 @@ public class BackgroundsFragment extends Fragment {
     @Override
     public void onDestroyView() {
         super.onDestroyView();
-        if (mPreviewReceiver != null) ICON_CACHE.cancelImage(mPreviewReceiver);
-        mPreviewReceiver = null;
         if (mLoadFuture != null) mLoadFuture.cancel(true);
         mLoadFuture = null;
         mLoading = false;
@@ -488,6 +363,7 @@ public class BackgroundsFragment extends Fragment {
     }
 
     private class WallpaperAdapter extends RecyclerView.Adapter<WallpaperAdapter.Holder> {
+        static final String PAYLOAD_PROGRESS = "progress";
 
         @NonNull
         @Override
@@ -502,6 +378,15 @@ public class BackgroundsFragment extends Fragment {
         }
 
         @Override
+        public void onBindViewHolder(@NonNull Holder holder, int position, @NonNull List<Object> payloads) {
+            if (!payloads.isEmpty() && payloads.contains(PAYLOAD_PROGRESS)) {
+                holder.bindStatus(mItems.get(position));
+                return;
+            }
+            super.onBindViewHolder(holder, position, payloads);
+        }
+
+        @Override
         public int getItemCount() {
             return mItems.size();
         }
@@ -509,7 +394,7 @@ public class BackgroundsFragment extends Fragment {
         class Holder extends RecyclerView.ViewHolder {
             private final ImageView mImage;
             private final TextView mName;
-            private final ProgressBar mProgress;
+            private final ProgressBar mProgressBar;
             private final TextView mBadge;
             private ImageReceiver mReceiver;
 
@@ -517,12 +402,37 @@ public class BackgroundsFragment extends Fragment {
                 super(view);
                 mImage = view.findViewById(R.id.background_item_image);
                 mName = view.findViewById(R.id.background_item_name);
-                mProgress = view.findViewById(R.id.background_item_progress);
+                mProgressBar = view.findViewById(R.id.background_item_progress);
                 mBadge = view.findViewById(R.id.background_item_badge);
                 view.setOnClickListener(v -> {
                     int position = getBindingAdapterPosition();
-                    if (position != RecyclerView.NO_POSITION) select(mItems.get(position));
+                    if (position != RecyclerView.NO_POSITION) {
+                        tapWallpaper(mItems.get(position));
+                    }
                 });
+            }
+
+            void bindStatus(Wallpaper wallpaper) {
+                itemView.setSelected(wallpaper == mSelected || BackgroundStore.isApplied(wallpaper.id));
+                Context ctx = itemView.getContext();
+                if (wallpaper == mDownloadTarget) {
+                    mProgressBar.setVisibility(View.VISIBLE);
+                    mProgressBar.setProgress(mDownloadPercent);
+                    mBadge.setVisibility(View.VISIBLE);
+                    mBadge.setText(getString(R.string.backgrounds_downloading, mDownloadPercent));
+                } else if (BackgroundStore.isApplied(wallpaper.id)) {
+                    mProgressBar.setVisibility(View.GONE);
+                    mBadge.setVisibility(View.VISIBLE);
+                    mBadge.setText(R.string.backgrounds_applied_badge);
+                } else if (BackgroundStore.isDownloaded(ctx, wallpaper.id)) {
+                    mProgressBar.setVisibility(View.GONE);
+                    mBadge.setVisibility(View.VISIBLE);
+                    mBadge.setText(R.string.backgrounds_saved_badge);
+                } else {
+                    mProgressBar.setVisibility(View.GONE);
+                    mBadge.setVisibility(View.GONE);
+                }
+                WallpaperTheme.applyToViewTree(itemView, WallpaperTheme.current(ctx));
             }
 
             void bind(Wallpaper wallpaper) {
@@ -532,21 +442,7 @@ public class BackgroundsFragment extends Fragment {
                 }
                 mImage.setImageDrawable(null);
                 mName.setText(wallpaper.title == null ? wallpaper.id : wallpaper.title);
-                itemView.setSelected(wallpaper == mSelected);
-                // The download of this wallpaper is running: show it on its own card.
-                if(wallpaper == mDownloadTarget && mDownloading) {
-                    mProgress.setVisibility(View.VISIBLE);
-                    mProgress.setProgress(mDownloadPercent);
-                    mBadge.setVisibility(View.VISIBLE);
-                    mBadge.setText(getString(R.string.backgrounds_downloading, mDownloadPercent));
-                } else if(wallpaper == mSelected && BackgroundStore.isApplied(wallpaper.id)) {
-                    mProgress.setVisibility(View.GONE);
-                    mBadge.setVisibility(View.VISIBLE);
-                    mBadge.setText(R.string.backgrounds_live);
-                } else {
-                    mProgress.setVisibility(View.GONE);
-                    mBadge.setVisibility(View.GONE);
-                }
+                bindStatus(wallpaper);
                 mReceiver = bitmap -> {
                     mReceiver = null;
                     if (bitmap != null) mImage.setImageBitmap(bitmap);

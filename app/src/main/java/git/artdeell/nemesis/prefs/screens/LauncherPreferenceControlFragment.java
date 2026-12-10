@@ -1,6 +1,9 @@
 package git.artdeell.nemesis.prefs.screens;
 
+import android.content.Context;
 import android.content.Intent;
+import android.graphics.Point;
+import android.net.Uri;
 import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -8,16 +11,28 @@ import android.view.ViewGroup;
 import android.widget.LinearLayout;
 import android.widget.Toast;
 
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.io.OutputStream;
 import java.util.Locale;
 
 import fr.spse.gamepad_remapper.Remapper;
+import git.artdeell.nemesis.CustomControlsActivity;
+import git.artdeell.nemesis.NemesisApplication;
 import git.artdeell.nemesis.R;
 import git.artdeell.nemesis.Tools;
 import git.artdeell.nemesis.fragments.GamepadMapperFragment;
+import git.artdeell.nemesis.input.CustomControls;
+import git.artdeell.nemesis.input.ExternalLayoutConverter;
+import git.artdeell.nemesis.input.LayoutBitmaps;
 import git.artdeell.nemesis.prefs.LauncherPreferences;
+import git.artdeell.nemesis.rust.JavaControlsConverter;
 
 /** Controls tab of the settings screen. */
 public class LauncherPreferenceControlFragment extends SettingsTabFragment {
@@ -28,6 +43,114 @@ public class LauncherPreferenceControlFragment extends SettingsTabFragment {
     private static final String[] GYRO_RATE_VALUES = {"16", "8", "4", "2"};
 
     private Row mGyroSensitivity, mGyroSampleRate, mGyroSmoothing, mGyroInvertX, mGyroInvertY;
+
+    private final ActivityResultLauncher<String[]> mImportControlsLauncher =
+            registerForActivityResult(new ActivityResultContracts.OpenDocument(), this::importControlUri);
+
+    private void importControlUri(@Nullable Uri uri) {
+        if (uri == null || !isAdded()) return;
+        Context app = requireContext().getApplicationContext();
+        NemesisApplication.sExecutorService.execute(() -> {
+            File tmpFile = null;
+            try {
+                File dir = new File(Tools.CTRLMAP_PATH);
+                if (!dir.isDirectory()) //noinspection ResultOfMethodCallIgnored
+                    dir.mkdirs();
+                git.artdeell.nemesis.input.ExternalLayoutConverter.sweepStaleImportTemps();
+
+                String rawName = Tools.getFileName(app, uri);
+                if (rawName == null || rawName.trim().isEmpty()) {
+                    rawName = "imported_controls.json";
+                }
+                String baseName = rawName
+                        .replace(".json", "")
+                        .replace("/", "_")
+                        .replace("\\", "_")
+                        .trim();
+                if (baseName.isEmpty()) baseName = "imported_controls";
+
+                tmpFile = new File(dir, ".tmp_import_" + System.currentTimeMillis() + ".json");
+                try (InputStream is = app.getContentResolver().openInputStream(uri);
+                     OutputStream os = new FileOutputStream(tmpFile)) {
+                    if (is == null) throw new java.io.IOException("Unable to read selected file");
+                    org.apache.commons.io.IOUtils.copy(is, os);
+                }
+
+                // A Rust Edition touch profile is not a control layout: import it as the active
+                // Rust touch profile instead of rejecting the file (same behavior as the Rust
+                // Edition controls settings).
+                if (ExternalLayoutConverter.isRustTouchProfile(tmpFile)) {
+                    int targets = git.artdeell.nemesis.rust.JavaControlsConverter
+                            .writeRustTouchProfile(app, tmpFile);
+                    //noinspection ResultOfMethodCallIgnored
+                    tmpFile.delete();
+                    Tools.runOnUiThread(() -> {
+                        if (isAdded()) {
+                            Toast.makeText(requireContext(),
+                                    targets > 0 ? R.string.import_rust_touch_done
+                                            : R.string.import_control_invalid_file,
+                                    Toast.LENGTH_LONG).show();
+                        }
+                    });
+                    return;
+                }
+
+                LayoutBitmaps.ControlsContainer container = LayoutBitmaps.load(tmpFile);
+                String nativeJson = ExternalLayoutConverter.ensureNativeJson(container.mControlsJson);
+                CustomControls parsed = ExternalLayoutConverter.loadAuto(new Point(1920, 1080), container.mControlsJson);
+                if (parsed == null || (parsed.mControlDataList == null && parsed.mJoystickDataList == null)) {
+                    //noinspection ResultOfMethodCallIgnored
+                    tmpFile.delete();
+                    Tools.runOnUiThread(() -> {
+                        if (isAdded()) {
+                            Toast.makeText(requireContext(), R.string.import_control_invalid_file, Toast.LENGTH_SHORT).show();
+                        }
+                    });
+                    return;
+                }
+
+                try {
+                    ExternalLayoutConverter.persistNativeIfConverted(tmpFile, container.mControlsJson, nativeJson, container.mLayoutZip);
+                } catch (java.io.IOException | RuntimeException e) {
+                    android.util.Log.w("ControlImport", "Converted layout could not be persisted; re-converted on load", e);
+                }
+
+                File target = new File(dir, baseName + ".json");
+                int suffix = 1;
+                while (target.exists()) {
+                    target = new File(dir, baseName + "_" + (suffix++) + ".json");
+                }
+                if (!tmpFile.renameTo(target)) {
+                    throw new java.io.IOException("Failed saving imported control file");
+                }
+
+                LauncherPreferences.DEFAULT_PREF.edit()
+                        .putString("defaultCtrl", target.getAbsolutePath())
+                        .apply();
+                LauncherPreferences.loadPreferences(app);
+                JavaControlsConverter.syncIfEnabled(app);
+
+                final String savedName = target.getName();
+                Tools.runOnUiThread(() -> {
+                    if (isAdded()) {
+                        Toast.makeText(requireContext(),
+                                getString(R.string.import_control_done) + ": " + savedName,
+                                Toast.LENGTH_SHORT).show();
+                    }
+                });
+            } catch (Throwable t) {
+                if (tmpFile != null) {
+                    //noinspection ResultOfMethodCallIgnored
+                    tmpFile.delete();
+                }
+                Tools.runOnUiThread(() -> {
+                    if (isAdded()) {
+                        Toast.makeText(requireContext(), R.string.import_control_invalid_file, Toast.LENGTH_SHORT).show();
+                    }
+                });
+            }
+        });
+    }
 
     @Nullable
     @Override
@@ -43,11 +166,18 @@ public class LauncherPreferenceControlFragment extends SettingsTabFragment {
         LinearLayout right = view.findViewById(R.id.settings_controls_right);
         LinearLayout extra = view.findViewById(R.id.settings_controls_extra);
 
+        view.findViewById(R.id.settings_controls_import).setOnClickListener(v ->
+                mImportControlsLauncher.launch(new String[]{"application/json", "*/*"}));
+
         view.findViewById(R.id.settings_controls_edit).setOnClickListener(v -> {
-            Intent intent = new Intent(".CustomControlsActivity");
-            intent.setClassName(requireContext().getString(R.string.application_package),
-                    "git.artdeell.nemesis.CustomControlsActivity");
-            startActivity(intent);
+            // Direct component: the literal-class intent works regardless of the applicationIdSuffix build
+            // the app was assembled from, while a package-name string does not.
+            try {
+                startActivity(new Intent(requireContext(), CustomControlsActivity.class));
+            } catch (RuntimeException e) {
+                android.util.Log.e("SettingsControls", "Unable to open the control editor", e);
+                Toast.makeText(requireContext(), R.string.controls_editor_unavailable, Toast.LENGTH_SHORT).show();
+            }
         });
 
         SettingsTabFragment.ValueFormatter percent = value -> value + "%";

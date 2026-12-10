@@ -66,6 +66,8 @@ import git.artdeell.nemesis.instances.Instance;
 import git.artdeell.nemesis.instances.Instances;
 import git.artdeell.nemesis.utils.lifecycle.ContextExecutor;
 import git.artdeell.nemesis.game.platform.Platform;
+import git.artdeell.nemesis.overlay.InGameOverlay;
+import git.artdeell.nemesis.overlay.JavaOverlayHost;
 import git.artdeell.nemesis.game.platform.backend.DummyBackend;
 import git.artdeell.nemesis.prefs.LauncherPreferences;
 import git.artdeell.nemesis.prefs.QuickSettingSideDialog;
@@ -110,6 +112,7 @@ public class GameActivity extends BaseActivity implements ControlButtonMenuListe
     private GameService.LocalBinder mServiceBinder;
 
     private QuickSettingSideDialog mQuickSettingSideDialog;
+    private InGameOverlay mInGameOverlay;
 
     public static int mForcedPanningHeight = 0;
     public static int mImeHeight = 0;
@@ -132,6 +135,7 @@ public class GameActivity extends BaseActivity implements ControlButtonMenuListe
 
         AsyncAssetManager.extractDefaultSettings(this, instance.getGameDirectory());
         MCOptionUtils.load(instance.getGameDirectory().getAbsolutePath());
+        git.artdeell.nemesis.overlay.OverlayQuickSettings.reapplyJava();
 
         Intent gameServiceIntent = new Intent(this, GameService.class);
         // Start the service a bit early
@@ -284,6 +288,13 @@ public class GameActivity extends BaseActivity implements ControlButtonMenuListe
         } catch (Throwable e) {
             Tools.showError(this, e, true);
         }
+
+        try {
+            mInGameOverlay = new InGameOverlay(new JavaOverlayHost(this, launcherGLView, mControlLayout));
+            mInGameOverlay.attach();
+        } catch (Throwable e) {
+            Log.w("NemesisOverlay", "Failed to attach the in-game overlay", e);
+        }
     }
 
     private void loadControls() {
@@ -301,7 +312,8 @@ public class GameActivity extends BaseActivity implements ControlButtonMenuListe
             Tools.showError(this, th);
         }
         mDrawerPullButton.setVisibility(mControlLayout.hasMenuButton() ? View.GONE : View.VISIBLE);
-        mControlLayout.toggleControlVisible();
+        // The layout starts with the HUD enabled; toggleControlVisible() would just flip it off.
+        mControlLayout.setControlVisible(true);
     }
 
     @Override
@@ -363,6 +375,14 @@ public class GameActivity extends BaseActivity implements ControlButtonMenuListe
 
     @Override
     protected void onDestroy() {
+        if (mInGameOverlay != null) {
+            try {
+                mInGameOverlay.detach();
+            } catch (Throwable ignored) {
+                // Overlay already gone with the view hierarchy.
+            }
+            mInGameOverlay = null;
+        }
         super.onDestroy();
         ContextExecutor.clearActivity();
     }
@@ -395,6 +415,9 @@ public class GameActivity extends BaseActivity implements ControlButtonMenuListe
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
+        if (mInGameOverlay != null && mInGameOverlay.onActivityResult(requestCode, resultCode, data)) {
+            return;
+        }
 
         if (requestCode == 1 && resultCode == Activity.RESULT_OK) {
             // Reload PREF_DEFAULTCTRL_PATH

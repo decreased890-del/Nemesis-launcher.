@@ -39,23 +39,30 @@ import com.kdt.mcgui.ProgressLayout;
 import git.artdeell.nemesis.authenticator.accounts.Accounts;
 import git.artdeell.nemesis.backgrounds.BackgroundStore;
 import git.artdeell.nemesis.backgrounds.LiveBackgroundView;
+import git.artdeell.nemesis.backgrounds.WallpaperTheme;
 import git.artdeell.nemesis.fragments.BackgroundsFragment;
 import git.artdeell.nemesis.extra.ExtraConstants;
 import git.artdeell.nemesis.extra.ExtraCore;
 import git.artdeell.nemesis.extra.ExtraListener;
 import git.artdeell.nemesis.contracts.OpenDocumentWithExtension;
+import git.artdeell.nemesis.booster.GameBoosterEngine;
 import git.artdeell.nemesis.fragments.GamepadMapperFragment;
 import git.artdeell.nemesis.fragments.InstanceEditorFragment;
 import git.artdeell.nemesis.fragments.InstanceListFragment;
+import git.artdeell.nemesis.fragments.InstanceManageFragment;
 import git.artdeell.nemesis.fragments.MainMenuFragment;
+import git.artdeell.nemesis.fragments.RustContentFragment;
+import git.artdeell.nemesis.fragments.InstallTargetFragment;
 import git.artdeell.nemesis.fragments.ModDetailFragment;
 import git.artdeell.nemesis.fragments.ModpackVersionsFragment;
 import git.artdeell.nemesis.fragments.ModVersionListFragment;
 import git.artdeell.nemesis.fragments.MicrosoftLoginFragment;
+import git.artdeell.nemesis.fragments.OnboardingDialogFragment;
 import git.artdeell.nemesis.fragments.ProfileTypeSelectFragment;
 import git.artdeell.nemesis.fragments.SearchModFragment;
 import git.artdeell.nemesis.fragments.SkinLibraryFragment;
 import git.artdeell.nemesis.fragments.SelectAuthFragment;
+import git.artdeell.nemesis.ui.SpotlightTutorialOverlay;
 import git.artdeell.nemesis.instances.Instance;
 import git.artdeell.nemesis.instances.InstanceInstaller;
 import git.artdeell.nemesis.instances.Instances;
@@ -66,6 +73,7 @@ import git.artdeell.nemesis.prefs.LauncherPreferences;
 import git.artdeell.nemesis.prefs.screens.LauncherPreferenceFragment;
 import git.artdeell.nemesis.progresskeeper.ProgressKeeper;
 import git.artdeell.nemesis.progresskeeper.TaskCountListener;
+import git.artdeell.nemesis.rust.RustClientManager;
 import git.artdeell.nemesis.services.ProgressServiceKeeper;
 import git.artdeell.nemesis.tasks.mojson.MoJsonExtras;
 import git.artdeell.nemesis.tasks.AsyncVersionList;
@@ -79,13 +87,15 @@ public class LauncherActivity extends BaseActivity {
     public static final String SETTING_FRAGMENT_TAG = "SETTINGS_FRAGMENT";
 
     /* Geometry of the navigation rail, shared with the insets and the chrome constraints */
-    private static final int LAUNCHER_RAIL_WIDTH_DP = 34;
-    private static final int LAUNCHER_RAIL_MARGIN_DP = 5;
+    private static final int LAUNCHER_RAIL_WIDTH_DP = 136;
+    private static final int LAUNCHER_RAIL_MARGIN_DP = 6;
 
     /* Sidebar destinations, in display order */
     private static final int[] NAV_BUTTON_IDS = {
-            R.id.nav_home_button, R.id.nav_discover_button, R.id.nav_worlds_button,
-            R.id.nav_skins_button, R.id.nav_backgrounds_button, R.id.nav_settings_button
+            R.id.nav_home_button, R.id.nav_discover_button, R.id.nav_instances_button,
+            R.id.nav_worlds_button, R.id.nav_booster_button, R.id.nav_skins_button,
+            R.id.nav_controls_button, R.id.nav_backgrounds_button, R.id.nav_rust_core_button,
+            R.id.nav_storage_button, R.id.nav_logs_button, R.id.nav_settings_button
     };
 
     /* Entries of the "more than a launcher" quick actions dialog */
@@ -106,7 +116,14 @@ public class LauncherActivity extends BaseActivity {
     /* The background the user downloaded, decoded once and reused on every screen */
     private Bitmap mCustomBackground;
     private String mCustomBackgroundFile;
-    private View mSidebar, mWordmark, mSettingsButton, mBackgroundDim, mAccountChipTap;
+    private View mSidebar, mWordmark, mBackgroundDim, mAccountChipTap;
+    private View mDarkUiPill, mBoostStatusPill;
+    private TextView mBoostStatusLabel;
+    private androidx.appcompat.widget.SwitchCompat mDarkUiSwitch;
+    private boolean mUpdatingDarkSwitch;
+    private int mActiveSettingsTab = -1;
+    /* Last artwork/blur resource applied to the backdrop; avoids re-decoding full-screen bitmaps on every navigation */
+    private int mAppliedArtRes, mAppliedBlurRes;
     private LiveBackgroundView mBackgroundArt;
     private ImageView mBackgroundBlur;
     private View mBackgroundScrim;
@@ -122,11 +139,12 @@ public class LauncherActivity extends BaseActivity {
             if(f instanceof DialogFragment) {
                 // Dialogs float over the current screen: only soften the artwork behind them.
                 // A background the user downloaded stays sharp, it is the point of the download.
-                if(BackgroundStore.getCurrent() == null) mBackgroundBlur.setVisibility(View.VISIBLE);
+                if(BackgroundStore.getCurrent(LauncherActivity.this) == null) mBackgroundBlur.setVisibility(View.VISIBLE);
                 return;
             }
             updateNavSelection(f);
             updateChrome(f);
+            applyWallpaperTheme(f);
         }
 
         @Override
@@ -291,13 +309,116 @@ public class LauncherActivity extends BaseActivity {
         mProgressLayout.observe(ProgressLayout.DOWNLOAD_VERSION_LIST);
         mProgressLayout.observe(ProgressLayout.INSTANCE_INSTALL);
         mProgressLayout.observe(ProgressLayout.DATA_MIGRATION);
+        mProgressLayout.observe(ProgressLayout.RUST_PREPARE);
+
+        playChromeEntrance();
+        maybeShowOnboarding();
+    }
+
+    /** The Launch-with-Rust pill lives in the home dashboard fragment, not the activity shell. */
+    private View findRustPill() {
+        Fragment current = getCurrentFragment();
+        View fragView = current != null ? current.getView() : null;
+        return fragView != null ? fragView.findViewById(R.id.launch_with_rust_pill) : null;
+    }
+
+    private void playChromeEntrance() {
+        float offset = 28f * getResources().getDisplayMetrics().density;
+        android.view.animation.DecelerateInterpolator interp = new android.view.animation.DecelerateInterpolator(1.6f);
+        View[] top = new View[]{
+                mWordmark, mBoostStatusPill, mAccountSpinner, mDarkUiPill
+        };
+        for (int i = 0; i < top.length; i++) {
+            View v = top[i];
+            if (v == null) continue;
+            v.setAlpha(0f);
+            v.setTranslationY(offset);
+            v.animate().alpha(1f).translationY(0f)
+                    .setStartDelay(35L * i).setDuration(320).setInterpolator(interp).start();
+        }
+        if (mSidebar != null) {
+            mSidebar.setAlpha(0f);
+            mSidebar.setTranslationY(offset);
+            mSidebar.animate().alpha(1f).translationY(0f)
+                    .setStartDelay(60L).setDuration(340).setInterpolator(interp).start();
+        }
+        ViewGroup items = findViewById(R.id.sidebar_items);
+        if (items != null) {
+            for (int i = 0; i < items.getChildCount(); i++) {
+                View child = items.getChildAt(i);
+                child.setAlpha(0f);
+                child.setTranslationY(18f * getResources().getDisplayMetrics().density);
+                child.animate().alpha(1f).translationY(0f)
+                        .setStartDelay(22L * i).setDuration(280).setInterpolator(interp).start();
+            }
+        }
+    }
+
+    private void maybeShowOnboarding() {
+        if (GameBoosterEngine.isOnboardingDone(this)) return;
+        FragmentManager fm = getSupportFragmentManager();
+        if (fm.isStateSaved() || fm.findFragmentByTag(OnboardingDialogFragment.TAG) != null) return;
+        OnboardingDialogFragment dlg = new OnboardingDialogFragment();
+        dlg.setOnAcceptedListener(() -> findViewById(R.id.nemesis_root).postDelayed(this::startSpotlightTutorial, 220));
+        dlg.show(fm, OnboardingDialogFragment.TAG);
+    }
+
+    private void startSpotlightTutorial() {
+        if (GameBoosterEngine.isTutorialDone(this) || isFinishing() || isDestroyed()) return;
+        ConstraintLayout root = findViewById(R.id.nemesis_root);
+        if (root == null) return;
+
+        java.util.List<SpotlightTutorialOverlay.Step> steps = new java.util.ArrayList<>();
+        Fragment current = getCurrentFragment();
+        View fragView = current != null ? current.getView() : null;
+        if (fragView != null) {
+            steps.add(new SpotlightTutorialOverlay.Step(
+                    fragView.findViewById(R.id.play_button),
+                    "Play Minecraft",
+                    "Tap PLAY to launch your selected Java instance or Sunrise Rust Edition."));
+            steps.add(new SpotlightTutorialOverlay.Step(
+                    fragView.findViewById(R.id.home_instance_settings_button),
+                    "Instance Management",
+                    "Manage installed mods, resource packs, shaders, worlds, logs, and playtime here."));
+        }
+        View rustPill = findRustPill();
+        if (rustPill != null) {
+            steps.add(new SpotlightTutorialOverlay.Step(
+                    rustPill,
+                    "Switch Java / Rust Core",
+                    "Toggle between classic Java Edition and the built-in Sunrise Rust engine anytime."));
+        }
+        steps.add(new SpotlightTutorialOverlay.Step(
+                mBoostStatusPill,
+                "Game Booster",
+                "View your active performance preset or tap to optimize RAM, GC, and thermal throttling."));
+        steps.add(new SpotlightTutorialOverlay.Step(
+                mDarkUiPill,
+                "Dark UI Toggle",
+                "Turn Dark UI off to showcase your live wallpaper at 100% original brightness."));
+        steps.add(new SpotlightTutorialOverlay.Step(
+                mAccountSpinner,
+                "Accounts",
+                "Switch between Microsoft, Ely.by, and Offline profiles. Accounts sync automatically to Rust."));
+        steps.add(new SpotlightTutorialOverlay.Step(
+                mSidebar,
+                "Quick Navigation",
+                "Jump straight to Discover, Instances, Worlds, Game Booster, Skins, Controls, Wallpapers, and Settings."));
+
+        SpotlightTutorialOverlay overlay = new SpotlightTutorialOverlay(this);
+        root.addView(overlay, new ConstraintLayout.LayoutParams(
+                ConstraintLayout.LayoutParams.MATCH_PARENT,
+                ConstraintLayout.LayoutParams.MATCH_PARENT));
+        overlay.start(steps, null);
     }
 
     @Override
     protected void onResume() {
         super.onResume();
+        if (mBackgroundArt != null) mBackgroundArt.onResume();
         ContextExecutor.setActivity(this);
         InstanceInstaller.postInstallCheck(this);
+        syncRustPrepareProgress();
         // Fragments restored before the lifecycle callback was registered do not report themselves.
         Fragment current = getCurrentFragment();
         if(current != null) {
@@ -308,19 +429,38 @@ public class LauncherActivity extends BaseActivity {
 
     @Override
     protected void onPause() {
+        if (mBackgroundArt != null) mBackgroundArt.onPause();
         super.onPause();
         ContextExecutor.clearActivity();
     }
+
+    private final android.content.BroadcastReceiver mUiPrefReceiver = new android.content.BroadcastReceiver() {
+        @Override
+        public void onReceive(Context context, Intent intent) {
+            updateBoostStatusPill();
+            updateDarkUiToggle();
+            Fragment current = getCurrentFragment();
+            if (current != null) updateChrome(current);
+        }
+    };
 
     @Override
     protected void onStart() {
         super.onStart();
         getSupportFragmentManager().registerFragmentLifecycleCallbacks(mFragmentCallbackListener, true);
+        android.content.IntentFilter bgFilter = new android.content.IntentFilter(BackgroundStore.ACTION_CHANGED);
+        android.content.IntentFilter prepFilter = new android.content.IntentFilter(
+                io.github.juanluci.starling.RustPrepareService.ACTION_PROGRESS);
+        android.content.IntentFilter uiPrefFilter = new android.content.IntentFilter(GameBoosterEngine.ACTION_BOOST_CHANGED);
+        uiPrefFilter.addAction(GameBoosterEngine.ACTION_DARK_UI_CHANGED);
         if(Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            registerReceiver(mBackgroundReceiver, new android.content.IntentFilter(BackgroundStore.ACTION_CHANGED),
-                    Context.RECEIVER_NOT_EXPORTED);
+            registerReceiver(mBackgroundReceiver, bgFilter, Context.RECEIVER_NOT_EXPORTED);
+            registerReceiver(mRustPrepareReceiver, prepFilter, Context.RECEIVER_NOT_EXPORTED);
+            registerReceiver(mUiPrefReceiver, uiPrefFilter, Context.RECEIVER_NOT_EXPORTED);
         } else {
-            registerReceiver(mBackgroundReceiver, new android.content.IntentFilter(BackgroundStore.ACTION_CHANGED));
+            registerReceiver(mBackgroundReceiver, bgFilter);
+            registerReceiver(mRustPrepareReceiver, prepFilter);
+            registerReceiver(mUiPrefReceiver, uiPrefFilter);
         }
         mBackgroundReceiverRegistered = true;
     }
@@ -330,6 +470,8 @@ public class LauncherActivity extends BaseActivity {
         super.onStop();
         if(mBackgroundReceiverRegistered) {
             unregisterReceiver(mBackgroundReceiver);
+            unregisterReceiver(mRustPrepareReceiver);
+            unregisterReceiver(mUiPrefReceiver);
             mBackgroundReceiverRegistered = false;
         }
     }
@@ -477,6 +619,28 @@ public class LauncherActivity extends BaseActivity {
     }
 
     private void openGameDirectory() {
+        showDirectoryChooser();
+    }
+
+    /** Lets the user choose between opening the Java Minecraft directory or the Rust directory. */
+    private void showDirectoryChooser() {
+        CharSequence[] options = {
+                getString(R.string.directory_option_java),
+                getString(R.string.directory_option_rust)
+        };
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.directory_choose_title)
+                .setItems(options, (dialog, which) -> {
+                    if (which == 0) {
+                        openJavaGameDirectory();
+                    } else {
+                        RustClientManager.openRustDirectory(this);
+                    }
+                })
+                .show();
+    }
+
+    private void openJavaGameDirectory() {
         Instance instance = Instances.loadSelectedInstance();
         if (instance == null) {
             Toast.makeText(this, R.string.no_instance, Toast.LENGTH_LONG).show();
@@ -497,19 +661,55 @@ public class LauncherActivity extends BaseActivity {
             if(isBrowsing(true)) return;
             swapNavFragment(SearchModFragment.class, SearchModFragment.TAG, modpackArguments(true));
         });
-        findViewById(R.id.nav_worlds_button).setOnClickListener(v -> {
+        findViewById(R.id.nav_instances_button).setOnClickListener(v -> {
+            if (RustClientManager.isRustMode(this)) return;
             if(getCurrentFragment() instanceof InstanceListFragment) return;
             swapNavFragment(InstanceListFragment.class, InstanceListFragment.TAG, null);
         });
+        findViewById(R.id.nav_worlds_button).setOnClickListener(v -> {
+            if (RustClientManager.isRustMode(this)) {
+                showDirectoryChooser();
+                return;
+            }
+            Bundle args = new Bundle();
+            args.putInt(InstanceManageFragment.ARG_SECTION, InstanceManageFragment.SECTION_WORLDS);
+            swapNavFragment(InstanceManageFragment.class, InstanceManageFragment.TAG, args);
+        });
+        findViewById(R.id.nav_booster_button).setOnClickListener(v ->
+                openSettingsTab(LauncherPreferenceFragment.TAB_GAME_BOOSTER));
         findViewById(R.id.nav_skins_button).setOnClickListener(v -> {
             if(getCurrentFragment() instanceof SkinLibraryFragment) return;
             swapNavFragment(SkinLibraryFragment.class, SkinLibraryFragment.TAG, null);
         });
+        findViewById(R.id.nav_controls_button).setOnClickListener(v ->
+                openSettingsTab(RustClientManager.isRustMode(this)
+                        ? LauncherPreferenceFragment.TAB_RUST_CONTROLS
+                        : LauncherPreferenceFragment.TAB_JAVA_CONTROLS));
         findViewById(R.id.nav_backgrounds_button).setOnClickListener(v -> {
             if(getCurrentFragment() instanceof BackgroundsFragment) return;
             swapNavFragment(BackgroundsFragment.class, BackgroundsFragment.TAG, null);
         });
+        findViewById(R.id.nav_rust_core_button).setOnClickListener(v ->
+                openSettingsTab(LauncherPreferenceFragment.TAB_RUST_LAUNCHER));
+        findViewById(R.id.nav_storage_button).setOnClickListener(v ->
+                openSettingsTab(LauncherPreferenceFragment.TAB_STORAGE));
+        findViewById(R.id.nav_logs_button).setOnClickListener(v -> {
+            if (RustClientManager.isRustMode(this)) {
+                openSettingsTab(LauncherPreferenceFragment.TAB_RUST_DIAGNOSTICS);
+            } else {
+                Bundle args = new Bundle();
+                args.putInt(InstanceManageFragment.ARG_SECTION, InstanceManageFragment.SECTION_LOGS);
+                swapNavFragment(InstanceManageFragment.class, InstanceManageFragment.TAG, args);
+            }
+        });
         findViewById(R.id.nav_settings_button).setOnClickListener(mSettingsNavListener);
+    }
+
+    private void openSettingsTab(int tabIndex) {
+        mActiveSettingsTab = tabIndex;
+        Bundle args = new Bundle();
+        args.putInt(LauncherPreferenceFragment.ARG_INITIAL_TAB, tabIndex);
+        swapNavFragment(LauncherPreferenceFragment.class, SETTING_FRAGMENT_TAG, args);
     }
 
     private Fragment getCurrentFragment() {
@@ -534,36 +734,55 @@ public class LauncherActivity extends BaseActivity {
         Tools.swapFragment(this, fragmentClass, tag, args);
     }
 
-    /** The wordmark, the account chip and the settings button belong to the home dashboard. */
+    /** The wordmark, top pills and account chip belong to the home dashboard. */
     private void updateChrome(Fragment fragment) {
         boolean isHome = fragment instanceof MainMenuFragment;
-        // The instance list is a modal over the home dashboard.
         boolean modal = fragment instanceof InstanceListFragment;
         boolean rail = isHome || modal || fragment instanceof SearchModFragment
                 || fragment instanceof ModDetailFragment
                 || fragment instanceof SkinLibraryFragment
                 || fragment instanceof BackgroundsFragment
-                || fragment instanceof InstanceListFragment;
+                || fragment instanceof InstanceListFragment
+                || fragment instanceof InstanceManageFragment
+                || fragment instanceof RustContentFragment
+                || fragment instanceof InstallTargetFragment;
         int homeVisibility = isHome || modal ? View.VISIBLE : View.GONE;
         mWordmark.setVisibility(homeVisibility);
+        updateEditionToggle();
+        if (mBoostStatusPill != null) {
+            mBoostStatusPill.setVisibility(homeVisibility);
+            updateBoostStatusPill();
+        }
+        if (mDarkUiPill != null) {
+            mDarkUiPill.setVisibility(homeVisibility);
+            updateDarkUiToggle();
+        }
         mAccountSpinner.setVisibility(homeVisibility);
         if(mAccountChipTap != null) mAccountChipTap.setVisibility(homeVisibility);
-        mSettingsButton.setVisibility(homeVisibility);
         mSidebar.setVisibility(rail ? View.VISIBLE : View.GONE);
-
-        int art = modal ? R.drawable.bg_home_hero : artFor(fragment);
-        mBackgroundScrim.setVisibility(isHome ? View.VISIBLE : View.GONE);
-        mBackgroundDim.setVisibility(modal ? View.VISIBLE : View.GONE);
-        if(!showCustomBackground()) {
-            mBackgroundArt.setStillResource(art);
-            mBackgroundArt.setStillScaleType(ImageView.ScaleType.CENTER_CROP);
-            mBackgroundBlur.setImageResource(blurFor(art));
-            mBackgroundBlur.setVisibility(isHome || modal ? View.GONE : View.VISIBLE);
+        View navInstances = findViewById(R.id.nav_instances_button);
+        if (navInstances != null) {
+            navInstances.setVisibility(RustClientManager.isRustMode(this) ? View.GONE : View.VISIBLE);
         }
 
-        // Screens with their own header take the whole window, the rest step aside for the rail.
-        // A 0dp child needs BOTH horizontal constraints: clearing one without reconnecting it
-        // collapses the content area to zero width and every screen turns up blank.
+        int art = modal ? R.drawable.bg_home_hero : artFor(fragment);
+        boolean darkUi = GameBoosterEngine.isDarkUi(this);
+        mBackgroundScrim.setVisibility(isHome && darkUi ? View.VISIBLE : View.GONE);
+        mBackgroundDim.setVisibility(modal && darkUi ? View.VISIBLE : View.GONE);
+        if(!showCustomBackground()) {
+            if (mAppliedArtRes != art) {
+                mBackgroundArt.setStillResource(art);
+                mAppliedArtRes = art;
+            }
+            mBackgroundArt.setStillScaleType(ImageView.ScaleType.CENTER_CROP);
+            int blur = blurFor(art);
+            if (mAppliedBlurRes != blur) {
+                mBackgroundBlur.setImageResource(blur);
+                mAppliedBlurRes = blur;
+            }
+            mBackgroundBlur.setVisibility((isHome || modal || !darkUi) ? View.GONE : View.VISIBLE);
+        }
+
         ConstraintLayout root = findViewById(R.id.nemesis_root);
         ConstraintSet constraints = new ConstraintSet();
         constraints.clone(root);
@@ -576,6 +795,23 @@ public class LauncherActivity extends BaseActivity {
                     ConstraintSet.PARENT_ID, ConstraintSet.END, 0);
         }
         constraints.applyTo(root);
+        applyWallpaperTheme(fragment);
+    }
+
+    /** Applies the active wallpaper's dynamic color theme across shell chrome and the active fragment. */
+    private void applyWallpaperTheme(Fragment fragment) {
+        WallpaperTheme.Palette palette = WallpaperTheme.current(this);
+        WallpaperTheme.applyToLauncherChrome(
+                this,
+                findViewById(R.id.nemesis_root),
+                mBackgroundScrim,
+                mSidebar,
+                null,
+                mDarkUiPill,
+                palette);
+        if (fragment != null && fragment.getView() != null) {
+            WallpaperTheme.applyToViewTree(fragment.getView(), palette);
+        }
     }
 
     /**
@@ -583,8 +819,11 @@ public class LauncherActivity extends BaseActivity {
      * @return true when a custom background took over from the artwork of the launcher
      */
     private boolean showCustomBackground() {
-        File file = BackgroundStore.getCurrent();
+        File file = BackgroundStore.getCurrent(this);
         if(file == null || !file.canRead()) return false;
+        mAppliedArtRes = 0;
+        mAppliedBlurRes = 0;
+        WallpaperTheme.extractAndSaveIfNeededAsync(this, file);
         // Decoding a 4K image is not free: do it once and keep the result.
         if(mCustomBackgroundFile != null && mCustomBackgroundFile.equals(file.getAbsolutePath())
                 && mCustomBackground != null && !mCustomBackground.isRecycled()) {
@@ -595,6 +834,7 @@ public class LauncherActivity extends BaseActivity {
         }
         final String path = file.getAbsolutePath();
         if(isVideo(path)) {
+            mCustomBackground = null;
             // Keep one decoder alive while navigating. updateChrome runs for every screen, so
             // rebuilding the player here previously flashed black and shook the whole backdrop.
             Uri uri = Uri.fromFile(file);
@@ -631,10 +871,52 @@ public class LauncherActivity extends BaseActivity {
             mCustomBackgroundFile = null;
             mBackgroundArt.stopVideo();
             Fragment current = getCurrentFragment();
-            if(current != null) updateChrome(current);
+            if(current != null) {
+                updateChrome(current);
+                applyWallpaperTheme(current);
+            } else {
+                applyWallpaperTheme(null);
+            }
         }
     };
     private boolean mBackgroundReceiverRegistered;
+
+    private final android.content.BroadcastReceiver mRustPrepareReceiver = new android.content.BroadcastReceiver() {
+        @Override
+        public void onReceive(Context context, Intent intent) {
+            String stage = intent.getStringExtra(io.github.juanluci.starling.RustPrepareService.EXTRA_STAGE);
+            int pct = intent.getIntExtra(io.github.juanluci.starling.RustPrepareService.EXTRA_PERCENT, 0);
+            String msg = intent.getStringExtra(io.github.juanluci.starling.RustPrepareService.EXTRA_MESSAGE);
+            RustClientManager.updatePrepareStateFromService(stage, pct, msg);
+            boolean terminal = "done".equals(stage) || "failed".equals(stage) || "cancelled".equals(stage);
+            if (!terminal) {
+                ProgressLayout.setTitle(ProgressLayout.RUST_PREPARE, getString(R.string.rust_preparing_title));
+                ProgressLayout.setProgress(ProgressLayout.RUST_PREPARE, pct,
+                        msg != null && !msg.isEmpty() ? msg : getString(R.string.rust_preparing_title));
+            } else {
+                ProgressLayout.clearProgress(ProgressLayout.RUST_PREPARE);
+                if ("failed".equals(stage) && msg != null && !msg.isEmpty()) {
+                    Toast.makeText(LauncherActivity.this, msg, Toast.LENGTH_LONG).show();
+                }
+            }
+            Fragment current = getCurrentFragment();
+            if (current instanceof MainMenuFragment) {
+                ((MainMenuFragment) current).refreshMode();
+            }
+        }
+    };
+
+    private void syncRustPrepareProgress() {
+        if (RustClientManager.isPreparing()) {
+            String msg = RustClientManager.getPrepareMessage();
+            ProgressLayout.setTitle(ProgressLayout.RUST_PREPARE, getString(R.string.rust_preparing_title));
+            ProgressLayout.setProgress(ProgressLayout.RUST_PREPARE,
+                    RustClientManager.getPreparePercent(),
+                    !msg.isEmpty() ? msg : getString(R.string.rust_preparing_title));
+        } else {
+            ProgressLayout.clearProgress(ProgressLayout.RUST_PREPARE);
+        }
+    }
 
     /** @return true when the file is a video rather than a picture */
     private static boolean isVideo(String path) {
@@ -654,6 +936,8 @@ public class LauncherActivity extends BaseActivity {
                 || fragment instanceof ModpackVersionsFragment || fragment instanceof ModVersionListFragment)
             return R.drawable.bg_discover;
         if(fragment instanceof SkinLibraryFragment) return R.drawable.bg_instances;
+        if(fragment instanceof RustContentFragment || fragment instanceof InstallTargetFragment)
+            return R.drawable.bg_instances;
         return R.drawable.bg_settings;
     }
 
@@ -672,7 +956,13 @@ public class LauncherActivity extends BaseActivity {
         } else if(fragment instanceof InstanceListFragment
                 || fragment instanceof ProfileTypeSelectFragment
                 || fragment instanceof InstanceEditorFragment) {
-            activeId = R.id.nav_worlds_button;
+            activeId = R.id.nav_instances_button;
+        } else if(fragment instanceof InstanceManageFragment) {
+            Bundle args = fragment.getArguments();
+            int sec = args != null ? args.getInt(InstanceManageFragment.ARG_SECTION, 0) : 0;
+            if (sec == InstanceManageFragment.SECTION_WORLDS) activeId = R.id.nav_worlds_button;
+            else if (sec == InstanceManageFragment.SECTION_LOGS) activeId = R.id.nav_logs_button;
+            else activeId = R.id.nav_instances_button;
         } else if(fragment instanceof SearchModFragment) {
             activeId = R.id.nav_discover_button;
         } else if(fragment instanceof SkinLibraryFragment) {
@@ -681,46 +971,36 @@ public class LauncherActivity extends BaseActivity {
             activeId = R.id.nav_backgrounds_button;
         }
         for(int id : NAV_BUTTON_IDS) {
-            findViewById(id).setSelected(id == activeId);
+            View v = findViewById(id);
+            if (v != null) v.setSelected(id == activeId);
         }
     }
 
     /** Push the rail and the top bar out of the display cutout, leaving the artwork full bleed. */
     private void applyCutoutInsets(Insets cutout) {
+        git.artdeell.nemesis.rust.JavaControlsConverter.saveDisplayCutoutInsets(
+                this, cutout.left, cutout.top, cutout.right, cutout.bottom);
         View rail = findViewById(R.id.sidebar);
         if (rail != null) {
             ViewGroup.MarginLayoutParams params = (ViewGroup.MarginLayoutParams) rail.getLayoutParams();
-            // The rail sits on the right edge now, so it is pushed out of the right cutout.
             params.setMarginEnd(dp(LAUNCHER_RAIL_MARGIN_DP) + cutout.right);
+            params.topMargin = dp(8) + cutout.top;
+            params.bottomMargin = dp(8) + cutout.bottom;
             rail.setLayoutParams(params);
         }
-        // The wordmark follows the rail, the chips of the top right corner follow the right cutout.
         View wordmark = findViewById(R.id.nav_wordmark);
         if (wordmark != null) {
             ViewGroup.MarginLayoutParams params = (ViewGroup.MarginLayoutParams) wordmark.getLayoutParams();
             params.topMargin = dp(17) + cutout.top;
             wordmark.setLayoutParams(params);
         }
-        View settings = findViewById(R.id.shell_settings_button);
-        if (settings != null) {
-            ViewGroup.MarginLayoutParams params = (ViewGroup.MarginLayoutParams) settings.getLayoutParams();
-            params.setMarginEnd(dp(12) + cutout.right);
-            params.topMargin = dp(10) + cutout.top;
-            settings.setLayoutParams(params);
-        }
-        View account = findViewById(R.id.account_spinner);
-        if (account != null) {
-            ViewGroup.MarginLayoutParams params = (ViewGroup.MarginLayoutParams) account.getLayoutParams();
-            params.setMarginEnd(dp(6) + cutout.right);
-            params.topMargin = dp(10) + cutout.top;
-            account.setLayoutParams(params);
-        }
-        View accountTap = findViewById(R.id.account_chip_tap);
-        if (accountTap != null) {
-            ViewGroup.MarginLayoutParams params = (ViewGroup.MarginLayoutParams) accountTap.getLayoutParams();
-            params.setMarginEnd(dp(6) + cutout.right);
-            params.topMargin = dp(10) + cutout.top;
-            accountTap.setLayoutParams(params);
+        for (int pillId : new int[]{R.id.boost_status_pill, R.id.account_spinner, R.id.account_chip_tap, R.id.dark_ui_pill}) {
+            View p = findViewById(pillId);
+            if (p != null) {
+                ViewGroup.MarginLayoutParams params = (ViewGroup.MarginLayoutParams) p.getLayoutParams();
+                params.topMargin = dp(10) + cutout.top;
+                p.setLayoutParams(params);
+            }
         }
     }
 
@@ -728,29 +1008,40 @@ public class LauncherActivity extends BaseActivity {
     private void bindViews(){
         mFragmentView = findViewById(R.id.container_fragment);
         mAccountSpinner = findViewById(R.id.account_spinner);
-        // A Spinner cannot take a click listener and opens its own invisible popup on click, so the
-        // tap target laid over the chip is what opens the account sheet.
         mAccountChipTap = findViewById(R.id.account_chip_tap);
         if(mAccountChipTap != null) {
             mAccountChipTap.setOnClickListener(v -> mAccountSpinner.showAccountMenu());
         }
         mSidebar = findViewById(R.id.sidebar);
         mWordmark = findViewById(R.id.nav_wordmark);
-        mSettingsButton = findViewById(R.id.shell_settings_button);
+        mBoostStatusPill = findViewById(R.id.boost_status_pill);
+        mBoostStatusLabel = findViewById(R.id.boost_status_label);
+        if (mBoostStatusPill != null) {
+            updateBoostStatusPill();
+            mBoostStatusPill.setOnClickListener(v -> openSettingsTab(LauncherPreferenceFragment.TAB_GAME_BOOSTER));
+        }
+
+        mDarkUiPill = findViewById(R.id.dark_ui_pill);
+        mDarkUiSwitch = findViewById(R.id.switch_dark_ui);
+        if (mDarkUiPill != null && mDarkUiSwitch != null) {
+            updateDarkUiToggle();
+            mDarkUiPill.setOnClickListener(v -> mDarkUiSwitch.toggle());
+            mDarkUiSwitch.setOnCheckedChangeListener((buttonView, isChecked) -> {
+                if (!mUpdatingDarkSwitch) {
+                    GameBoosterEngine.setDarkUi(this, isChecked);
+                    Fragment current = getCurrentFragment();
+                    if (current != null) updateChrome(current);
+                    else applyWallpaperTheme(null);
+                }
+            });
+        }
+
         mBackgroundArt = findViewById(R.id.background_art);
         mBackgroundBlur = findViewById(R.id.background_blur);
         mBackgroundScrim = findViewById(R.id.background_scrim);
         mBackgroundDim = findViewById(R.id.background_dim);
         mProgressLayout = findViewById(R.id.progress_layout);
 
-        mSettingsButton.setOnClickListener(mSettingsNavListener);
-        // Long press: the launcher shortcuts (news, socials, jar installer, logs, game folder).
-        mSettingsButton.setOnLongClickListener(v -> {
-            showQuickActions();
-            return true;
-        });
-        // Hidden shortcuts: long press the wordmark for the gamepad remapper, the settings button of
-        // the rail for the backgrounds library.
         mWordmark.setOnLongClickListener(v -> {
             Tools.swapFragment(this, GamepadMapperFragment.class, GamepadMapperFragment.TAG, null);
             return true;
@@ -758,9 +1049,57 @@ public class LauncherActivity extends BaseActivity {
         View navSettings = findViewById(R.id.nav_settings_button);
         if(navSettings != null) {
             navSettings.setOnLongClickListener(v -> {
-                swapNavFragment(BackgroundsFragment.class, BackgroundsFragment.TAG, null);
+                showQuickActions();
                 return true;
             });
         }
+    }
+
+    private void updateBoostStatusPill() {
+        if (mBoostStatusLabel != null) {
+            mBoostStatusLabel.setText(getString(R.string.boost_pill_format,
+                    GameBoosterEngine.getModeLabel(this)));
+        }
+    }
+
+    private void updateDarkUiToggle() {
+        boolean darkUi = GameBoosterEngine.isDarkUi(this);
+        if (mDarkUiSwitch != null && mDarkUiSwitch.isChecked() != darkUi) {
+            mUpdatingDarkSwitch = true;
+            mDarkUiSwitch.setChecked(darkUi);
+            mUpdatingDarkSwitch = false;
+        }
+    }
+
+    public void selectEdition(boolean rustMode) {
+        if (RustClientManager.isRustMode(this) == rustMode) return;
+        RustClientManager.setRustMode(this, rustMode);
+        updateEditionToggle();
+        Fragment current = getCurrentFragment();
+        if (rustMode && (current instanceof InstanceListFragment
+                || current instanceof ProfileTypeSelectFragment
+                || current instanceof InstanceEditorFragment
+                || current instanceof InstanceManageFragment
+                || current instanceof RustContentFragment)) {
+            Tools.backToMainMenu(this);
+            return;
+        }
+        if (current instanceof MainMenuFragment) {
+            ((MainMenuFragment) current).refreshMode();
+        } else if (current instanceof SearchModFragment) {
+            ((SearchModFragment) current).refreshMode();
+        } else if (current instanceof LauncherPreferenceFragment) {
+            ((LauncherPreferenceFragment) current).refreshMode();
+        }
+        applyWallpaperTheme(current);
+    }
+
+    private void updateEditionToggle() {
+        boolean rustMode = RustClientManager.isRustMode(this);
+        View navInstances = findViewById(R.id.nav_instances_button);
+        if (navInstances != null) {
+            navInstances.setVisibility(rustMode ? View.GONE : View.VISIBLE);
+        }
+        applyWallpaperTheme(getCurrentFragment());
     }
 }

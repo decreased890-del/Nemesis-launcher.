@@ -9,14 +9,20 @@ import android.graphics.BitmapFactory;
  * <p>Cape sources serve two kinds of files:
  * <ul>
  *     <li>a single 64x32 (or larger multiple) cape texture, and</li>
- *     <li>an animated sprite sheet, e.g. 256x1792, which is a grid of 4x56 frames of 64x32.</li>
+ *     <li>an animated sprite sheet, e.g. 256x1920, which is fifteen frames of 256x128 stacked one under another.</li>
  * </ul>
- * The game only animates stacked textures, so the sheet is cut into frames here and the frames are
- * re-stacked once the cape is applied.</p>
+ * The game plays a cape as a single texture in this layout, so a stacked sheet is never a valid
+ * stored cape — see {@link git.artdeell.nemesis.skins.SkinApplier}, which stores the first frame.
+ * The frames cut here are used for the animated preview and for the in-game front-face crop.</p>
  */
 public class SkinTexture {
     /** Longest side of a texture the library accepts. Keeps a broken url out of memory. */
     private static final int MAX_TEXTURE_SIZE = 4096;
+    /**
+     * Longest side accepted for cape sheets. Animated HD capes stack 15-30 frames of 256x128+,
+     * which legitimately exceeds 4096px; the frame-count cap below keeps the memory in check.
+     */
+    private static final int MAX_CAPE_TEXTURE_SIZE = 16384;
     /** How many frames of an animated cape are played in the preview. */
     public static final int MAX_PREVIEW_FRAMES = 64;
 
@@ -55,7 +61,8 @@ public class SkinTexture {
         bounds.inJustDecodeBounds = true;
         BitmapFactory.decodeByteArray(bytes, 0, bytes.length, bounds);
         if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null;
-        if (bounds.outWidth > MAX_TEXTURE_SIZE || bounds.outHeight > MAX_TEXTURE_SIZE) return null;
+        int maxSide = cape ? MAX_CAPE_TEXTURE_SIZE : MAX_TEXTURE_SIZE;
+        if (bounds.outWidth > maxSide || bounds.outHeight > maxSide) return null;
         // Every frame is at least 64x32 pixels, so this also tells how many frames fit.
         if (bounds.outWidth % 64 != 0 || bounds.outHeight % 32 != 0) return null;
         int frameWidth = bounds.outWidth;
@@ -111,22 +118,58 @@ public class SkinTexture {
     }
 
     /**
-     * Stacks the frames of an animated cape into the format the game plays: every frame is put
-     * under the previous one, so the result is 64x32x(frames).
-     * @return the stacked texture, or the original bytes for a static cape
+     * Like {@link #decode(byte[], boolean)}, but any decodable image is accepted and shown as a
+     * single still frame. Used for previews, where an imperfect cape image beats an empty slot.
+     * Returns null when the bytes are not an image at all.
      */
-    public static Bitmap stack(Frames frames) {
-        if (frames == null || frames.bitmaps.length == 0) return null;
-        if (frames.bitmaps.length == 1) return frames.bitmaps[0];
-        int width = frames.width;
-        int height = frames.height * frames.bitmaps.length;
-        Bitmap output = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
-        android.graphics.Canvas canvas = new android.graphics.Canvas(output);
-        android.graphics.Paint paint = new android.graphics.Paint();
-        paint.setFilterBitmap(false);
-        for (int i = 0; i < frames.bitmaps.length; i++) {
-            canvas.drawBitmap(frames.bitmaps[i], 0, i * frames.height, paint);
+    public static Frames decodeLoose(byte[] bytes, boolean cape) {
+        Frames strict = decode(bytes, cape);
+        if (strict != null) return strict;
+        if (bytes == null || bytes.length == 0) return null;
+        try {
+            BitmapFactory.Options bounds = new BitmapFactory.Options();
+            bounds.inJustDecodeBounds = true;
+            BitmapFactory.decodeByteArray(bytes, 0, bytes.length, bounds);
+            int maxSide = cape ? MAX_CAPE_TEXTURE_SIZE : MAX_TEXTURE_SIZE;
+            if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null;
+            if (bounds.outWidth > maxSide || bounds.outHeight > maxSide) return null;
+            // Keep the whole sheet cheap to hold: subsample until the longest side is sane.
+            int longest = Math.max(bounds.outWidth, bounds.outHeight);
+            int sample = 1;
+            while (longest / (sample * 2) >= 640) sample *= 2;
+            BitmapFactory.Options options = new BitmapFactory.Options();
+            options.inSampleSize = sample;
+            Bitmap single = BitmapFactory.decodeByteArray(bytes, 0, bytes.length, options);
+            if (single == null) return null;
+            return new Frames(single.getWidth(), single.getHeight(),
+                    new Bitmap[]{single}, 0, false);
+        } catch (RuntimeException | OutOfMemoryError e) {
+            return null;
         }
-        return output;
+    }
+
+    /**
+     * Crops each frame of a cape texture (static or stacked animated sheet) to its exact
+     * in-game front UV face (u=1, v=1, w=10, h=17 at 64x32 scale) with crisp nearest-neighbor scaling.
+     */
+    public static Frames decodeCapeFrontFrames(byte[] bytes, int targetHeightPx) {
+        Frames raw = decode(bytes, true);
+        if (raw == null || raw.bitmaps.length == 0) return null;
+        Bitmap[] frontFrames = new Bitmap[raw.bitmaps.length];
+        int outH = Math.max(34, targetHeightPx);
+        int outW = Math.max(20, Math.round(outH * (10f / 17f)));
+        for (int i = 0; i < raw.bitmaps.length; i++) {
+            Bitmap frame = raw.bitmaps[i];
+            int scale = Math.max(1, frame.getWidth() / 64);
+            int sx = 1 * scale;
+            int sy = 1 * scale;
+            int sw = Math.min(10 * scale, Math.max(1, frame.getWidth() - sx));
+            int sh = Math.min(17 * scale, Math.max(1, frame.getHeight() - sy));
+            Bitmap cropped = Bitmap.createBitmap(frame, sx, sy, sw, sh);
+            frontFrames[i] = Bitmap.createScaledBitmap(cropped, outW, outH, false);
+            if (cropped != frontFrames[i]) cropped.recycle();
+            frame.recycle();
+        }
+        return new Frames(outW, outH, frontFrames, raw.frameMillis, raw.animated);
     }
 }

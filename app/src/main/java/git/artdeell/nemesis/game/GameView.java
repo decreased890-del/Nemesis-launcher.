@@ -20,6 +20,7 @@ import android.view.Surface;
 import android.view.View;
 import android.widget.FrameLayout;
 
+import androidx.annotation.Nullable;
 import androidx.annotation.RequiresApi;
 
 import git.artdeell.nemesis.CallbackBridge;
@@ -378,6 +379,17 @@ public class GameView extends FrameLayout implements PlatformGrabListener, Surfa
     public double getCursorRatioY() {
         return cursorRatioY;
     }
+
+    /**
+     * The inner view that actually renders the game (SurfaceView or TextureView, depending on
+     * {@link LauncherPreferences#PREF_USE_ALTERNATE_SURFACE}), exposed for screen capture
+     * (screenshots/recordings). Null before {@link #start(boolean)} runs.
+     */
+    @Nullable
+    public View getCaptureSurfaceView() {
+        return mSurface;
+    }
+
     public SurfaceProvider getSurfaceProvider() {
         return mSurfaceProvider;
     }

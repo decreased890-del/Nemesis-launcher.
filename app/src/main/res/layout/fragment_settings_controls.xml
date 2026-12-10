@@ -27,7 +27,8 @@
                 android:paddingStart="12dp"
                 android:paddingTop="10dp"
                 android:paddingEnd="12dp"
-                android:paddingBottom="6dp">
+                android:paddingBottom="6dp"
+                android:tag="dark_box">
 
                 <TextView
                     style="@style/Nemesis.Ui.SectionLabel"
@@ -51,7 +52,8 @@
                 android:paddingStart="12dp"
                 android:paddingTop="10dp"
                 android:paddingEnd="12dp"
-                android:paddingBottom="6dp">
+                android:paddingBottom="6dp"
+                android:tag="dark_box">
 
                 <TextView
                     style="@style/Nemesis.Ui.SectionLabel"
@@ -75,7 +77,8 @@
             android:paddingStart="12dp"
             android:paddingTop="10dp"
             android:paddingEnd="12dp"
-            android:paddingBottom="6dp">
+            android:paddingBottom="6dp"
+            android:tag="dark_box">
 
             <LinearLayout
                 android:layout_width="match_parent"
@@ -89,6 +92,17 @@
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
                     android:text="@string/ui_settings_section_controller" />
+
+                <androidx.appcompat.widget.AppCompatButton
+                    android:id="@+id/settings_controls_import"
+                    style="@style/Nemesis.Ui.Button.Outline"
+                    android:layout_width="wrap_content"
+                    android:layout_height="22dp"
+                    android:layout_marginEnd="6dp"
+                    android:layout_marginBottom="4dp"
+                    android:tag="theme_outline_btn"
+                    android:text="@string/ui_import_controls_title"
+                    android:textSize="9.5sp" />
 
                 <androidx.appcompat.widget.AppCompatButton
                     android:id="@+id/settings_controls_edit"

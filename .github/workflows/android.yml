@@ -3,6 +3,12 @@ name: Android CI
 on:
   push:
   workflow_dispatch:
+    inputs:
+      publish_release:
+        description: 'Publish GitHub preview release'
+        type: boolean
+        default: false
+        required: false
   pull_request:
     types: [labeled]
 
@@ -10,7 +16,159 @@ permissions:
   contents: write
 
 jobs:
+  build-rust-libs:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { abi: arm64-v8a, target: aarch64-linux-android }
+          - { abi: armeabi-v7a, target: armv7-linux-androideabi }
+          - { abi: x86_64, target: x86_64-linux-android }
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      STARLING_COMMIT: "7a34d592d5da792abe8a003eaab564f2711a83fb"
+      RUST_VERSION: "0.9.0.${{ github.run_number }}"
+    steps:
+      - name: Checkout Nemesis Launcher
+        uses: actions/checkout@v4
+
+      - name: Checkout Starling upstream
+        uses: actions/checkout@v4
+        with:
+          repository: starling-client/starling
+          ref: preview-2026.12.05
+          fetch-depth: 1
+          path: starling
+
+      - name: Pin Starling revision and apply Rust patches
+        run: |
+          RUST_VERSION_CODE=$((100 + GITHUB_RUN_NUMBER))
+          git -C starling checkout "$STARLING_COMMIT"
+          python3 rust-client/apply_rust_patches.py starling \
+            --version "$RUST_VERSION" \
+            --version-code "$RUST_VERSION_CODE"
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      - name: Install Android SDK components
+        run: |
+          (yes || true) | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install \
+            "build-tools;35.0.0" "platforms;android-36" "ndk;28.2.13676358" > /dev/null
+
+      - name: Install Rust for Android and cargo-ndk
+        working-directory: starling
+        run: |
+          bash tools/ci/rustup_install.sh --profile minimal --component rust-src --target ${{ matrix.target }}
+          cargo install cargo-ndk --version 3.5.4 --locked
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: starling
+          shared-key: nemesis-rust-${{ matrix.abi }}
+
+      - name: Prepare native mod dylib SDK (arm64-v8a)
+        if: matrix.abi == 'arm64-v8a'
+        working-directory: starling
+        run: python3 tools/android_native_sdk.py prepare
+
+      - name: Build embedded Rust libraries and assets
+        working-directory: starling
+        env:
+          RUSTFLAGS: ${{ matrix.abi == 'arm64-v8a' && '-C prefer-dynamic' || '' }}
+        run: |
+          set +e
+          python3 packaging/android/build_apk.py \
+            --abi "${{ matrix.abi }}" \
+            --profile quick \
+            --export-embed-dir "${{ github.workspace }}/embed-rust" 2>&1 | tee /tmp/rust-build.log
+          rc=${PIPESTATUS[0]}
+          set -e
+          if [ "$rc" -ne 0 ]; then
+            python3 - <<'PY'
+          from pathlib import Path
+          lines = Path("/tmp/rust-build.log").read_text(errors="replace").splitlines()
+          errs = [l for l in lines if l.startswith("error") or " --> " in l or l.startswith("build_apk:")]
+          for line in (errs[:15] if errs else lines[-15:]):
+              print(f"::error::{line}")
+          PY
+            exit "$rc"
+          fi
+
+      - name: Upload embedded Rust native libs and assets
+        uses: actions/upload-artifact@v4
+        with:
+          name: rust-embed-${{ matrix.abi }}
+          path: embed-rust/
+          retention-days: 1
+          if-no-files-found: error
+
+  # Krypton Wrapper (NG-GL4ES, MIT) is built from its upstream source at a pinned commit
+  # and staged into the app's jniLibs, the same way the embedded Rust libraries are staged.
+  # Upstream ships arm64-v8a builds only.
+  build-renderers:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 120
+    env:
+      KRYPTON_PLUGIN_COMMIT: "820174bb451424e93513ad7cd09756c3c3e185ab"
+    steps:
+      - uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Install Android SDK components
+        run: |
+          (yes || true) | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install \
+            "platforms;android-35" \
+            "ndk;27.3.13750724" > /dev/null
+
+      - name: Build Krypton Wrapper (libng_gl4es.so)
+        run: |
+          set -o pipefail
+          git clone https://github.com/BZLZHH/NGG-FCLRendererPlugin.git krypton
+          cd krypton
+          git checkout "$KRYPTON_PLUGIN_COMMIT"
+          # the root .gitmodules uses an SSH URL, which CI cannot use; rewrite it in-place instead of
+          # url.insteadOf (which GIT_DIR-scoped submodule clones do not reliably honour)
+          sed -i 's|git@github.com:|https://github.com/|g' .gitmodules
+          git submodule update --init --recursive
+          chmod +x ./gradlew
+          ./gradlew :NGG:assembleRelease --console=plain 2>&1 | tee /tmp/krypton-build.log
+          mkdir -p ../renderer-natives
+          cd ../renderer-natives
+          python3 - <<'PY'
+          import glob, shutil, zipfile
+          aars = glob.glob("../krypton/NGG/build/outputs/aar/*-release.aar")
+          assert aars, "no krypton release AAR produced"
+          with zipfile.ZipFile(aars[0]) as zf:
+              entry = next(e for e in zf.namelist()
+                           if e.startswith("jni/arm64-v8a/") and e.endswith("libng_gl4es.so"))
+              with zf.open(entry) as src, open("libng_gl4es.so", "wb") as dst:
+                  shutil.copyfileobj(src, dst)
+          print("extracted libng_gl4es.so")
+          PY
+          ls -lh
+
+      - name: Upload renderer native libs
+        uses: actions/upload-artifact@v4
+        with:
+          name: renderer-natives
+          path: renderer-natives/
+          retention-days: 1
+          if-no-files-found: error
+
   build:
+    needs: [build-rust-libs, build-renderers]
     runs-on: ubuntu-22.04
     env:
       UPLOAD_KEYSTORE_PASSWORD: ${{ secrets.UPLOAD_NEXT_KEYSTORE_PASSWORD }}
@@ -21,6 +179,35 @@ jobs:
         uses: actions/checkout@v3
         with:
           submodules: true
+
+      - name: Download embedded Rust native libs and assets
+        uses: actions/download-artifact@v4
+        with:
+          pattern: rust-embed-*
+          path: embed-rust
+          merge-multiple: true
+
+      - name: Download renderer native libs
+        uses: actions/download-artifact@v4
+        with:
+          name: renderer-natives
+          path: app/src/main/jniLibs/arm64-v8a
+
+      - name: Stage embedded Rust libs and assets into app
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 - <<'PY'
+          import shutil
+          from pathlib import Path
+          shutil.copytree("embed-rust/jniLibs", "app/src/main/jniLibs", dirs_exist_ok=True)
+          shutil.copytree("embed-rust/assets", "app/src/main/assets", dirs_exist_ok=True)
+          PY
+          ls -lh app/src/main/jniLibs/arm64-v8a/ app/src/main/assets/
+          # Remove intermediate rust-embed-* artifacts so the completed run only keeps APK artifacts
+          for id in $(gh api "repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/artifacts" --jq '.artifacts[] | select(.name | startswith("rust-embed-")) | .id'); do
+            gh api -X DELETE "repos/${{ github.repository }}/actions/artifacts/$id" || true
+          done
 
       - name: Get LTW
         uses: dawidd6/action-download-artifact@v6
@@ -65,7 +252,9 @@ jobs:
         run: |
           # Build the launcher and keep the log so failed builds are diagnosable from CI.
           gradle :app:assembleFullDebug --stacktrace 2>&1 | tee out/build-full-debug.log
-          mv app/build/outputs/apk/full/debug/app-full-debug.apk out/app-debug-full.apk
+          mv app/build/outputs/apk/full/debug/app-full-universal-debug.apk out/app-debug-full.apk
+          mv app/build/outputs/apk/full/debug/app-full-arm64-v8a-debug.apk out/app-debug-full-arm64-v8a.apk
+          mv app/build/outputs/apk/full/debug/app-full-armeabi-v7a-debug.apk out/app-debug-full-armeabi-v7a.apk
 
       - name: Report debug build failure
         if: failure()
@@ -90,37 +279,85 @@ jobs:
       - name: Build Debug .apk (No runtime)
         run: |
           gradle :app:assembleNoruntimeDebug
-          mv app/build/outputs/apk/noruntime/debug/app-noruntime-debug.apk out/app-debug-noruntime.apk
+          mv app/build/outputs/apk/noruntime/debug/app-noruntime-universal-debug.apk out/app-debug-noruntime.apk
+          mv app/build/outputs/apk/noruntime/debug/app-noruntime-arm64-v8a-debug.apk out/app-debug-noruntime-arm64-v8a.apk
+          mv app/build/outputs/apk/noruntime/debug/app-noruntime-armeabi-v7a-debug.apk out/app-debug-noruntime-armeabi-v7a.apk
       - name: Build Nightly Release .apk
         if: github.repository_owner == 'MojoLauncher' && github.ref_name == 'v3_openjdk'
         run: |
           gradle :app:assembleFullPubRelease
           mv app/build/outputs/apk/full/pubRelease/app-full-pubRelease.apk out/NemesisLauncher-release.apk
+      - name: Package Rust OTA bundles
+        if: github.event_name == 'workflow_dispatch' && inputs.publish_release == true
+        run: |
+          python3 - <<'PY'
+          import zipfile
+          from pathlib import Path
+          out = Path("out")
+          out.mkdir(exist_ok=True)
+          kit = Path("app/src/main/assets/prepare-kit.zip")
+          for abi in ("arm64-v8a", "armeabi-v7a", "x86_64"):
+              abi_dir = Path("app/src/main/jniLibs") / abi
+              if not abi_dir.is_dir():
+                  continue
+              zip_path = out / f"rust-ota-{abi}.zip"
+              with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+                  for so in sorted(abi_dir.glob("*.so")):
+                      zf.write(so, f"lib/{abi}/{so.name}")
+                  if kit.is_file():
+                      zf.write(kit, "prepare-kit.zip")
+              print(f"Packaged {zip_path} ({zip_path.stat().st_size} bytes)")
+          PY
+
       - name: Gen md5sums
         run: |
-          md5sum out/app-debug-full.apk > out/app-debug-full.md5
-          md5sum out/app-debug-noruntime.apk > out/app-debug-noruntime.md5
+          md5sum out/app-debug-full*.apk > out/app-debug-full.md5
+          md5sum out/app-debug-noruntime*.apk > out/app-debug-noruntime.md5
 
-      - name: Upload Debug APK
+      - name: Upload Debug APK (64-bit arm64-v8a)
         uses: actions/upload-artifact@v4
         with:
-          name: app-debug
+          name: app-debug-full-arm64-v8a
+          path: out/app-debug-full-arm64-v8a.apk
+
+      - name: Upload Debug APK (32-bit armeabi-v7a)
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-debug-full-armeabi-v7a
+          path: out/app-debug-full-armeabi-v7a.apk
+
+      - name: Upload Debug APK (Universal)
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-debug-full-universal
           path: out/app-debug-full.apk
 
-      - name: Upload Debug APK (No runtime)
+      - name: Upload Debug APK (No runtime, 64-bit arm64-v8a)
         uses: actions/upload-artifact@v4
         with:
-          name: app-debug-noruntime
+          name: app-debug-noruntime-arm64-v8a
+          path: out/app-debug-noruntime-arm64-v8a.apk
+
+      - name: Upload Debug APK (No runtime, 32-bit armeabi-v7a)
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-debug-noruntime-armeabi-v7a
+          path: out/app-debug-noruntime-armeabi-v7a.apk
+
+      - name: Upload Debug APK (No runtime, Universal)
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-debug-noruntime-universal
           path: out/app-debug-noruntime.apk
 
-      - name: Publish fork prerelease
-        if: github.repository_owner != 'MojoLauncher' && github.event_name != 'pull_request'
+      - name: Publish fork release
+        if: github.repository_owner != 'MojoLauncher' && github.event_name == 'workflow_dispatch' && inputs.publish_release == true
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -x
           gh release delete preview --yes --cleanup-tag || true
-          gh release create preview --prerelease --target "${{ github.sha }}" --title "Nemesis Launcher Preview" --notes "Nemesis Launcher clean-light UI build.\nBranch: ${{ github.ref_name }}\nCommit: ${{ github.sha }}" out/app-debug-full.apk out/app-debug-noruntime.apk
+          gh release create preview --target "${{ github.sha }}" --title "Nemesis Launcher Release" --notes "Nemesis Launcher build with built-in Java & Rust editions.\nBranch: ${{ github.ref_name }}\nCommit: ${{ github.sha }}" out/app-debug-full*.apk out/app-debug-noruntime*.apk out/rust-ota-*.zip
 
       - name: Release Nightly APK
         if: github.repository_owner == 'MojoLauncher' && github.ref_name == 'v3_openjdk'

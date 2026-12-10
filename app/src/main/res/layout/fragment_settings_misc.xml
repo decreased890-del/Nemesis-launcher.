@@ -22,7 +22,8 @@
             android:paddingStart="12dp"
             android:paddingTop="10dp"
             android:paddingEnd="12dp"
-            android:paddingBottom="6dp">
+            android:paddingBottom="6dp"
+            android:tag="dark_box">
 
             <TextView
                 style="@style/Nemesis.Ui.SectionLabel"
@@ -52,7 +53,8 @@
             android:paddingStart="12dp"
             android:paddingTop="10dp"
             android:paddingEnd="12dp"
-            android:paddingBottom="6dp">
+            android:paddingBottom="6dp"
+            android:tag="dark_box">
 
             <TextView
                 style="@style/Nemesis.Ui.SectionLabel"

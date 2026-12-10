@@ -44,10 +44,12 @@ public class ProgressLayout extends ConstraintLayout implements TaskCountListene
     public static final String INSTANCE_INSTALL = "instance_install";
     public static final String DATA_MIGRATION = "data_migration";
     public static final String DRIVER_INSTALL = "driver_install";
+    public static final String RUST_PREPARE = "rust_prepare";
 
     private static final String[] PRIMARY_ORDER = {
-            DOWNLOAD_GAME, INSTALL_MODPACK, INSTANCE_INSTALL, UNPACK_RUNTIME, DOWNLOAD_VERSION_LIST,
-            EXTRACT_COMPONENTS, EXTRACT_SINGLE_FILES, DATA_MIGRATION, DRIVER_INSTALL, AUTHENTICATE
+            RUST_PREPARE, DOWNLOAD_GAME, INSTALL_MODPACK, INSTANCE_INSTALL, UNPACK_RUNTIME,
+            DOWNLOAD_VERSION_LIST, EXTRACT_COMPONENTS, EXTRACT_SINGLE_FILES, DATA_MIGRATION,
+            DRIVER_INSTALL, AUTHENTICATE
     };
 
     private static final int STATE_PENDING = 0;
@@ -89,6 +91,7 @@ public class ProgressLayout extends ConstraintLayout implements TaskCountListene
     private TextView mRingPercent;
     private LinearLayout mList;
     private Button mCancel;
+    private Button mHide;
     private boolean mMinimized;
     private boolean mRefreshScheduled;
     private String mListSignature = "";
@@ -141,7 +144,12 @@ public class ProgressLayout extends ConstraintLayout implements TaskCountListene
         mRingMessage = findViewById(R.id.progress_ring_message);
         mList = findViewById(R.id.progress_list);
         mCancel = findViewById(R.id.progress_cancel);
-        mCancel.setOnClickListener(v -> onSecondaryClicked());
+        mHide = findViewById(R.id.progress_hide);
+        mCancel.setOnClickListener(v -> onCancelClicked());
+        mHide.setOnClickListener(v -> {
+            mMinimized = true;
+            refresh();
+        });
         mPill.setOnClickListener(v -> {
             mMinimized = false;
             refresh();
@@ -195,14 +203,28 @@ public class ProgressLayout extends ConstraintLayout implements TaskCountListene
     }
 
     private static boolean isCancellable(String key) {
-        return DOWNLOAD_GAME.equals(key) || INSTALL_MODPACK.equals(key) || INSTANCE_INSTALL.equals(key);
+        return DOWNLOAD_GAME.equals(key)
+                || INSTALL_MODPACK.equals(key)
+                || INSTANCE_INSTALL.equals(key)
+                || RUST_PREPARE.equals(key);
     }
 
-    private void onSecondaryClicked() {
+    private void onCancelClicked() {
+        boolean cancelledRust = false;
         for(ProgressKeeper.Entry entry : ProgressKeeper.getStates()) {
-            if(isCancellable(entry.key)) ProgressKeeper.cancel(entry.key);
+            if(RUST_PREPARE.equals(entry.key)) {
+                git.artdeell.nemesis.rust.RustClientManager.cancelBackgroundPrepare(getContext());
+                cancelledRust = true;
+            } else if(isCancellable(entry.key)) {
+                ProgressKeeper.cancel(entry.key);
+            }
         }
-        mMinimized = true;
+        if(cancelledRust) {
+            ProgressLayout.clearProgress(RUST_PREPARE);
+            mMinimized = false;
+        } else {
+            mMinimized = true;
+        }
         refresh();
     }
 
@@ -316,7 +338,10 @@ public class ProgressLayout extends ConstraintLayout implements TaskCountListene
 
         updateList(primary, states);
 
-        mCancel.setText(cancellable ? R.string.ui_progress_cancel : R.string.ui_progress_hide);
+        mCancel.setText(R.string.ui_progress_cancel);
+        mCancel.setVisibility(cancellable ? VISIBLE : GONE);
+        mHide.setText(R.string.ui_progress_hide);
+        mHide.setVisibility(VISIBLE);
 
         // the details of a task change without a progress event, keep polling while visible
         scheduleRefresh();
@@ -324,6 +349,9 @@ public class ProgressLayout extends ConstraintLayout implements TaskCountListene
 
     private String titleOf(String key) {
         String subject = ProgressKeeper.getTitle(key);
+        if(RUST_PREPARE.equals(key)) {
+            return subject != null ? subject : getContext().getString(R.string.rust_preparing_title);
+        }
         if(DOWNLOAD_GAME.equals(key)) {
             return subject == null
                     ? getContext().getString(R.string.ui_progress_downloading_generic)

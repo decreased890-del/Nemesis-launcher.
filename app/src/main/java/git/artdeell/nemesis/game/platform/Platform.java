@@ -245,6 +245,16 @@ public class Platform {
     }
 
     /**
+     * Remove a grab listener. Callers must unregister when their view hierarchy goes away,
+     * otherwise every game start leaks the previous listener (and everything it captured).
+     *
+     * @param pgl Grab listener to remove
+     */
+    public static void removeGrabListener(PlatformGrabListener pgl) {
+        grabListeners.remove(pgl);
+    }
+
+    /**
      * Trigger surface recreate on implementation. Needs to be called each time a surface object becomes invalid
      *
      * @param surface Surface object

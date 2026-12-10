@@ -30,18 +30,21 @@ import git.artdeell.nemesis.authenticator.accounts.Accounts;
 import git.artdeell.nemesis.authenticator.listener.LoginListener;
 import git.artdeell.nemesis.instances.Instance;
 import git.artdeell.nemesis.instances.Instances;
+import git.artdeell.nemesis.rust.RustClientManager;
 import git.artdeell.nemesis.utils.FileUtils;
 
 /**
  * Puts a skin or a cape on the selected account.
- * Microsoft accounts upload to Mojang, offline accounts keep the texture on the device
- * (the launcher shows it and skin mods such as CustomSkinLoader pick it up from the game directory).
- * Ely.by has no public upload api, so its website is opened instead.
+ * Microsoft accounts upload skins to Mojang, while capes (and Ely.by / Offline skins & capes)
+ * are equipped seamlessly inside the launcher for both Rust (wardrobe, local skin fallback +
+ * wavy cape) and Java (CustomSkinLoader).
  */
 public class SkinApplier {
     private static final String SKIN_UPLOAD_URL = "https://api.minecraftservices.com/minecraft/profile/skins";
-    private static final String ELY_BY_SKINS = "https://ely.by/skins";
     private static final String CUSTOM_SKIN_LOADER = "CustomSkinLoader";
+    public static final String RUST_CAPE_FILE = "nemesis-cape.png";
+    /** The skin file the Rust edition reads from `skins/` (the global fallback choice, see SkinChoice). */
+    public static final String RUST_SKIN_FILE = "nemesis-skin.png";
 
     /** Called on the main thread when the operation is over. */
     public interface Callback {
@@ -63,20 +66,13 @@ public class SkinApplier {
                     post(callback, false, R.string.skins_no_account, null);
                     return;
                 }
-                if (account.isLocal()) {
-                    applyLocal(account, texture, slim, cape);
-                    post(callback, true, cape ? R.string.capes_applied_local_toast : R.string.skins_applied_local_toast,
-                            account.username);
-                } else if (account.authType == AuthType.MICROSOFT) {
-                    if (cape) {
-                        post(callback, false, R.string.capes_microsoft_unsupported, null);
-                        return;
-                    }
+                if (account.authType == AuthType.MICROSOFT && !cape) {
                     uploadToMicrosoft(account, texture, slim);
                     post(callback, true, R.string.skins_applied_toast, account.username);
                 } else {
-                    Tools.runOnUiThread(() -> openWebsite(applicationContext, ELY_BY_SKINS));
-                    post(callback, false, cape ? R.string.capes_elyby_unsupported : R.string.skins_elyby_unsupported, null);
+                    applyLocal(applicationContext, account, texture, slim, cape);
+                    post(callback, true, cape ? R.string.capes_applied_local_toast : R.string.skins_applied_local_toast,
+                            account.username);
                 }
             } catch (Exception e) {
                 Tools.showErrorRemote(applicationContext.getString(R.string.skins_upload_failed), e);
@@ -86,22 +82,27 @@ public class SkinApplier {
     }
 
     /**
-     * Minecraft plays an animated cape when its frames are stacked in a single texture, one under
-     * the other (e.g. 64x64 for two frames). The library hands out sprite sheets, so they are
-     * re-stacked here before the file is stored or uploaded.
+     * The game plays a cape as a single texture in the usual 64x32 layout (its multiples keep the
+     * layout too). The cape library hands out animated sprite sheets — frames stacked one under
+     * the other — and a stacked file is not a valid cape: stacked ghost frames stretched over the
+     * cape UVs. The first frame of the sheet is a proper cape texture, so that is what is stored.
      */
     private static byte[] capeTexture(byte[] png) {
         SkinTexture.Frames frames = SkinTexture.decode(png, true);
-        if (frames == null) return png;
-        if (frames.bitmaps.length <= 1) return png;
-        Bitmap stacked = SkinTexture.stack(frames);
-        if (stacked == null) return png;
+        if (frames == null || frames.bitmaps.length == 0) return png;
+        if (frames.bitmaps.length == 1) {
+            frames.bitmaps[0].recycle();
+            return png;
+        }
+        Bitmap first = frames.bitmaps[0];
         try {
             ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
-            stacked.compress(Bitmap.CompressFormat.PNG, 100, outputStream);
+            first.compress(Bitmap.CompressFormat.PNG, 100, outputStream);
             return outputStream.toByteArray();
         } finally {
-            stacked.recycle();
+            for (Bitmap frame : frames.bitmaps) {
+                if (frame != null && !frame.isRecycled()) frame.recycle();
+            }
         }
     }
 
@@ -119,7 +120,7 @@ public class SkinApplier {
         }
     }
 
-    private static void applyLocal(Account account, byte[] png, boolean slim, boolean cape) throws IOException {
+    private static void applyLocal(Context context, Account account, byte[] png, boolean slim, boolean cape) throws IOException {
         File directory = new File(Tools.DIR_DATA, "skins");
         FileUtils.ensureDirectory(directory);
         String key = account.getStorageKey();
@@ -132,17 +133,210 @@ public class SkinApplier {
                 outputStream.write((slim ? "slim" : "classic").getBytes(StandardCharsets.UTF_8));
             }
             account.setSkinFaceFromTexture(BitmapFactory.decodeByteArray(png, 0, png.length));
+            // The Rust edition reads a global fallback skin from `skins/` (per-account wardrobe
+            // choices made in-game take precedence over this one). Best effort: a failure here
+            // must not fail the skin apply itself.
+            try {
+                syncSkinBytesToRust(context, png, slim);
+            } catch (Throwable t) {
+                android.util.Log.w("SkinApplier", "Could not sync equipped skin to Rust", t);
+            }
+        } else {
+            syncCapeBytesToRust(context, png);
         }
         // CustomSkinLoader and similar mods read <game dir>/CustomSkinLoader/{skins,capes}/<name>.png
         File gameDirectory = gameDirectory();
         if (gameDirectory != null) {
-            File target = new File(gameDirectory, CUSTOM_SKIN_LOADER + "/" + (cape ? "capes" : "skins"));
+            File cslRoot = new File(gameDirectory, CUSTOM_SKIN_LOADER);
+            File target = new File(cslRoot, cape ? "capes" : "skins");
             FileUtils.ensureDirectory(target);
             try (InputStream inputStream = new FileInputStream(stored);
                  OutputStream outputStream = new FileOutputStream(new File(target, account.username + ".png"))) {
                 IOUtils.copy(inputStream, outputStream);
             }
+            ensureCustomSkinLoaderConfig(cslRoot);
         }
+    }
+
+    /** Ensures CustomSkinLoader prioritizes local skins/capes equipped in-launcher. */
+    private static void ensureCustomSkinLoaderConfig(File cslRoot) {
+        try {
+            File cfg = new File(cslRoot, "CustomSkinLoader.json");
+            if (cfg.exists()) return;
+            String json = "{\n"
+                    + "  \"enable\": true,\n"
+                    + "  \"enableDynamicSkull\": true,\n"
+                    + "  \"enableTransparentSkin\": true,\n"
+                    + "  \"loadlist\": [\n"
+                    + "    {\"name\": \"LocalSkin\", \"type\": \"Legacy\", \"skin\": \"CustomSkinLoader/skins/{USERNAME}.png\", \"cape\": \"CustomSkinLoader/capes/{USERNAME}.png\"},\n"
+                    + "    {\"name\": \"ElyBy\", \"type\": \"ElyByAPI\"},\n"
+                    + "    {\"name\": \"Mojang\", \"type\": \"MojangAPI\"}\n"
+                    + "  ]\n"
+                    + "}\n";
+            try (FileOutputStream fos = new FileOutputStream(cfg)) {
+                fos.write(json.getBytes(StandardCharsets.UTF_8));
+            }
+        } catch (Throwable ignored) {}
+    }
+
+    /** Syncs the current account's locally equipped skin (if any) into Rust's player directories. */
+    public static void syncActiveSkinToRust(Context context) {
+        try {
+            Account account = Accounts.getCurrent();
+            if (account == null) return;
+            File skinsDir = new File(Tools.DIR_DATA, "skins");
+            String key = account.getStorageKey();
+            File stored = new File(skinsDir, key + ".png");
+            File modelFile = new File(skinsDir, key + ".model");
+            if (stored.isFile()) {
+                byte[] bytes = org.apache.commons.io.FileUtils.readFileToByteArray(stored);
+                boolean slim = false;
+                if (modelFile.isFile()) {
+                    try {
+                        slim = new String(org.apache.commons.io.FileUtils.readFileToByteArray(modelFile),
+                                StandardCharsets.UTF_8).trim().equalsIgnoreCase("slim");
+                    } catch (Throwable ignored) {
+                        // fall back to classic
+                    }
+                }
+                syncSkinBytesToRust(context, bytes, slim);
+                return;
+            }
+            removeRustSkinFile(context.getFilesDir());
+            removeRustSkinFile(new File(context.getFilesDir(), "starling"));
+            removeRustSkinFile(RustClientManager.sharedRustFolder(context));
+            removeRustSkinFile(RustClientManager.getActiveGameDir(context));
+        } catch (Throwable ignored) {}
+    }
+
+    private static void syncSkinBytesToRust(Context context, byte[] png, boolean slim) throws IOException {
+        writeSkinFile(context.getFilesDir(), png, slim);
+        writeSkinFile(new File(context.getFilesDir(), "starling"), png, slim);
+        writeSkinFile(RustClientManager.sharedRustFolder(context), png, slim);
+        writeSkinFile(RustClientManager.getActiveGameDir(context), png, slim);
+    }
+
+    private static void writeSkinFile(File dir, byte[] png, boolean slim) throws IOException {
+        if (dir == null) return;
+        FileUtils.ensureDirectory(dir);
+        File skinsDir = new File(dir, "skins");
+        FileUtils.ensureDirectory(skinsDir);
+        org.apache.commons.io.FileUtils.writeByteArrayToFile(new File(skinsDir, RUST_SKIN_FILE), png);
+        writeSunrisePlayerSkin(dir, slim);
+    }
+
+    /** Sets the global fallback skin choice in nemesis-player.txt (`key:value` lines, no spaces). */
+    private static void writeSunrisePlayerSkin(File dir, boolean slim) throws IOException {
+        File target = new File(dir, "nemesis-player.txt");
+        java.util.List<String> kept = new java.util.ArrayList<>();
+        if (target.isFile()) {
+            try (java.io.BufferedReader reader = new java.io.BufferedReader(
+                    new java.io.InputStreamReader(new FileInputStream(target), StandardCharsets.UTF_8))) {
+                String line;
+                while ((line = reader.readLine()) != null) {
+                    String l = line.trim();
+                    if (l.startsWith("skin:") || l.startsWith("model:")) continue;
+                    if (!l.isEmpty()) kept.add(l);
+                }
+            }
+        }
+        kept.add("skin:" + RUST_SKIN_FILE);
+        kept.add("model:" + (slim ? "slim" : "classic"));
+        File tmp = new File(dir, "nemesis-player.txt.part");
+        try (FileOutputStream fos = new FileOutputStream(tmp)) {
+            for (String line : kept) {
+                fos.write((line + "\n").getBytes(StandardCharsets.UTF_8));
+            }
+        }
+        //noinspection ResultOfMethodCallIgnored
+        tmp.renameTo(target);
+    }
+
+    private static void removeRustSkinFile(File dir) {
+        if (dir == null) return;
+        File target = new File(new File(dir, "skins"), RUST_SKIN_FILE);
+        if (target.exists()) //noinspection ResultOfMethodCallIgnored
+            target.delete();
+        // Drop only the global skin line when it is exactly ours; keep everything else.
+        File playerTxt = new File(dir, "nemesis-player.txt");
+        try {
+            if (!playerTxt.isFile()) return;
+            java.util.List<String> kept = new java.util.ArrayList<>();
+            boolean changed = false;
+            try (java.io.BufferedReader reader = new java.io.BufferedReader(
+                    new java.io.InputStreamReader(new FileInputStream(playerTxt), StandardCharsets.UTF_8))) {
+                String line;
+                while ((line = reader.readLine()) != null) {
+                    String l = line.trim();
+                    if (l.equals("skin:" + RUST_SKIN_FILE)) { changed = true; continue; }
+                    if (!l.isEmpty()) kept.add(l);
+                }
+            }
+            if (!changed) return;
+            File tmp = new File(dir, "nemesis-player.txt.part");
+            try (FileOutputStream fos = new FileOutputStream(tmp)) {
+                for (String line : kept) {
+                    fos.write((line + "\n").getBytes(StandardCharsets.UTF_8));
+                }
+            }
+            //noinspection ResultOfMethodCallIgnored
+            tmp.renameTo(playerTxt);
+        } catch (Throwable ignored) {}
+    }
+
+    /** Syncs the current account's locally equipped cape (if any) into Rust's player directories. */
+    public static void syncActiveCapeToRust(Context context) {
+        try {
+            Account account = Accounts.getCurrent();
+            if (account == null) return;
+            File stored = new File(new File(Tools.DIR_DATA, "skins"), account.getStorageKey() + "_cape.png");
+            if (stored.isFile()) {
+                byte[] raw = org.apache.commons.io.FileUtils.readFileToByteArray(stored);
+                // Older builds stored the whole sprite sheet here; normalize to a single cape
+                // frame and heal the stored file, so the engine and CustomSkinLoader always see
+                // a valid 64x32-layout cape.
+                byte[] bytes = capeTexture(raw);
+                if (!java.util.Arrays.equals(raw, bytes)) {
+                    try {
+                        org.apache.commons.io.FileUtils.writeByteArrayToFile(stored, bytes);
+                    } catch (Throwable ignored) {
+                        // the normalized bytes are still forwarded below
+                    }
+                }
+                syncCapeBytesToRust(context, bytes);
+            } else {
+                removeRustCapeFile(context.getFilesDir());
+                removeRustCapeFile(new File(context.getFilesDir(), "starling"));
+                removeRustCapeFile(RustClientManager.sharedRustFolder(context));
+                removeRustCapeFile(RustClientManager.getActiveGameDir(context));
+            }
+        } catch (Throwable ignored) {}
+    }
+
+    private static void syncCapeBytesToRust(Context context, byte[] png) throws IOException {
+        writeCapeFile(context.getFilesDir(), png);
+        writeCapeFile(new File(context.getFilesDir(), "starling"), png);
+        writeCapeFile(RustClientManager.sharedRustFolder(context), png);
+        writeCapeFile(RustClientManager.getActiveGameDir(context), png);
+    }
+
+    private static void writeCapeFile(File dir, byte[] png) throws IOException {
+        if (dir == null) return;
+        FileUtils.ensureDirectory(dir);
+        File target = new File(dir, RUST_CAPE_FILE);
+        File tmp = new File(dir, RUST_CAPE_FILE + ".part");
+        try (FileOutputStream fos = new FileOutputStream(tmp)) {
+            fos.write(png);
+        }
+        //noinspection ResultOfMethodCallIgnored
+        tmp.renameTo(target);
+    }
+
+    private static void removeRustCapeFile(File dir) {
+        if (dir == null) return;
+        File target = new File(dir, RUST_CAPE_FILE);
+        if (target.exists()) //noinspection ResultOfMethodCallIgnored
+            target.delete();
     }
 
     private static File gameDirectory() {

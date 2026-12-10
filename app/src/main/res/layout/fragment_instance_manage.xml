@@ -1,0 +1,357 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:padding="12dp">
+
+    <!-- Top Glass Header -->
+    <LinearLayout
+        android:id="@+id/inst_header"
+        android:layout_width="match_parent"
+        android:layout_height="52dp"
+        android:background="@drawable/bg_glass_modal"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="10dp"
+        android:paddingEnd="10dp">
+
+        <ImageButton
+            android:id="@+id/inst_back_btn"
+            android:layout_width="32dp"
+            android:layout_height="32dp"
+            android:background="@drawable/bg_pill_outline"
+            android:contentDescription="@string/ui_back"
+            android:padding="7dp"
+            android:src="@drawable/ic_ui_back_white" />
+
+        <ImageView
+            android:id="@+id/inst_icon"
+            android:layout_width="32dp"
+            android:layout_height="32dp"
+            android:layout_marginStart="10dp"
+            android:background="@drawable/bg_glass_row"
+            android:padding="5dp"
+            android:src="@drawable/ic_nemesis_mark" />
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="10dp"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/inst_title"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:fontFamily="@font/inter_bold"
+                android:maxLines="1"
+                android:text="Instance"
+                android:textColor="#FFFFFFFF"
+                android:textSize="14.5sp" />
+
+            <TextView
+                android:id="@+id/inst_subtitle"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:text="1.21.4 · Fabric"
+                android:textColor="#B8FFFFFF"
+                android:textSize="10.5sp" />
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/inst_playtime_chip"
+            android:layout_width="wrap_content"
+            android:layout_height="26dp"
+            android:layout_marginEnd="8dp"
+            android:background="@drawable/bg_status_purple_pill"
+            android:fontFamily="@font/inter_semibold"
+            android:gravity="center"
+            android:paddingStart="10dp"
+            android:paddingEnd="10dp"
+            android:text="0m played"
+            android:textColor="#FFE7DBFF"
+            android:textSize="10.5sp" />
+
+        <TextView
+            android:id="@+id/inst_play_btn"
+            android:layout_width="96dp"
+            android:layout_height="34dp"
+            android:background="@drawable/bg_purple_cta"
+            android:clickable="true"
+            android:focusable="true"
+            android:fontFamily="@font/inter_bold"
+            android:gravity="center"
+            android:text="@string/main_play"
+            android:textColor="#FFFFFFFF"
+            android:textSize="12sp" />
+    </LinearLayout>
+
+    <!-- Main Split: Left Tabs + Right Panel -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_marginTop="10dp"
+        android:layout_weight="1"
+        android:orientation="horizontal">
+
+        <!-- Left Navigation Rail -->
+        <ScrollView
+            android:layout_width="162dp"
+            android:layout_height="match_parent"
+            android:background="@drawable/bg_glass_modal"
+            android:overScrollMode="never"
+            android:padding="7dp"
+            android:scrollbars="none"
+            android:tag="dark_box">
+
+            <LinearLayout
+                android:id="@+id/inst_tabs_container"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/inst_tab_mods"
+                    android:layout_width="match_parent"
+                    android:layout_height="33dp"
+                    android:background="@drawable/bg_sidebar_pill_item"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:fontFamily="@font/inter_semibold"
+                    android:gravity="center_vertical"
+                    android:paddingStart="11dp"
+                    android:paddingEnd="10dp"
+                    android:text="@string/instance_tab_mods"
+                    android:textColor="#FFFFFFFF"
+                    android:textSize="11.5sp" />
+
+                <TextView
+                    android:id="@+id/inst_tab_resourcepacks"
+                    android:layout_width="match_parent"
+                    android:layout_height="33dp"
+                    android:layout_marginTop="3dp"
+                    android:background="@drawable/bg_sidebar_pill_item"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:fontFamily="@font/inter_semibold"
+                    android:gravity="center_vertical"
+                    android:paddingStart="11dp"
+                    android:paddingEnd="10dp"
+                    android:text="@string/instance_tab_resourcepacks"
+                    android:textColor="#FFFFFFFF"
+                    android:textSize="11.5sp" />
+
+                <TextView
+                    android:id="@+id/inst_tab_shaderpacks"
+                    android:layout_width="match_parent"
+                    android:layout_height="33dp"
+                    android:layout_marginTop="3dp"
+                    android:background="@drawable/bg_sidebar_pill_item"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:fontFamily="@font/inter_semibold"
+                    android:gravity="center_vertical"
+                    android:paddingStart="11dp"
+                    android:paddingEnd="10dp"
+                    android:text="@string/instance_tab_shaderpacks"
+                    android:textColor="#FFFFFFFF"
+                    android:textSize="11.5sp" />
+
+                <TextView
+                    android:id="@+id/inst_tab_worlds"
+                    android:layout_width="match_parent"
+                    android:layout_height="33dp"
+                    android:layout_marginTop="3dp"
+                    android:background="@drawable/bg_sidebar_pill_item"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:fontFamily="@font/inter_semibold"
+                    android:gravity="center_vertical"
+                    android:paddingStart="11dp"
+                    android:paddingEnd="10dp"
+                    android:text="@string/instance_tab_worlds"
+                    android:textColor="#FFFFFFFF"
+                    android:textSize="11.5sp" />
+
+                <View
+                    android:layout_width="match_parent"
+                    android:layout_height="1dp"
+                    android:layout_marginTop="6dp"
+                    android:layout_marginBottom="6dp"
+                    android:background="#24FFFFFF" />
+
+                <TextView
+                    android:id="@+id/inst_tab_settings"
+                    android:layout_width="match_parent"
+                    android:layout_height="33dp"
+                    android:background="@drawable/bg_sidebar_pill_item"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:fontFamily="@font/inter_semibold"
+                    android:gravity="center_vertical"
+                    android:paddingStart="11dp"
+                    android:paddingEnd="10dp"
+                    android:text="@string/instance_tab_settings"
+                    android:textColor="#FFFFFFFF"
+                    android:textSize="11.5sp" />
+
+                <TextView
+                    android:id="@+id/inst_tab_loader"
+                    android:layout_width="match_parent"
+                    android:layout_height="33dp"
+                    android:layout_marginTop="3dp"
+                    android:background="@drawable/bg_sidebar_pill_item"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:fontFamily="@font/inter_semibold"
+                    android:gravity="center_vertical"
+                    android:paddingStart="11dp"
+                    android:paddingEnd="10dp"
+                    android:text="@string/instance_tab_loader"
+                    android:textColor="#FFFFFFFF"
+                    android:textSize="11.5sp" />
+
+                <TextView
+                    android:id="@+id/inst_tab_logs"
+                    android:layout_width="match_parent"
+                    android:layout_height="33dp"
+                    android:layout_marginTop="3dp"
+                    android:background="@drawable/bg_sidebar_pill_item"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:fontFamily="@font/inter_semibold"
+                    android:gravity="center_vertical"
+                    android:paddingStart="11dp"
+                    android:paddingEnd="10dp"
+                    android:text="@string/instance_tab_logs"
+                    android:textColor="#FFFFFFFF"
+                    android:textSize="11.5sp" />
+
+                <TextView
+                    android:id="@+id/inst_tab_files"
+                    android:layout_width="match_parent"
+                    android:layout_height="33dp"
+                    android:layout_marginTop="3dp"
+                    android:background="@drawable/bg_sidebar_pill_item"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:fontFamily="@font/inter_semibold"
+                    android:gravity="center_vertical"
+                    android:paddingStart="11dp"
+                    android:paddingEnd="10dp"
+                    android:text="@string/instance_tab_files"
+                    android:textColor="#FFFFFFFF"
+                    android:textSize="11.5sp" />
+
+                <TextView
+                    android:id="@+id/inst_tab_playtime"
+                    android:layout_width="match_parent"
+                    android:layout_height="33dp"
+                    android:layout_marginTop="3dp"
+                    android:background="@drawable/bg_sidebar_pill_item"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:fontFamily="@font/inter_semibold"
+                    android:gravity="center_vertical"
+                    android:paddingStart="11dp"
+                    android:paddingEnd="10dp"
+                    android:text="@string/instance_tab_playtime"
+                    android:textColor="#FFFFFFFF"
+                    android:textSize="11.5sp" />
+            </LinearLayout>
+        </ScrollView>
+
+        <!-- Right Content Panel -->
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_marginStart="10dp"
+            android:layout_weight="1"
+            android:background="@drawable/bg_glass_modal"
+            android:orientation="vertical"
+            android:padding="12dp"
+            android:tag="dark_box">
+
+            <!-- Toolbar for Mods / Resource Packs / Shader Packs / Worlds -->
+            <LinearLayout
+                android:id="@+id/inst_list_toolbar"
+                android:layout_width="match_parent"
+                android:layout_height="36dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <EditText
+                    android:id="@+id/inst_search_input"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:background="@drawable/bg_glass_row"
+                    android:hint="@string/instance_search_hint"
+                    android:imeOptions="actionSearch"
+                    android:inputType="text"
+                    android:maxLines="1"
+                    android:paddingStart="12dp"
+                    android:paddingEnd="12dp"
+                    android:textColor="#FFFFFFFF"
+                    android:textColorHint="#80FFFFFF"
+                    android:textSize="11.5sp" />
+
+                <TextView
+                    android:id="@+id/inst_add_btn"
+                    android:layout_width="wrap_content"
+                    android:layout_height="34dp"
+                    android:layout_marginStart="8dp"
+                    android:background="@drawable/bg_purple_cta"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:fontFamily="@font/inter_bold"
+                    android:gravity="center"
+                    android:paddingStart="14dp"
+                    android:paddingEnd="14dp"
+                    android:text="@string/instance_add_mods"
+                    android:textColor="#FFFFFFFF"
+                    android:textSize="11.5sp" />
+            </LinearLayout>
+
+            <androidx.recyclerview.widget.RecyclerView
+                android:id="@+id/inst_recycler"
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_marginTop="8dp"
+                android:layout_weight="1" />
+
+            <TextView
+                android:id="@+id/inst_empty_view"
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1"
+                android:gravity="center"
+                android:text="@string/instance_empty_items"
+                android:textColor="#90FFFFFF"
+                android:textSize="12.5sp"
+                android:visibility="gone" />
+
+            <!-- Scrollable detail panel for Settings / Loader / Logs / Files / Playtime -->
+            <ScrollView
+                android:id="@+id/inst_detail_scroll"
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1"
+                android:visibility="gone">
+
+                <LinearLayout
+                    android:id="@+id/inst_detail_container"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:paddingBottom="12dp" />
+            </ScrollView>
+        </LinearLayout>
+    </LinearLayout>
+</LinearLayout>

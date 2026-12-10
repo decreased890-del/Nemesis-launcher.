@@ -25,9 +25,11 @@ import git.artdeell.nemesis.Tools;
 import git.artdeell.nemesis.downloader.DownloadCancelledException;
 import git.artdeell.nemesis.instances.Instance;
 import git.artdeell.nemesis.instances.Instances;
+import git.artdeell.nemesis.modding.modpacks.models.Constants;
 import git.artdeell.nemesis.modding.modpacks.models.ModDetail;
 import git.artdeell.nemesis.modding.modpacks.models.SearchFilters;
 import git.artdeell.nemesis.progresskeeper.DownloaderProgressWrapper;
+import git.artdeell.nemesis.rust.RustClientManager;
 import git.artdeell.nemesis.utils.DownloadUtils;
 import git.artdeell.nemesis.utils.FileUtils;
 import git.artdeell.nemesis.utils.lifecycle.ContextExecutor;
@@ -71,6 +73,13 @@ public class ContentInstaller {
         ProgressLayout.setTitle(ProgressLayout.INSTALL_MODPACK, detail.title);
         NemesisApplication.sExecutorService.execute(() -> {
             try {
+                if (detail.apiSource == Constants.SOURCE_SUNRISE || RustClientManager.isRustMode(context)) {
+                    String importedName = installIntoRust(context, detail, versionIndex);
+                    ContextExecutor.executeActivity(activity -> Toast.makeText(activity,
+                            activity.getString(R.string.rust_handing_to_client, importedName),
+                            Toast.LENGTH_SHORT).show());
+                    return;
+                }
                 String destination = install(detail, versionIndex);
                 final boolean needsLoader = detail.contentType == SearchFilters.CONTENT_MOD
                         && !hasModLoader(Instances.loadSelectedInstance());
@@ -96,24 +105,116 @@ public class ContentInstaller {
         });
     }
 
-    /**
-     * @return the path of the installed file or world, relative to the game directory
-     * @throws IOException in case of download, verification or write errors
-     */
-    public static String install(ModDetail detail, int versionIndex) throws IOException {
+    private static String installIntoRust(android.content.Context context, ModDetail detail, int versionIndex)
+            throws IOException {
+        if (!RustClientManager.isInstalled(context)) {
+            ContextExecutor.executeActivity(activity -> Toast.makeText(activity,
+                    R.string.rust_install_needed, Toast.LENGTH_LONG).show());
+            throw new DownloadCancelledException();
+        }
         if (detail.versionUrls == null || detail.versionUrls.length == 0) {
             throw new IOException("The project has no downloadable versions");
         }
-        if (versionIndex < 0) versionIndex = pickVersionIndex(detail);
+        if (versionIndex < 0) versionIndex = pickRustVersionIndex(detail);
         if (versionIndex >= detail.versionUrls.length) throw new IOException("Unknown version index");
         String url = detail.versionUrls[versionIndex];
         if (url == null || url.isEmpty()) throw new IOException("The version has no download url");
         String hash = detail.versionHashes != null && versionIndex < detail.versionHashes.length
                 ? detail.versionHashes[versionIndex] : null;
+        String fileName = fileNameOf(detail, versionIndex, url);
+        File gameDir = RustClientManager.getActiveGameDir(context);
+        byte[] buffer = new byte[8192];
 
-        Instance instance = Instances.loadSelectedInstance();
-        if (instance == null) throw new NoInstanceException();
-        File gameDirectory = instance.getGameDirectory();
+        if (detail.contentType == SearchFilters.CONTENT_WORLD) {
+            File archive = new File(new File(Tools.DIR_CACHE, "worlds"), fileName);
+            try {
+                download(url, hash, archive, buffer);
+                File destination = extractWorld(archive, new File(gameDir, DIR_SAVES), fileName);
+                return DIR_SAVES + "/" + destination.getName();
+            } finally {
+                //noinspection ResultOfMethodCallIgnored
+                archive.delete();
+            }
+        }
+
+        if (detail.contentType == SearchFilters.CONTENT_MOD
+                && detail.apiSource != Constants.SOURCE_SUNRISE
+                && fileName.toLowerCase(java.util.Locale.ROOT).endsWith(".jar")) {
+            File tmpJar = new File(new File(Tools.DIR_CACHE, "rust-port"), fileName);
+            try {
+                download(url, hash, tmpJar, buffer);
+                String modId = RustClientManager.portJavaMod(context, tmpJar);
+                return "nemesis-mods/" + modId;
+            } finally {
+                //noinspection ResultOfMethodCallIgnored
+                tmpJar.delete();
+            }
+        }
+
+        String subDir;
+        if (detail.contentType == SearchFilters.CONTENT_RESOURCEPACK) {
+            subDir = DIR_RESOURCEPACKS;
+        } else if (detail.contentType == SearchFilters.CONTENT_SHADER) {
+            subDir = DIR_SHADERPACKS;
+        } else if ("Native Mod".equals(detail.loader) || fileName.endsWith(".hnmod")) {
+            subDir = "nemesis-native-mods";
+        } else {
+            subDir = "nemesis-mods";
+        }
+
+        File destination = new File(new File(gameDir, subDir), fileName);
+        FileUtils.ensureParentDirectory(destination);
+        if (detail.apiSource == Constants.SOURCE_SUNRISE) {
+            DownloadUtils.downloadFileMonitored(url, destination, buffer,
+                    new DownloaderProgressWrapper(R.string.content_download_downloading,
+                            ProgressLayout.INSTALL_MODPACK));
+            if (hash != null && !hash.isEmpty()) {
+                try {
+                    if (!hash.equalsIgnoreCase(RustClientManager.sha256(destination))) {
+                        //noinspection ResultOfMethodCallIgnored
+                        destination.delete();
+                        throw new IOException("SHA-256 verification failed for " + fileName);
+                    }
+                } catch (IOException e) {
+                    throw e;
+                } catch (Exception e) {
+                    throw new IOException("Could not verify SHA-256", e);
+                }
+            }
+        } else {
+            download(url, hash, destination, buffer);
+        }
+        return subDir + "/" + fileName;
+    }
+
+    private static int pickRustVersionIndex(ModDetail detail) {
+        if (detail != null && detail.mcVersionNames != null) {
+            for (int i = 0; i < detail.mcVersionNames.length && i < detail.versionUrls.length; i++) {
+                if ("1.21.11".equals(detail.mcVersionNames[i])) return i;
+            }
+        }
+        return 0;
+    }
+
+    /**
+     * Installs into an explicit Java {@link Instance}, or into Rust Mode when {@code targetInstance == null}.
+     */
+    public static String installIntoTarget(android.content.Context context,
+                                           @androidx.annotation.Nullable Instance targetInstance,
+                                           ModDetail detail, int versionIndex) throws IOException {
+        if (targetInstance == null || detail.apiSource == Constants.SOURCE_SUNRISE) {
+            return installIntoRust(context, detail, versionIndex);
+        }
+        if (detail.versionUrls == null || detail.versionUrls.length == 0) {
+            throw new IOException("The project has no downloadable versions");
+        }
+        if (versionIndex < 0) versionIndex = pickVersionIndex(targetInstance, detail);
+        if (versionIndex >= detail.versionUrls.length) throw new IOException("Unknown version index");
+        String url = detail.versionUrls[versionIndex];
+        if (url == null || url.isEmpty()) throw new IOException("The version has no download url");
+        String hash = detail.versionHashes != null && versionIndex < detail.versionHashes.length
+                ? detail.versionHashes[versionIndex] : null;
+        File gameDirectory = targetInstance.getGameDirectory();
         String fileName = fileNameOf(detail, versionIndex, url);
         byte[] downloadBuffer = new byte[8192];
 
@@ -124,6 +225,7 @@ public class ContentInstaller {
                 File destination = extractWorld(archive, new File(gameDirectory, DIR_SAVES), fileName);
                 return DIR_SAVES + "/" + destination.getName();
             } finally {
+                //noinspection ResultOfMethodCallIgnored
                 archive.delete();
             }
         }
@@ -135,13 +237,26 @@ public class ContentInstaller {
     }
 
     /**
-     * @return the newest version that supports the game version of the selected instance,
+     * @return the path of the installed file or world, relative to the game directory
+     * @throws IOException in case of download, verification or write errors
+     */
+    public static String install(ModDetail detail, int versionIndex) throws IOException {
+        Instance instance = Instances.loadSelectedInstance();
+        if (instance == null) throw new NoInstanceException();
+        return installIntoTarget(NemesisApplication.getAppContext(), instance, detail, versionIndex);
+    }
+
+    public static int pickVersionIndex(ModDetail detail) {
+        return pickVersionIndex(Instances.loadSelectedInstance(), detail);
+    }
+
+    /**
+     * @return the newest version that supports the game version of the given instance,
      * or the newest version when there is no match (or no instance)
      */
-    public static int pickVersionIndex(ModDetail detail) {
+    public static int pickVersionIndex(@androidx.annotation.Nullable Instance instance, ModDetail detail) {
         if (detail == null || detail.versionUrls == null || detail.versionUrls.length == 0) return 0;
         if (detail.mcVersionNames == null) return 0;
-        Instance instance = Instances.loadSelectedInstance();
         String versionId = instance == null ? null : instance.versionId;
         if (versionId == null || versionId.isEmpty()) return 0;
         Matcher matcher = VERSION_TOKEN.matcher(versionId);
@@ -201,8 +316,10 @@ public class ContentInstaller {
     /**
      * Extracts a world archive. The archive either holds the world at its root or inside a single
      * directory, the directory the level.dat lives in is used as the destination.
+     *
+     * <p>Exposed so the Rust Library screen can import a world picked by the user.</p>
      */
-    private static File extractWorld(File archive, File savesDirectory, String fileName) throws IOException {
+    public static File extractWorld(File archive, File savesDirectory, String fileName) throws IOException {
         File destination;
         try (ZipFile zipFile = new ZipFile(archive)) {
             String prefix = null;

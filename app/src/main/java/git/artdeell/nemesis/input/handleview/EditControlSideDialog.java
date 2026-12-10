@@ -229,8 +229,8 @@ public class EditControlSideDialog extends SideDialogView {
         mPassthroughSwitch.setChecked(data.passThruEnabled);
         mSwipeableSwitch.setChecked(data.isSwipeable);
 
-        mDisplayInGameCheckbox.setChecked(data.displayInGame);
-        mDisplayInMenuCheckbox.setChecked(data.displayInMenu);
+        mDisplayInGameCheckbox.setChecked(data.isDisplayInGame());
+        mDisplayInMenuCheckbox.setChecked(data.isDisplayInMenu());
 
         for (int i = 0; i < data.keycodes.length; i++) {
             if (data.keycodes[i] < 0) {

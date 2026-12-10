@@ -47,15 +47,23 @@ public class CommonApi implements ModpackApi {
 
     @Override
     public SearchResult searchMod(SearchFilters searchFilters, SearchResult previousPageResult) {
+        SearchFilters effectiveFilters = searchFilters;
+        if (searchFilters.rustMode && (searchFilters.mcVersion == null || searchFilters.mcVersion.isEmpty())) {
+            effectiveFilters = searchFilters.copy();
+            effectiveFilters.mcVersion = "1.21.11";
+        }
+        // Rust Mode browses the same open sources as Java Mode: Modrinth always, CurseForge too
+        // when a key is configured. The legacy Sunrise index is gone, so it is not queried at all.
+        ModpackApi[] apis = mModpackApis;
         CommonApiSearchResult commonApiSearchResult = (CommonApiSearchResult) previousPageResult;
         // If there are no previous page results, create a new array. Otherwise, use the one from the previous page
-        SearchResult[] results = commonApiSearchResult == null ?
-                new SearchResult[mModpackApis.length] : commonApiSearchResult.searchResults;
+        SearchResult[] results = commonApiSearchResult == null || commonApiSearchResult.searchResults.length != apis.length ?
+                new SearchResult[apis.length] : commonApiSearchResult.searchResults;
 
         int totalSize = 0;
 
-        Future<?>[] futures = new Future<?>[mModpackApis.length];
-        for(int i = 0; i < mModpackApis.length; i++) {
+        Future<?>[] futures = new Future<?>[apis.length];
+        for(int i = 0; i < apis.length; i++) {
             // If there is an array and its length is zero, this means that we've exhausted the results for this
             // search query and we don't need to actually do the search
             if(results[i] != null && results[i].results.length == 0) continue;
@@ -63,8 +71,8 @@ public class CommonApi implements ModpackApi {
             // and the previous result is null, it means that na error has occured on the previous
             // page. We lost contingency anyway, so don't bother requesting.
             if(previousPageResult != null && results[i] == null) continue;
-            futures[i] = NemesisApplication.sExecutorService.submit(new ApiDownloadTask(i, searchFilters,
-                    results[i]));
+            futures[i] = NemesisApplication.sExecutorService.submit(
+                    new ApiDownloadTask(apis[i], effectiveFilters, results[i]));
         }
 
         if(Thread.interrupted()) {
@@ -73,7 +81,7 @@ public class CommonApi implements ModpackApi {
         }
         boolean hasSuccessful = false;
         // Count up all the results
-        for(int i = 0; i < mModpackApis.length; i++) {
+        for(int i = 0; i < apis.length; i++) {
             Future<?> future = futures[i];
             if(future == null) continue;
             try {
@@ -149,6 +157,7 @@ public class CommonApi implements ModpackApi {
                 if (mCurseforgeApi == null) return null;
                 else return mCurseforgeApi;
             default:
+                // The Sunrise/Rust catalog source no longer exists; nothing routes here anymore.
                 throw new UnsupportedOperationException("Unknown API source: " + apiSource);
         }
     }
@@ -210,12 +219,12 @@ public class CommonApi implements ModpackApi {
         }
     }
 
-    private class ApiDownloadTask implements Callable<SearchResult> {
-        private final int mModApi;
+    private static class ApiDownloadTask implements Callable<SearchResult> {
+        private final ModpackApi mModApi;
         private final SearchFilters mSearchFilters;
         private final SearchResult mPreviousPageResult;
 
-        private ApiDownloadTask(int modApi, SearchFilters searchFilters, SearchResult previousPageResult) {
+        private ApiDownloadTask(ModpackApi modApi, SearchFilters searchFilters, SearchResult previousPageResult) {
             this.mModApi = modApi;
             this.mSearchFilters = searchFilters;
             this.mPreviousPageResult = previousPageResult;
@@ -223,7 +232,7 @@ public class CommonApi implements ModpackApi {
 
         @Override
         public SearchResult call() {
-            return mModpackApis[mModApi].searchMod(mSearchFilters, mPreviousPageResult);
+            return mModApi.searchMod(mSearchFilters, mPreviousPageResult);
         }
     }
 

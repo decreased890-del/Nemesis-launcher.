@@ -17,6 +17,7 @@ import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.appcompat.widget.SwitchCompat;
 import androidx.fragment.app.Fragment;
 import androidx.recyclerview.widget.GridLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
@@ -35,10 +36,13 @@ import java.util.concurrent.Future;
 import git.artdeell.nemesis.NemesisApplication;
 import git.artdeell.nemesis.R;
 import git.artdeell.nemesis.Tools;
+import git.artdeell.nemesis.authenticator.AuthType;
 import git.artdeell.nemesis.authenticator.accounts.Account;
 import git.artdeell.nemesis.authenticator.accounts.Accounts;
+import git.artdeell.nemesis.backgrounds.WallpaperTheme;
 import git.artdeell.nemesis.modding.modpacks.imagecache.ImageReceiver;
 import git.artdeell.nemesis.modding.modpacks.imagecache.ModIconCache;
+import git.artdeell.nemesis.rust.RustConfigStore;
 import git.artdeell.nemesis.skins.CapePreviewView;
 import git.artdeell.nemesis.skins.KLauncherCapeProvider;
 import git.artdeell.nemesis.skins.SkinApplier;
@@ -47,6 +51,7 @@ import git.artdeell.nemesis.skins.SkinItem;
 import git.artdeell.nemesis.skins.SkinMcProvider;
 import git.artdeell.nemesis.skins.SkinProvider;
 import git.artdeell.nemesis.skins.SkinRenderer;
+import git.artdeell.nemesis.skins.SkinRenderer3D;
 import git.artdeell.nemesis.skins.SkinTexture;
 import git.artdeell.nemesis.utils.FileUtils;
 
@@ -109,6 +114,7 @@ public class SkinLibraryFragment extends Fragment {
     private TextView mModelSlim;
     private View mApplyButton;
     private View mOpenPageButton;
+    private SwitchCompat mWavyCapeSwitch;
     private TextView mNote;
 
     private final ActivityResultLauncher<String> mImportLauncher = registerForActivityResult(
@@ -134,7 +140,15 @@ public class SkinLibraryFragment extends Fragment {
         mModelSlim = view.findViewById(R.id.skins_model_slim);
         mApplyButton = view.findViewById(R.id.skins_apply);
         mOpenPageButton = view.findViewById(R.id.skins_open_page);
+        mWavyCapeSwitch = view.findViewById(R.id.skins_wavy_cape_switch);
         mNote = view.findViewById(R.id.skins_note);
+
+        if (mWavyCapeSwitch != null) {
+            RustConfigStore configStore = new RustConfigStore(requireContext());
+            mWavyCapeSwitch.setChecked(configStore.isWavyCapesEnabled());
+            mWavyCapeSwitch.setOnCheckedChangeListener((btn, checked) ->
+                    new RustConfigStore(requireContext()).setWavyCapesEnabled(checked));
+        }
 
         mAdapter = new SkinAdapter();
         mList.setLayoutManager(new GridLayoutManager(requireContext(), mSpanCount));
@@ -198,14 +212,20 @@ public class SkinLibraryFragment extends Fragment {
         return (int) (value * getResources().getDisplayMetrics().density + 0.5f);
     }
 
-    /** Tells which account the skin will be applied to, and what that account allows. */
+    /** Tells which account the selection will be applied to, and what that account allows. */
     private void loadAccountNote() {
         NemesisApplication.sExecutorService.execute(() -> {
             Account account = Accounts.getCurrent();
+            final boolean capes = mTab == TAB_CAPES;
             final String note;
-            note = account == null
-                    ? getString(R.string.skins_no_account)
-                    : getString(R.string.skins_applying_to, account.username);
+            if (account == null) {
+                note = getString(R.string.skins_no_account);
+            } else if (account.authType == AuthType.ELY_BY) {
+                note = getString(capes ? R.string.capes_applying_to : R.string.skins_applying_to, account.username)
+                        + " (Ely.by · in-launcher)";
+            } else {
+                note = getString(capes ? R.string.capes_applying_to : R.string.skins_applying_to, account.username);
+            }
             Tools.runOnUiThread(() -> {
                 if (!isAdded()) return;
                 mNote.setText(note);
@@ -220,6 +240,13 @@ public class SkinLibraryFragment extends Fragment {
         boolean skins = tab == TAB_SKINS;
         mSearch.setVisibility(skins ? View.VISIBLE : View.GONE);
         mImportButton.setVisibility(skins ? View.VISIBLE : View.GONE);
+        if (mWavyCapeSwitch != null) {
+            mWavyCapeSwitch.setVisibility(skins ? View.GONE : View.VISIBLE);
+        }
+        if (mApplyButton instanceof TextView) {
+            ((TextView) mApplyButton).setText(skins ? R.string.skins_apply : R.string.capes_apply);
+        }
+        loadAccountNote();
         if (!skins) mQuery = "";
         mSort = SkinProvider.SORT_DEFAULT;
         updateSortChips();
@@ -233,6 +260,9 @@ public class SkinLibraryFragment extends Fragment {
             chip.setVisibility(labels[i] == 0 ? View.GONE : View.VISIBLE);
             if (labels[i] != 0) chip.setText(labels[i]);
             chip.setSelected(i == mSort);
+        }
+        if (getView() != null) {
+            WallpaperTheme.applyToViewTree(getView(), WallpaperTheme.current(requireContext()));
         }
     }
 
@@ -272,7 +302,7 @@ public class SkinLibraryFragment extends Fragment {
                             mLoading = false;
                             mProgress.setVisibility(View.GONE);
                             if (mItems.isEmpty()) {
-                                showStatus(R.string.skins_error, true);
+                                showStatus(mTab == TAB_CAPES ? R.string.capes_error : R.string.skins_error, true);
                                 // Nothing to show: point the user at the one path that always works.
                                 mImportButton.setVisibility(View.VISIBLE);
                             }
@@ -372,13 +402,13 @@ public class SkinLibraryFragment extends Fragment {
                 mLoadFuture = null;
                 if (loaded == null) {
                     // Only the first page reports an error; later pages just stop paging.
-                    if (page == 1 && mItems.isEmpty()) showStatus(R.string.skins_error, true);
+                    if (page == 1 && mItems.isEmpty()) showStatus(mTab == TAB_CAPES ? R.string.capes_error : R.string.skins_error, true);
                     else if (page == 1) mProgress.setVisibility(View.GONE);
                     return;
                 }
                 if (loaded.isEmpty()) {
                     mLastPage = true;
-                    if (mItems.isEmpty()) showStatus(R.string.skins_no_result, false);
+                    if (mItems.isEmpty()) showStatus(mTab == TAB_CAPES ? R.string.capes_no_result : R.string.skins_no_result, false);
                     mProgress.setVisibility(View.GONE);
                     return;
                 }
@@ -419,7 +449,7 @@ public class SkinLibraryFragment extends Fragment {
         mPreviewImage.setTag(null);
         mApplyButton.setEnabled(false);
         if (item == null) {
-            mPreviewName.setText(R.string.skins_select_hint);
+            mPreviewName.setText(mTab == TAB_CAPES ? R.string.capes_select_hint : R.string.skins_select_hint);
             mPreviewMeta.setVisibility(View.GONE);
             mModelRow.setVisibility(View.GONE);
             mOpenPageButton.setVisibility(View.GONE);
@@ -436,32 +466,66 @@ public class SkinLibraryFragment extends Fragment {
             showLocalPreview(item);
         } else if (item.previewBytes != null) {
             showBytesPreview(item, item.previewBytes);
-        } else if (item.previewUrl != null) {
+        } else if (item.textureBytes != null && item.cape) {
+            showBytesPreview(item, item.textureBytes);
+        } else if (item.previewUrl != null && !item.cape) {
+            final Object previewToken = new Object();
+            mPreviewImage.setTag(previewToken);
             mPreviewReceiver = bitmap -> {
                 mPreviewReceiver = null;
-                if (bitmap != null && mSelected == item) mPreviewImage.setImageBitmap(bitmap);
+                // The 3D render swaps in when the texture lands; never repaint it with the site portrait.
+                if (bitmap != null && mSelected == item && mPreviewImage.getTag() == previewToken) {
+                    mPreviewImage.setImageBitmap(bitmap);
+                }
             };
             ICON_CACHE.getImage(mPreviewReceiver, item.getCacheTag(), item.previewUrl);
         }
         loadTexture(item);
     }
 
-    /** Shows a downloaded preview: cape sheets are played, everything else is a still image. */
+    /** Shows a downloaded preview: cape sheets are cropped to their front UV face & played. */
     private void showBytesPreview(SkinItem item, byte[] bytes) {
         final Object tag = new Object();
         mPreviewImage.setTag(tag);
         final boolean cape = item.cape;
+        final int targetH = dp(180);
         NemesisApplication.sExecutorService.execute(() -> {
             SkinTexture.Frames frames = null;
             try {
-                frames = SkinTexture.decode(bytes, cape);
+                frames = cape
+                        ? SkinTexture.decodeCapeFrontFrames(bytes, targetH)
+                        : SkinTexture.decode(bytes, false);
             } catch (RuntimeException e) {
                 e.printStackTrace();
+            }
+            if (frames == null) {
+                try {
+                    frames = SkinTexture.decodeLoose(bytes, cape);
+                } catch (RuntimeException ignored) {
+                    // fall through to the flat image
+                }
             }
             final SkinTexture.Frames result = frames;
             Tools.runOnUiThread(() -> {
                 if (!isAdded() || mSelected != item || mPreviewImage.getTag() != tag) return;
-                if (result == null) return;
+                if (result == null) {
+                    // Show the flat card image rather than an empty preview.
+                    if (item.previewUrl != null) {
+                        NemesisApplication.sExecutorService.execute(() -> {
+                            byte[] img = SkinHttp.getImage(item.previewUrl);
+                            Bitmap bmp = img == null ? null
+                                    : BitmapFactory.decodeByteArray(img, 0, img.length);
+                            Tools.runOnUiThread(() -> {
+                                if (!isAdded() || mSelected != item || mPreviewImage.getTag() != tag) return;
+                                if (bmp != null) mPreviewImage.setImageBitmap(bmp);
+                                else mPreviewImage.setImageResource(R.drawable.ic_nav_skins);
+                            });
+                        });
+                    } else {
+                        mPreviewImage.setImageResource(R.drawable.ic_nav_skins);
+                    }
+                    return;
+                }
                 mPreviewImage.setFrames(result.bitmaps, result.frameMillis);
             });
         });
@@ -476,7 +540,7 @@ public class SkinLibraryFragment extends Fragment {
             try {
                 Bitmap texture = BitmapFactory.decodeFile(item.localFile.getAbsolutePath());
                 if (texture != null) {
-                    preview = SkinRenderer.renderFront(texture, dp(SKIN_IMAGE_HEIGHT_DP * 2));
+                    preview = SkinRenderer3D.render(texture, dp(SKIN_IMAGE_HEIGHT_DP * 3));
                     texture.recycle();
                 }
             } catch (RuntimeException e) {
@@ -505,31 +569,50 @@ public class SkinLibraryFragment extends Fragment {
             }
             final byte[] result = bytes;
             SkinTexture.Frames frames = null;
+            SkinTexture.Frames previewFrontFrames = null;
             try {
                 frames = SkinTexture.decode(result, item.cape);
+                if (item.cape && result != null) {
+                    previewFrontFrames = SkinTexture.decodeCapeFrontFrames(result, dp(180));
+                }
             } catch (RuntimeException e) {
                 e.printStackTrace();
             }
             final SkinTexture.Frames decoded = frames;
+            final SkinTexture.Frames frontFrames = previewFrontFrames;
             Tools.runOnUiThread(() -> {
                 if (!isAdded() || mSelected != item) return;
                 if (result == null || decoded == null) {
-                    // A missing texture only disables APPLY; a toast per card is just noise.
-                    mApplyButton.setEnabled(false);
+                    // Keep APPLY tappable so a failure is loud instead of a dead button.
+                    mApplyButton.setEnabled(true);
                     mPreviewMeta.setText(R.string.skins_texture_failed);
                     mPreviewMeta.setVisibility(View.VISIBLE);
+                    mPreviewImage.setImageResource(R.drawable.ic_nav_skins);
+                    toast(getString(R.string.skins_texture_failed), true);
                     return;
                 }
                 item.textureBytes = result;
                 item.frameCount = decoded.bitmaps.length;
                 item.frameMillis = decoded.frameMillis;
                 mSelectedTexture = result;
-                mSelectedFrames = decoded;
-                if (!item.cape) {
+                mSelectedFrames = frontFrames != null ? frontFrames : decoded;
+                if (!item.cape && result != null) {
+                    if (mPreviewReceiver != null) {
+                        ICON_CACHE.cancelImage(mPreviewReceiver);
+                        mPreviewReceiver = null;
+                    }
+                    Bitmap skin = BitmapFactory.decodeByteArray(result, 0, result.length);
+                    Bitmap threeD = skin == null ? null : SkinRenderer3D.render(skin, dp(220));
+                    if (skin != null) skin.recycle();
                     Bitmap bitmap = decoded.first();
                     if (bitmap != null) {
                         mSlim = SkinRenderer.isSlim(bitmap);
                         updateModelChips();
+                    }
+                    if (threeD != null) {
+                        mPreviewImage.stop();
+                        mPreviewImage.setTag(null);
+                        mPreviewImage.setImageBitmap(threeD);
                     }
                 }
                 mApplyButton.setEnabled(true);
@@ -538,10 +621,9 @@ public class SkinLibraryFragment extends Fragment {
                     mPreviewMeta.setText(item.meta);
                     mPreviewMeta.setVisibility(View.VISIBLE);
                 }
-                if (item.cape && decoded.animated) {
-                    // The preview may have been drawn from the flat preview image.
+                if (item.cape && frontFrames != null) {
                     mPreviewImage.stop();
-                    mPreviewImage.setFrames(decoded.bitmaps, decoded.frameMillis);
+                    mPreviewImage.setFrames(frontFrames.bitmaps, frontFrames.frameMillis);
                 }
             });
         });
@@ -555,17 +637,26 @@ public class SkinLibraryFragment extends Fragment {
     private void updateModelChips() {
         mModelClassic.setSelected(!mSlim);
         mModelSlim.setSelected(mSlim);
+        if (getView() != null) {
+            WallpaperTheme.applyToViewTree(getView(), WallpaperTheme.current(requireContext()));
+        }
     }
 
     private void apply() {
         final SkinItem item = mSelected;
         final byte[] texture = mSelectedTexture != null ? mSelectedTexture : (item == null ? null : item.textureBytes);
-        if (item == null || texture == null) return;
+        if (item == null) return;
+        if (texture == null) {
+            toast(getString(R.string.skins_texture_failed), true);
+            return;
+        }
         mApplyButton.setEnabled(false);
         SkinApplier.apply(requireContext(), texture, mSlim, item.cape, (success, message, accountName) -> {
             if (!isAdded()) return;
             if (message != 0) {
                 toast(accountName == null ? getString(message) : getString(message, accountName), !success);
+            } else if (!success) {
+                toast(getString(R.string.skins_upload_failed), true);
             }
             if (success || message != 0) mApplyButton.setEnabled(true);
             loadAccountNote();
@@ -687,6 +778,7 @@ public class SkinLibraryFragment extends Fragment {
                 mImage.setLayoutParams(params);
                 mName.setText(item.name == null ? getString(R.string.skins_unnamed) : item.name);
                 itemView.setSelected(item == mSelected);
+                WallpaperTheme.applyToViewTree(itemView, WallpaperTheme.current(itemView.getContext()));
                 if (item.localFile != null) {
                     final Object tag = new Object();
                     mImage.setTag(tag);
@@ -695,7 +787,7 @@ public class SkinLibraryFragment extends Fragment {
                         try {
                             Bitmap texture = BitmapFactory.decodeFile(item.localFile.getAbsolutePath());
                             if (texture != null) {
-                                preview = SkinRenderer.renderFront(texture, dp(SKIN_IMAGE_HEIGHT_DP * 2));
+                                preview = SkinRenderer3D.render(texture, dp(SKIN_IMAGE_HEIGHT_DP * 3));
                                 texture.recycle();
                             }
                         } catch (RuntimeException e) {
@@ -710,6 +802,111 @@ public class SkinLibraryFragment extends Fragment {
                     bindBytes(item, item.previewBytes);
                 } else if (item.textureBytes != null) {
                     bindBytes(item, item.textureBytes);
+                } else if (!item.cape && item.textureUrls != null) {
+                    final Object tag = new Object();
+                    mImage.setTag(tag);
+                    final int height = dp(SKIN_IMAGE_HEIGHT_DP * 3);
+                    NemesisApplication.sExecutorService.execute(() -> {
+                        // Skins are tiny 64x64 files: render them locally in 3D instead of
+                        // showing the site's blurry render.
+                        byte[] bytes = item.textureBytes != null
+                                ? item.textureBytes : SkinHttp.getTexture(item.textureUrls, false);
+                        Bitmap rendered = null;
+                        if (bytes != null) {
+                            try {
+                                item.textureBytes = bytes;
+                                Bitmap texture = BitmapFactory.decodeByteArray(bytes, 0, bytes.length);
+                                if (texture != null) {
+                                    rendered = SkinRenderer3D.render(texture, height);
+                                    texture.recycle();
+                                }
+                            } catch (RuntimeException ignored) {
+                                rendered = null;
+                            }
+                        }
+                        final Bitmap resultBitmap = rendered;
+                        Tools.runOnUiThread(() -> {
+                            if (mImage.getTag() != tag) {
+                                if (resultBitmap != null) resultBitmap.recycle();
+                                return;
+                            }
+                            if (resultBitmap != null) {
+                                mImage.setImageBitmap(resultBitmap);
+                            } else if (mReceiver == null && item.previewUrl != null) {
+                                // Download failed: fall back to the site's preview image.
+                                mReceiver = bitmap -> {
+                                    mReceiver = null;
+                                    if (bitmap != null) mImage.setImageBitmap(bitmap);
+                                };
+                                ICON_CACHE.getImage(mReceiver, item.getCacheTag(), item.previewUrl);
+                            }
+                        });
+                    });
+                } else if (item.cape && item.textureUrls != null) {
+                    final Object tag = new Object();
+                    mImage.setTag(tag);
+                    final int height = dp(CAPE_IMAGE_HEIGHT_DP);
+                    // The grid image itself; used when the raw sheet cannot be used.
+                    final String fallbackUrl = item.previewUrl != null ? item.previewUrl
+                            : item.textureUrls[item.textureUrls.length - 1];
+                    NemesisApplication.sExecutorService.execute(() -> {
+                        byte[] bytes = SkinHttp.getTexture(item.textureUrls, true);
+                        SkinTexture.Frames frames = null;
+                        if (bytes != null) {
+                            item.textureBytes = bytes;
+                            try {
+                                frames = SkinTexture.decodeCapeFrontFrames(bytes, height * 2);
+                            } catch (RuntimeException e) {
+                                e.printStackTrace();
+                            }
+                            if (frames == null) {
+                                try {
+                                    frames = SkinTexture.decodeLoose(bytes, true);
+                                } catch (RuntimeException ignored) {
+                                    // fall through to the flat image
+                                }
+                            }
+                        } else {
+                            // The strict cape-shape check rejected what the source serves (host
+                            // re-serves some flats at odd sizes): show the image anyway.
+                            byte[] loose = SkinHttp.getTexture(item.textureUrls, true, false);
+                            if (loose != null) {
+                                try {
+                                    frames = SkinTexture.decodeLoose(loose, true);
+                                } catch (RuntimeException ignored) {
+                                    // fall through to the flat image
+                                }
+                            }
+                        }
+                        if (frames == null) {
+                            // Download or decode failed: last shot at the flat card image with
+                            // the browser headers (the cache downloader sends an app bot UA,
+                            // which the cape host refuses) — otherwise a placeholder, never a
+                            // blank card.
+                            byte[] preview = SkinHttp.getImage(fallbackUrl);
+                            Tools.runOnUiThread(() -> {
+                                if (mImage.getTag() != tag) return;
+                                Bitmap placeholder = preview == null ? null
+                                        : BitmapFactory.decodeByteArray(preview, 0, preview.length);
+                                if (placeholder != null) {
+                                    mImage.setImageBitmap(placeholder);
+                                } else {
+                                    mImage.setImageResource(R.drawable.ic_nav_skins);
+                                }
+                            });
+                            return;
+                        }
+                        final SkinTexture.Frames decodedFrames = frames;
+                        Tools.runOnUiThread(() -> {
+                            if (mImage.getTag() == tag) {
+                                mImage.setFrames(decodedFrames.bitmaps, decodedFrames.frameMillis);
+                            } else {
+                                for (Bitmap frame : decodedFrames.bitmaps) {
+                                    if (frame != null && !frame.isRecycled()) frame.recycle();
+                                }
+                            }
+                        });
+                    });
                 } else if (item.previewUrl != null) {
                     mReceiver = bitmap -> {
                         mReceiver = null;
@@ -720,9 +917,7 @@ public class SkinLibraryFragment extends Fragment {
             }
 
             /**
-             * Cape textures are downloaded with the page, so the card can play them right away.
-             * A skin is different: its file is the flat texture, which has to be rendered into a
-             * little character first. Showing the raw texture gives the grid a jumble of pixels.
+             * Cape textures are cropped to their in-game front UV face and animated frame-by-frame.
              */
             private void bindBytes(SkinItem item, byte[] bytes) {
                 final Object tag = new Object();
@@ -734,16 +929,24 @@ public class SkinLibraryFragment extends Fragment {
                     Bitmap rendered = null;
                     try {
                         if (cape) {
-                            frames = SkinTexture.decode(bytes, true);
+                            frames = SkinTexture.decodeCapeFrontFrames(bytes, height * 2);
+                            if (frames == null) frames = SkinTexture.decodeLoose(bytes, true);
                         } else {
                             Bitmap texture = BitmapFactory.decodeByteArray(bytes, 0, bytes.length);
                             if (texture != null) {
-                                rendered = SkinRenderer.renderFront(texture, height * 2);
+                                rendered = SkinRenderer3D.render(texture, height * 3);
                                 texture.recycle();
                             }
                         }
                     } catch (RuntimeException e) {
                         e.printStackTrace();
+                        if (cape && frames == null) {
+                            try {
+                                frames = SkinTexture.decodeLoose(bytes, true);
+                            } catch (RuntimeException ignored) {
+                                // still blank; caller reports failure
+                            }
+                        }
                     }
                     final SkinTexture.Frames result = frames;
                     final Bitmap still = rendered;
@@ -754,6 +957,7 @@ public class SkinLibraryFragment extends Fragment {
                         }
                         if (result != null) mImage.setFrames(result.bitmaps, result.frameMillis);
                         else if (still != null) mImage.setImageBitmap(still);
+                        else mImage.setImageResource(R.drawable.ic_nav_skins);
                     });
                 });
             }

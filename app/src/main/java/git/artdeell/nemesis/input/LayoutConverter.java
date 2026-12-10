@@ -24,15 +24,40 @@ public class LayoutConverter {
         File jsonFile = new File(jsonPath);
         LayoutBitmaps.ControlsContainer container = LayoutBitmaps.load(jsonFile);
         LayoutBitmaps layoutBitmaps = container.mLayoutZip;
-        CustomControls controls = internalLoad(size, container.mControlsJson);
+        // Transparently support external (FCL/ZL) control files: convert to native v9 on the fly.
+        String nativeJson = ExternalLayoutConverter.ensureNativeJson(container.mControlsJson);
+        if(nativeJson == null) {
+            String reason = ExternalLayoutConverter.lastError();
+            throw new IOException("Unsupported control layout version"
+                    + (reason != null ? ": " + reason : ""));
+        }
+        CustomControls controls = internalLoad(size, nativeJson);
         if(controls == null) throw new IOException("Unsupported control layout version");
+        int controlCount = 0;
+        if (controls.mControlDataList != null) controlCount += controls.mControlDataList.size();
+        if (controls.mDrawerDataList != null) {
+            for (ControlDrawerData drawer : controls.mDrawerDataList) {
+                if (drawer == null) continue;
+                if (drawer.buttonProperties != null) controlCount += drawer.buttonProperties.size();
+                else controlCount += 1; // the drawer button itself
+            }
+        }
+        if (controls.mJoystickDataList != null) controlCount += controls.mJoystickDataList.size();
+        if (controlCount == 0) {
+            // Passing formats that masquerade as native layouts (e.g. Obsidian PUBG-style HUDs
+            // with a "version" field) yield an empty shell; importing it would produce a
+            // silently blank HUD instead of a usable control layout.
+            throw new IOException("The file contains no buttons or joysticks (format not recognized). "
+                    + "Export it as a Nemesis, ZL2 or FCL layout instead");
+        }
         controls.mLayoutBitmaps = layoutBitmaps;
         return controls;
     }
 
     public static CustomControls internalLoad(Point size, String jsonLayoutData) throws JsonSyntaxException {
         try {
-            JSONObject layoutJobj = new JSONObject(jsonLayoutData);
+            String stripped = ExternalLayoutConverter.stripJsonPreamble(jsonLayoutData);
+            JSONObject layoutJobj = new JSONObject(stripped);
 
             if (!layoutJobj.has("version")) {
                 // Fixed conversion, layout object is completely rebuilt
@@ -48,7 +73,7 @@ public class LayoutConverter {
             // On version 3 and above, the data structure is pretty much fixed. Changes were
             // only made to fix bugs or improve scalability.
 
-            CustomControls layout = Tools.GLOBAL_GSON.fromJson(jsonLayoutData, CustomControls.class);
+            CustomControls layout = Tools.GLOBAL_GSON.fromJson(stripped, CustomControls.class);
 
             if(layout.version > TARGET_VERSION)
                 throw new JsonSyntaxException("Layout version " +layout.version+ " is too new, only up to "+TARGET_VERSION +" is supported");

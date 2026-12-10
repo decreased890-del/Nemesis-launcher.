@@ -32,6 +32,7 @@ import git.artdeell.nemesis.R;
 
 import git.artdeell.nemesis.NemesisApplication;
 import git.artdeell.nemesis.Tools;
+import git.artdeell.nemesis.backgrounds.WallpaperTheme;
 import git.artdeell.nemesis.modding.modpacks.ModItemAdapter;
 import git.artdeell.nemesis.modding.modpacks.api.CommonApi;
 import git.artdeell.nemesis.modding.modpacks.api.ContentInstaller;
@@ -44,6 +45,7 @@ import git.artdeell.nemesis.modding.modpacks.models.SearchFilters;
 import git.artdeell.nemesis.utils.profiles.VersionSelectorDialog;
 import git.artdeell.nemesis.progresskeeper.ProgressKeeper;
 import git.artdeell.nemesis.progresskeeper.TaskCountListener;
+import git.artdeell.nemesis.rust.RustClientManager;
 
 import org.apache.commons.io.IOUtils;
 
@@ -63,6 +65,10 @@ public class SearchModFragment extends Fragment implements ModItemAdapter.Search
     public static final String ARG_IS_MODPACK = "is_modpack";
     /** Fragment argument: one of the {@link SearchFilters#CONTENT_*} constants. */
     public static final String ARG_CONTENT_TYPE = "content_type";
+    /** Optional pre-selected MC version filter. */
+    public static final String ARG_MC_VERSION = "mc_version";
+    /** Optional pre-selected modloader filter. */
+    public static final String ARG_LOADER = "loader";
 
     private static final int CARD_WIDTH_DP = 180;
     /** Cards stay readable: the grid never squeezes more of them in than this. */
@@ -134,7 +140,8 @@ public class SearchModFragment extends Fragment implements ModItemAdapter.Search
             uri -> {
                 if (uri == null) return;
                 Context context = getContext();
-                ContentResolver contentResolver = getContext().getContentResolver();
+                if (context == null) return;
+                ContentResolver contentResolver = context.getContentResolver();
                 NemesisApplication.sExecutorService.execute(() -> {
                     performLocalInstall(uri, context, contentResolver);
                 });
@@ -175,6 +182,7 @@ public class SearchModFragment extends Fragment implements ModItemAdapter.Search
     public void onAttach(@NonNull Context context) {
         super.onAttach(context);
         modpackApi = new CommonApi(context.getString(R.string.curseforge_api_key));
+        mSearchFilters.rustMode = RustClientManager.isRustMode(context);
         Bundle arguments = getArguments();
         if (arguments != null) {
             if (arguments.containsKey(ARG_CONTENT_TYPE)) {
@@ -183,6 +191,15 @@ public class SearchModFragment extends Fragment implements ModItemAdapter.Search
                 mSearchFilters.setContentType(arguments.getBoolean(ARG_IS_MODPACK, true)
                         ? SearchFilters.CONTENT_MODPACK : SearchFilters.CONTENT_MOD);
             }
+            if (arguments.containsKey(ARG_MC_VERSION)) {
+                mSearchFilters.mcVersion = arguments.getString(ARG_MC_VERSION);
+            }
+            if (arguments.containsKey(ARG_LOADER)) {
+                mSearchFilters.loader = arguments.getString(ARG_LOADER);
+            }
+        }
+        if (mSearchFilters.rustMode && mSearchFilters.contentType == SearchFilters.CONTENT_MODPACK) {
+            mSearchFilters.setContentType(SearchFilters.CONTENT_MOD);
         }
     }
 
@@ -228,7 +245,12 @@ public class SearchModFragment extends Fragment implements ModItemAdapter.Search
 
         for (int i = 0; i < TAB_IDS.length; i++) {
             final int type = TAB_TYPES[i];
-            view.findViewById(TAB_IDS[i]).setOnClickListener(v -> selectContentType(type, true));
+            View tab = view.findViewById(TAB_IDS[i]);
+            tab.setOnClickListener(v -> selectContentType(type, true));
+            if (mSearchFilters.rustMode
+                    && (type == SearchFilters.CONTENT_MODPACK || type == SearchFilters.CONTENT_WORLD)) {
+                tab.setVisibility(View.GONE);
+            }
         }
         selectContentType(mSearchFilters.contentType, false);
 
@@ -283,6 +305,9 @@ public class SearchModFragment extends Fragment implements ModItemAdapter.Search
         mChipModrinth.setSelected(source == Constants.SOURCE_MODRINTH);
         mChipCurseforge.setSelected(source == Constants.SOURCE_CURSEFORGE);
         mModItemAdapter.setSourceFilter(source);
+        if (getView() != null) {
+            WallpaperTheme.applyToViewTree(getView(), WallpaperTheme.current(requireContext()));
+        }
     }
 
     /** Switches the browser to another kind of content and reloads the results */
@@ -297,8 +322,11 @@ public class SearchModFragment extends Fragment implements ModItemAdapter.Search
             tab.setSelected(TAB_TYPES[i] == contentType);
             if (TAB_TYPES[i] == contentType) hint = TAB_HINTS[i];
         }
+        // Rust Mode searches Modrinth and CurseForge as well, so the source chips behave
+        // exactly like they do in Java Mode.
         mSearchEditText.setHint(hint);
-        mLoaderDropdown.setVisibility(mSearchFilters.usesLoader() ? View.VISIBLE : View.GONE);
+        mVersionDropdown.setVisibility(mSearchFilters.rustMode ? View.GONE : View.VISIBLE);
+        mLoaderDropdown.setVisibility(!mSearchFilters.rustMode && mSearchFilters.usesLoader() ? View.VISIBLE : View.GONE);
         updateDropdownLabels();
 
         boolean modrinthAvailable = contentType != SearchFilters.CONTENT_WORLD;
@@ -307,11 +335,35 @@ public class SearchModFragment extends Fragment implements ModItemAdapter.Search
         if (!modrinthAvailable && mSource == Constants.SOURCE_MODRINTH) {
             selectSource(ModItemAdapter.SOURCE_ALL);
         }
+        if (getView() != null) {
+            WallpaperTheme.applyToViewTree(getView(), WallpaperTheme.current(requireContext()));
+        }
         if (search) searchMods(mSearchEditText.getText().toString());
     }
 
     private int dp(int value) {
         return (int) (value * getResources().getDisplayMetrics().density + 0.5f);
+    }
+
+    /** Refreshes Discover tabs and results when Launch with Rust is toggled while browsing. */
+    public void refreshMode() {
+        if (!isAdded() || getView() == null) return;
+        boolean rustMode = RustClientManager.isRustMode(requireContext());
+        if (mSearchFilters.rustMode == rustMode) return;
+        mSearchFilters.rustMode = rustMode;
+        View modpackTab = requireView().findViewById(R.id.search_mod_tab_modpack);
+        if (modpackTab != null) {
+            modpackTab.setVisibility(rustMode ? View.GONE : View.VISIBLE);
+        }
+        View worldTab = requireView().findViewById(R.id.search_mod_tab_world);
+        if (worldTab != null) {
+            worldTab.setVisibility(rustMode ? View.GONE : View.VISIBLE);
+        }
+        int nextType = mSearchFilters.contentType;
+        if (rustMode && (nextType == SearchFilters.CONTENT_MODPACK || nextType == SearchFilters.CONTENT_WORLD)) {
+            nextType = SearchFilters.CONTENT_MOD;
+        }
+        selectContentType(nextType, true);
     }
 
     /** @return true when this fragment browses modpacks, false when it browses mods */
@@ -333,18 +385,29 @@ public class SearchModFragment extends Fragment implements ModItemAdapter.Search
 
     @Override
     public void onSearchFinished() {
+        // The search task posts to the UI thread, so this can run after the fragment is gone.
+        if (!isAdded() || getView() == null) return;
         mSearchProgressBar.setVisibility(View.GONE);
         mStatusTextView.setVisibility(View.GONE);
     }
 
     @Override
     public void onSearchError(int error) {
+        // The search task posts to the UI thread, so this can run after the fragment is gone.
+        if (!isAdded() || getView() == null) return;
         mSearchProgressBar.setVisibility(View.GONE);
         mStatusTextView.setVisibility(View.VISIBLE);
         switch (error) {
             case ERROR_INTERNAL:
-                mStatusTextView.setTextColor(getResources().getColor(R.color.ui_danger));
-                mStatusTextView.setText(R.string.search_content_error);
+                if (mSearchFilters.contentType == SearchFilters.CONTENT_SHADER) {
+                    // Shaders have no hosted registry the launcher may read; the in-game
+                    // Iris screen is the supported path. Keep the note neutral, not red.
+                    mStatusTextView.setTextColor(getResources().getColor(R.color.ui_text_secondary));
+                    mStatusTextView.setText(R.string.search_content_shaders_ingame);
+                } else {
+                    mStatusTextView.setTextColor(getResources().getColor(R.color.ui_danger));
+                    mStatusTextView.setText(R.string.search_content_error);
+                }
                 break;
             case ERROR_NO_RESULTS:
                 mStatusTextView.setTextColor(getResources().getColor(R.color.ui_text_secondary));
@@ -354,6 +417,16 @@ public class SearchModFragment extends Fragment implements ModItemAdapter.Search
     }
 
     private void searchMods(String name) {
+        // Rust Edition ships shaders in-game only; Java shader projects are not usable there.
+        // Show the in-game note instead of querying a registry that cannot help the user.
+        if (mSearchFilters.rustMode && mSearchFilters.contentType == SearchFilters.CONTENT_SHADER) {
+            mModItemAdapter.clearResults();
+            mSearchProgressBar.setVisibility(View.GONE);
+            mStatusTextView.setTextColor(getResources().getColor(R.color.ui_text_secondary));
+            mStatusTextView.setText(R.string.search_content_shaders_ingame);
+            mStatusTextView.setVisibility(View.VISIBLE);
+            return;
+        }
         mSearchProgressBar.setVisibility(View.VISIBLE);
         mSearchFilters.name = name == null ? "" : name;
         mModItemAdapter.performSearchQuery(mSearchFilters);
@@ -367,6 +440,10 @@ public class SearchModFragment extends Fragment implements ModItemAdapter.Search
     @Override
     public void onModItemInstallClicked(ModItem item) {
         if(!ProgressLayout.ensureNoOngoingTasks(requireContext())) return;
+        if (!item.isModpack) {
+            ModpackVersionsFragment.open(requireActivity(), item, null);
+            return;
+        }
         installLatest(item);
     }
 
@@ -395,9 +472,12 @@ public class SearchModFragment extends Fragment implements ModItemAdapter.Search
     /** Reflects the active filters on the filter row under the search field. */
     private void updateDropdownLabels() {
         if (mVersionDropdown == null) return;
-        mVersionDropdown.setText(mSearchFilters.mcVersion == null || mSearchFilters.mcVersion.isEmpty()
-                ? getString(R.string.ui_version_label) : mSearchFilters.mcVersion);
-        mVersionDropdown.setSelected(mSearchFilters.mcVersion != null && !mSearchFilters.mcVersion.isEmpty());
+        String effectiveVer = (mSearchFilters.mcVersion != null && !mSearchFilters.mcVersion.isEmpty())
+                ? mSearchFilters.mcVersion
+                : (mSearchFilters.rustMode ? "1.21.11" : null);
+        mVersionDropdown.setText(effectiveVer == null
+                ? getString(R.string.ui_version_label) : effectiveVer);
+        mVersionDropdown.setSelected(effectiveVer != null);
 
         String category = categoryLabel();
         mCategoryDropdown.setText(category == null ? getString(R.string.ui_category_label) : category);

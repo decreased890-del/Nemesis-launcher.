@@ -73,10 +73,10 @@ public class TestStorageActivity extends AppCompatActivity {
     }
 
     private boolean needsAllFilesAccess() {
-        if (Build.VERSION.SDK_INT < 30) return false;
-        if (StorageRoots.getCustomRoot(this) != null) return false;
-        if (StorageRoots.isPromptDismissed(this)) return false;
-        return !Environment.isExternalStorageManager();
+        // The launcher never asks for All Files Access on first launch; the game directory
+        // defaults to app-private storage. Users who want shared storage can pick a folder
+        // from settings instead.
+        return false;
     }
 
     private void onNotNow() {

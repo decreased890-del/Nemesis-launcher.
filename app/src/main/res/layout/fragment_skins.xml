@@ -162,7 +162,8 @@
             android:paddingStart="12dp"
             android:paddingTop="12dp"
             android:paddingEnd="12dp"
-            android:paddingBottom="12dp">
+            android:paddingBottom="12dp"
+            android:tag="dark_box">
 
             <git.artdeell.nemesis.skins.CapePreviewView
                 android:id="@+id/skins_preview_image"
@@ -223,6 +224,16 @@
                     android:text="@string/skins_model_slim"
                     android:textSize="10sp" />
             </LinearLayout>
+
+            <androidx.appcompat.widget.SwitchCompat
+                android:id="@+id/skins_wavy_cape_switch"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:checked="true"
+                android:text="@string/skins_wavy_cape"
+                android:textColor="@color/ui_text_secondary"
+                android:textSize="10sp" />
 
             <androidx.appcompat.widget.AppCompatButton
                 android:id="@+id/skins_apply"

@@ -1,41 +1,75 @@
 package git.artdeell.nemesis.rust;
 
+import android.Manifest;
 import android.app.Activity;
-import android.app.PendingIntent;
+import android.content.ActivityNotFoundException;
 import android.content.Context;
 import android.content.Intent;
-import android.content.pm.PackageInfo;
-import android.content.pm.PackageInstaller;
+import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Build;
+import android.os.Environment;
 import android.os.Handler;
 import android.os.Looper;
+import android.provider.DocumentsContract;
 import android.util.Log;
 import android.widget.Toast;
+
+import androidx.annotation.Nullable;
+import androidx.core.content.ContextCompat;
+
+import com.kdt.mcgui.ProgressLayout;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
 
+import java.io.ByteArrayOutputStream;
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.InputStream;
-import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipInputStream;
 
-/** Downloads and installs the official Rust client as a separate, launchable app. */
+import git.artdeell.nemesis.BuildConfig;
+import git.artdeell.nemesis.R;
+import git.artdeell.nemesis.authenticator.accounts.Account;
+import git.artdeell.nemesis.authenticator.accounts.Accounts;
+import io.github.juanluci.starling.DiagnosticsActivity;
+import io.github.juanluci.starling.GameActivity;
+import io.github.juanluci.starling.RustPrepareService;
+
+/**
+ * Manages the built-in Rust engine embedded inside Nemesis Launcher.
+ * Downloads/prepares official game files silently via {@link RustPrepareService}
+ * when needed and launches {@link GameActivity} directly into gameplay.
+ */
 public final class RustClientManager {
-    public static final String PACKAGE_NAME = "io.github.juanluci.starling";
+    public static final String ACTION_RUST_STATE_CHANGED =
+            "git.artdeell.nemesis.RUST_STATE_CHANGED";
     private static final String TAG = "RustClientManager";
-    private static final String RELEASE_API =
-            "https://api.github.com/repos/starling-client/starling/releases/latest";
     private static final String ACTION_INSTALL_RESULT = "git.artdeell.nemesis.RUST_INSTALL_RESULT";
+    private static final String RUST_RELEASE_TAG_URL =
+            "https://api.github.com/repos/decreased890-del/Nemesis-launcher./releases/tags/preview";
     private static final ExecutorService EXECUTOR = Executors.newSingleThreadExecutor();
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
+
+    private static final String[] RUST_SUBFOLDERS = {
+            "saves", "backups", "resourcepacks", "datapacks",
+            "shaderpacks", "nemesis-mods", "nemesis-native-mods",
+            "screenshots", "logs", "crash-reports", "profiles"
+    };
+
+    private static volatile boolean sPreparing;
+    private static volatile int sPreparePercent;
+    private static volatile String sPrepareMessage = "";
 
     private RustClientManager() {}
 
@@ -66,153 +100,415 @@ public final class RustClientManager {
 
     public static void setRustMode(Context context, boolean enabled) {
         context.getSharedPreferences("rust_client", Context.MODE_PRIVATE)
-                .edit().putBoolean("enabled", enabled).apply();
+                .edit().putBoolean("enabled", enabled).commit();
     }
 
     public static boolean isInstalled(Context context) {
-        try {
-            getInstalledPackageInfo(context);
-            return true;
-        } catch (Exception ignored) {
-            return false;
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return false;
+        return hasEmbeddedLibrary(context);
+    }
+
+    public static boolean hasEmbeddedLibrary(Context context) {
+        if (findOtaSunriseLib(context) != null) return true;
+        String nativeDir = context.getApplicationInfo().nativeLibraryDir;
+        if (nativeDir == null) return false;
+        return new File(nativeDir, "libsunrise_android.so").isFile();
+    }
+
+    public static boolean isResourcesPrepared(Context context) {
+        return new File(context.getFilesDir(), "resources/sunrise-resources.json").isFile();
+    }
+
+    public static boolean isPreparing() {
+        return sPreparing;
+    }
+
+    public static int getPreparePercent() {
+        return sPreparePercent;
+    }
+
+    public static String getPrepareMessage() {
+        return sPrepareMessage;
+    }
+
+    public static void updatePrepareState(String stage, int percent, String message) {
+        if ("done".equals(stage) || "failed".equals(stage) || "cancelled".equals(stage)) {
+            sPreparing = false;
+            sPreparePercent = "done".equals(stage) ? 100 : 0;
+        } else {
+            sPreparing = true;
+            sPreparePercent = percent;
         }
+        sPrepareMessage = message != null ? message : "";
+    }
+
+    @Nullable
+    public static String getInstalledVersion(Context context) {
+        String otaVer = context.getSharedPreferences("rust_client", Context.MODE_PRIVATE)
+                .getString("ota_version", null);
+        if (otaVer != null && !otaVer.isEmpty() && findOtaSunriseLib(context) != null) {
+            return "OTA (" + otaVer + ")";
+        }
+        return isInstalled(context) ? ("Built-in (" + BuildConfig.VERSION_NAME + ")") : null;
     }
 
     public static void launch(Context context) {
-        try {
-            Intent launch = context.getPackageManager().getLaunchIntentForPackage(PACKAGE_NAME);
-            if (launch == null) throw new IllegalStateException("Rust has no launch activity");
-            launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-            context.startActivity(launch);
-        } catch (Exception e) {
-            Toast.makeText(context, "Rust is not installed yet. Use Update Rust to install it.",
-                    Toast.LENGTH_LONG).show();
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+            Toast.makeText(context, R.string.rust_requires_android_8, Toast.LENGTH_LONG).show();
+            return;
         }
+        if (!hasEmbeddedLibrary(context)) {
+            Toast.makeText(context, R.string.rust_mode_unavailable, Toast.LENGTH_LONG).show();
+            return;
+        }
+        try {
+            JavaControlsConverter.syncIfEnabled(context);
+            if (git.artdeell.nemesis.booster.GameBoosterEngine.isAutoSyncAccounts(context)) {
+                RustAccountSync.syncNow(context);
+            }
+            git.artdeell.nemesis.booster.GameBoosterEngine.applyPreRustLaunch(
+                    context, getActiveGameDir(context));
+            ensureDirectGameConfig(context);
+
+            if (isResourcesPrepared(context)) {
+                Intent launch = new Intent(context, GameActivity.class);
+                launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                context.startActivity(launch);
+            } else {
+                startBackgroundPrepare(context);
+            }
+        } catch (Exception e) {
+            Log.e(TAG, "Failed to launch Rust", e);
+            Toast.makeText(context, R.string.rust_mode_unavailable, Toast.LENGTH_LONG).show();
+        }
+    }
+
+    public static void startBackgroundPrepare(Context context) {
+        if (sPreparing) {
+            Toast.makeText(context, R.string.rust_home_downloading, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        sPreparing = true;
+        sPreparePercent = 0;
+        sPrepareMessage = context.getString(R.string.rust_preparing_starting);
+        ProgressLayout.setTitle(ProgressLayout.RUST_PREPARE, context.getString(R.string.rust_preparing_title));
+        ProgressLayout.setProgress(ProgressLayout.RUST_PREPARE, 0, sPrepareMessage);
+        Intent service = new Intent(context, RustPrepareService.class)
+                .setAction(RustPrepareService.ACTION_START);
+        ContextCompat.startForegroundService(context, service);
+    }
+
+    public static void cancelBackgroundPrepare(Context context) {
+        sPreparing = false;
+        sPreparePercent = 0;
+        sPrepareMessage = "";
+        ProgressLayout.clearProgress(ProgressLayout.RUST_PREPARE);
+        Intent cancelBroadcast = new Intent(RustPrepareService.ACTION_PROGRESS)
+                .setPackage(context.getPackageName())
+                .putExtra(RustPrepareService.EXTRA_STAGE, "cancelled")
+                .putExtra(RustPrepareService.EXTRA_PERCENT, 0)
+                .putExtra(RustPrepareService.EXTRA_MESSAGE, "");
+        context.sendBroadcast(cancelBroadcast);
+        Intent service = new Intent(context, RustPrepareService.class)
+                .setAction(RustPrepareService.ACTION_CANCEL);
+        context.startService(service);
+    }
+
+    public static void updatePrepareStateFromService(String stage, int pct, @Nullable String msg) {
+        boolean terminal = "done".equals(stage) || "failed".equals(stage) || "cancelled".equals(stage);
+        sPreparing = !terminal;
+        sPreparePercent = terminal ? 0 : Math.max(0, Math.min(100, pct));
+        sPrepareMessage = terminal || msg == null ? "" : msg;
+    }
+
+    private static volatile boolean sPortNativeLoaded;
+    private static native String nativePortJavaMod(String jarPath, String gameDir);
+
+    public static String portJavaMod(Context context, File jarFile) throws java.io.IOException {
+        if (!sPortNativeLoaded) {
+            File otaLib = findOtaSunriseLib(context);
+            try {
+                if (otaLib != null && otaLib.isFile()) {
+                    System.load(otaLib.getAbsolutePath());
+                } else {
+                    System.loadLibrary("sunrise_android");
+                }
+                sPortNativeLoaded = true;
+            } catch (Throwable t) {
+                throw new java.io.IOException("Rust mod porter library unavailable", t);
+            }
+        }
+        File gameDir = getActiveGameDir(context);
+        String result = nativePortJavaMod(jarFile.getAbsolutePath(), gameDir.getAbsolutePath());
+        if (result == null) {
+            throw new java.io.IOException("Failed to port Java mod for Rust");
+        }
+        if (result.startsWith("OK|")) {
+            String[] parts = result.split("\\|", 3);
+            return parts.length > 1 ? parts[1] : jarFile.getName();
+        }
+        String err = result.startsWith("ERR|") ? result.substring(4) : result;
+        throw new java.io.IOException(err);
+    }
+
+    public static void clearPreparedCache(Context context) {
+        deleteRecursive(new File(context.getFilesDir(), "resources"));
+        deleteRecursive(new File(context.getFilesDir(), "preparer"));
+    }
+
+    public static void openDiagnostics(Context context) {
+        try {
+            Intent intent = new Intent(context, DiagnosticsActivity.class);
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            context.startActivity(intent);
+        } catch (Exception e) {
+            Log.e(TAG, "Failed to open Rust diagnostics", e);
+        }
+    }
+
+    /** Ensures all Rust game directory folders exist and returns the active Rust game folder. */
+    public static File getActiveGameDir(Context context) {
+        RustConfigStore store = new RustConfigStore(context);
+        File dir = store.activeGameDir();
+        ensureRustSubfolders(dir);
+        File base = sharedRustFolder(context);
+        if (base != null) ensureRustSubfolders(base);
+        ensureRustSubfolders(context.getFilesDir());
+        // One-time migration of legacy engine file/folder names to the Nemesis ones.
+        LegacyNameMigration.sweep(dir);
+        if (base != null && base != dir) LegacyNameMigration.sweep(base);
+        if (!context.getFilesDir().equals(dir)) LegacyNameMigration.sweep(context.getFilesDir());
+        return dir;
+    }
+
+    public static void ensureRustSubfolders(@Nullable File root) {
+        if (root == null) return;
+        if (!root.isDirectory()) {
+            //noinspection ResultOfMethodCallIgnored
+            root.mkdirs();
+        }
+        for (String sub : RUST_SUBFOLDERS) {
+            File child = new File(root, sub);
+            if (!child.isDirectory()) {
+                //noinspection ResultOfMethodCallIgnored
+                child.mkdirs();
+            }
+        }
+    }
+
+    /** Opens the Rust game directory in the system Files app under the "Rust" root. */
+    public static void openRustDirectory(Context context) {
+        ensureRustSubfolders(context.getFilesDir());
+        File shared = sharedRustFolder(context);
+        if (shared != null) ensureRustSubfolders(shared);
+        LegacyNameMigration.sweep(context.getFilesDir());
+        if (shared != null) LegacyNameMigration.sweep(shared);
+
+        Uri docUri = DocumentsContract.buildDocumentUri(
+                context.getPackageName() + ".documents", "starling");
+        String[] packages = {"com.google.android.documentsui", "com.android.documentsui", null};
+        for (String pkg : packages) {
+            Intent intent = new Intent(Intent.ACTION_VIEW);
+            intent.setDataAndType(docUri, DocumentsContract.Document.MIME_TYPE_DIR);
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            if (pkg != null) intent.setPackage(pkg);
+            try {
+                context.startActivity(intent);
+                return;
+            } catch (ActivityNotFoundException | SecurityException ignored) {}
+        }
+        if (shared != null) {
+            String rel = "primary:" + shared.getName();
+            Uri extUri = DocumentsContract.buildDocumentUri("com.android.externalstorage.documents", rel);
+            Intent intent = new Intent(Intent.ACTION_VIEW)
+                    .setDataAndType(extUri, DocumentsContract.Document.MIME_TYPE_DIR)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            try {
+                context.startActivity(intent);
+                return;
+            } catch (Exception ignored) {}
+        }
+        Toast.makeText(context, R.string.open_folder_failed, Toast.LENGTH_LONG).show();
+    }
+
+    @Nullable
+    public static File findOtaSunriseLib(Context context) {
+        String abi = primaryAbi();
+        File f = new File(context.getFilesDir(), "rust-ota/" + abi + "/libsunrise_android.so");
+        return f.isFile() && f.length() > 1024 * 1024 ? f : null;
+    }
+
+    public static String primaryAbi() {
+        if (Build.SUPPORTED_ABIS != null && Build.SUPPORTED_ABIS.length > 0) {
+            return Build.SUPPORTED_ABIS[0];
+        }
+        return "arm64-v8a";
     }
 
     public static void checkForUpdate(Context context, CheckCallback callback) {
         Context app = context.getApplicationContext();
         EXECUTOR.execute(() -> {
-            UpdateInfo result;
+            String installed = getInstalledVersion(app);
+            boolean embedded = isInstalled(app);
             try {
-                JSONObject release = latestRelease();
-                String latest = release.optString("tag_name", "");
-                PackageInfo installed = null;
-                try { installed = getInstalledPackageInfo(app); } catch (Exception ignored) {}
-                String installedVersion = installed == null ? null : installed.versionName;
-                boolean hasInstall = installed != null;
-                boolean available = !hasInstall || compareVersions(latest, installedVersion) > 0;
-                result = new UpdateInfo(latest, installedVersion, hasInstall, available, null);
+                JSONObject release = fetchJson(RUST_RELEASE_TAG_URL);
+                String target = release.optString("target_commitish", "");
+                String shortCommit = target.length() >= 7 ? target.substring(0, 7) : target;
+                boolean newer = !shortCommit.isEmpty()
+                        && !BuildConfig.VERSION_NAME.contains(shortCommit);
+                UpdateInfo info = new UpdateInfo(
+                        shortCommit.isEmpty() ? installed : shortCommit,
+                        installed,
+                        embedded,
+                        newer,
+                        null);
+                MAIN.post(() -> callback.onComplete(info));
             } catch (Exception e) {
-                result = new UpdateInfo(null, null, false, false, e.getMessage());
+                UpdateInfo info = new UpdateInfo(installed, installed, embedded, false, e.getMessage());
+                MAIN.post(() -> callback.onComplete(info));
             }
-            UpdateInfo done = result;
-            MAIN.post(() -> callback.onComplete(done));
         });
     }
 
-    /** Starts the official release download and asks Android to install/update it with a Rust label. */
+    /**
+     * Checks for a standalone OTA Rust engine bundle ({@code rust-ota-<abi>.zip}) first so Rust
+     * updates stay lightweight and independent, falling back to full launcher update if unavailable.
+     */
     public static void installLatest(Activity activity, InstallCallback callback) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
-                && !activity.getPackageManager().canRequestPackageInstalls()) {
-            callback.onState("Allow installs from Nemesis in Android settings, then tap Update Rust again.");
-            Intent settings = new Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-                    Uri.parse("package:" + activity.getPackageName()));
-            activity.startActivity(settings);
-            return;
-        }
-        callback.onState("Checking for the latest Rust release…");
+        Context app = activity.getApplicationContext();
+        callback.onState(app.getString(R.string.rust_ota_checking));
         EXECUTOR.execute(() -> {
             try {
-                JSONObject release = latestRelease();
-                String version = release.optString("tag_name", "latest");
-                JSONObject asset = selectApk(release.getJSONArray("assets"));
-                File apk = new File(activity.getCacheDir(), "rust-client-" + version + ".apk");
-                download(asset.getString("browser_download_url"), apk);
-                String digest = asset.optString("digest", "");
-                if (digest.startsWith("sha256:")
-                        && !digest.substring("sha256:".length()).equalsIgnoreCase(sha256(apk))) {
-                    throw new IllegalStateException("Rust download did not pass its SHA-256 check");
+                JSONObject release = fetchJson(RUST_RELEASE_TAG_URL);
+                JSONArray assets = release.optJSONArray("assets");
+                String wantedOta = "rust-ota-" + primaryAbi() + ".zip";
+                JSONObject otaAsset = null;
+                if (assets != null) {
+                    for (int i = 0; i < assets.length(); i++) {
+                        JSONObject candidate = assets.optJSONObject(i);
+                        if (candidate != null && wantedOta.equals(candidate.optString("name"))) {
+                            otaAsset = candidate;
+                            break;
+                        }
+                    }
                 }
-                stageInstall(activity.getApplicationContext(), apk);
-                MAIN.post(() -> callback.onState("Android is ready to install Rust. Confirm the system prompt."));
+                if (otaAsset != null) {
+                    String otaTag = release.optString("target_commitish", "");
+                    String shortSha = otaTag.length() >= 7 ? otaTag.substring(0, 7) : otaTag;
+                    String currentOta = app.getSharedPreferences("rust_client", Context.MODE_PRIVATE)
+                            .getString("ota_version", "");
+                    if (!shortSha.isEmpty() && (shortSha.equals(currentOta)
+                            || BuildConfig.VERSION_NAME.contains(shortSha))) {
+                        MAIN.post(() -> callback.onState(app.getString(R.string.rust_ota_up_to_date)));
+                        return;
+                    }
+                    MAIN.post(() -> callback.onState("Downloading Rust engine update (" + primaryAbi() + ")…"));
+                    File zipFile = new File(app.getCacheDir(), wantedOta);
+                    downloadFile(otaAsset.getString("browser_download_url"), zipFile);
+                    String digest = otaAsset.optString("digest", "");
+                    if (digest.startsWith("sha256:")
+                            && !digest.substring("sha256:".length()).equalsIgnoreCase(sha256(zipFile))) {
+                        throw new IllegalStateException("Rust OTA checksum mismatch");
+                    }
+                    installOtaZip(app, zipFile, shortSha);
+                    //noinspection ResultOfMethodCallIgnored
+                    zipFile.delete();
+                    MAIN.post(() -> callback.onState(app.getString(R.string.rust_ota_updated)));
+                    return;
+                }
             } catch (Exception e) {
-                Log.e(TAG, "Rust update failed", e);
-                MAIN.post(() -> callback.onState("Rust update failed: " + e.getMessage()));
+                Log.w(TAG, "Standalone Rust OTA check failed, trying full launcher update", e);
             }
+            MAIN.post(() -> NemesisUpdateChecker.installLatest(activity, callback::onState));
         });
     }
 
-    private static JSONObject latestRelease() throws Exception {
-        HttpURLConnection connection = (HttpURLConnection) new URL(RELEASE_API).openConnection();
-        connection.setConnectTimeout(15000);
-        connection.setReadTimeout(20000);
-        connection.setRequestProperty("Accept", "application/vnd.github+json");
-        connection.setRequestProperty("User-Agent", "Nemesis-Launcher-Rust-Update");
-        try (InputStream input = connection.getInputStream()) {
-            java.io.ByteArrayOutputStream bytes = new java.io.ByteArrayOutputStream();
-            byte[] buffer = new byte[8192];
-            int count;
-            while ((count = input.read(buffer)) != -1) bytes.write(buffer, 0, count);
-            return new JSONObject(new String(bytes.toByteArray(), "UTF-8"));
-        } finally {
-            connection.disconnect();
-        }
-    }
+    private static void installOtaZip(Context context, File zipFile, String versionTag) throws Exception {
+        File otaDir = new File(context.getFilesDir(), "rust-ota");
+        File staging = new File(context.getFilesDir(), "rust-ota-staging");
+        deleteRecursive(staging);
+        //noinspection ResultOfMethodCallIgnored
+        staging.mkdirs();
 
-    private static JSONObject selectApk(JSONArray assets) throws Exception {
-        String[] supported = Build.SUPPORTED_ABIS;
-        String[] names = new String[supported.length];
-        for (int i = 0; i < supported.length; i++) {
-            String abi = supported[i];
-            if ("arm64-v8a".equals(abi)) names[i] = "starling-*-arm64-v8a.apk";
-            else if ("armeabi-v7a".equals(abi)) names[i] = "starling-*-armeabi-v7a.apk";
-            else if ("x86_64".equals(abi)) names[i] = "starling-*-x86_64.apk";
-            else if ("x86".equals(abi)) names[i] = "starling-*-x86.apk";
-        }
-        for (String pattern : names) {
-            if (pattern == null) continue;
-            String prefix = pattern.substring(0, pattern.indexOf('*'));
-            String suffix = pattern.substring(pattern.indexOf('*') + 1);
-            for (int i = 0; i < assets.length(); i++) {
-                JSONObject candidate = assets.getJSONObject(i);
-                String name = candidate.optString("name", "");
-                if (name.startsWith(prefix) && name.endsWith(suffix)) return candidate;
+        String abiPrefix = primaryAbi() + "/";
+        try (ZipInputStream zis = new ZipInputStream(new FileInputStream(zipFile))) {
+            ZipEntry entry;
+            byte[] buf = new byte[32 * 1024];
+            while ((entry = zis.getNextEntry()) != null) {
+                if (entry.isDirectory()) continue;
+                String name = entry.getName().replace('\\', '/');
+                if (name.contains("..")) continue;
+                File out;
+                if (name.endsWith(".so")) {
+                    String base = new File(name).getName();
+                    out = new File(staging, abiPrefix + base);
+                } else if ("prepare-kit.zip".equals(new File(name).getName())) {
+                    out = new File(staging, "prepare-kit.zip");
+                } else {
+                    continue;
+                }
+                File parent = out.getParentFile();
+                if (parent != null && !parent.isDirectory()) {
+                    //noinspection ResultOfMethodCallIgnored
+                    parent.mkdirs();
+                }
+                try (FileOutputStream fos = new FileOutputStream(out)) {
+                    int n;
+                    while ((n = zis.read(buf)) != -1) fos.write(buf, 0, n);
+                }
             }
         }
-        throw new IllegalStateException("No Rust APK is available for this device's CPU architecture");
-    }
-
-    private static PackageInfo getInstalledPackageInfo(Context context) throws Exception {
-        if (Build.VERSION.SDK_INT >= 33) {
-            return context.getPackageManager().getPackageInfo(PACKAGE_NAME,
-                    android.content.pm.PackageManager.PackageInfoFlags.of(0));
+        deleteRecursive(otaDir);
+        if (!staging.renameTo(otaDir)) {
+            throw new IllegalStateException("Could not activate Rust OTA files");
         }
-        //noinspection deprecation
-        return context.getPackageManager().getPackageInfo(PACKAGE_NAME, 0);
+        context.getSharedPreferences("rust_client", Context.MODE_PRIVATE)
+                .edit().putString("ota_version", versionTag).apply();
     }
 
-    private static void download(String url, File target) throws Exception {
-        File part = new File(target.getPath() + ".part");
-        HttpURLConnection connection = (HttpURLConnection) new URL(url).openConnection();
-        connection.setConnectTimeout(20000);
-        connection.setReadTimeout(120000);
-        connection.setRequestProperty("User-Agent", "Nemesis-Launcher-Rust-Update");
-        try (InputStream input = connection.getInputStream(); OutputStream output = new FileOutputStream(part)) {
-            byte[] buffer = new byte[64 * 1024];
-            int count;
-            while ((count = input.read(buffer)) != -1) output.write(buffer, 0, count);
+    private static JSONObject fetchJson(String url) throws Exception {
+        HttpURLConnection conn = (HttpURLConnection) new URL(url).openConnection();
+        conn.setConnectTimeout(12000);
+        conn.setReadTimeout(15000);
+        conn.setRequestProperty("Accept", "application/vnd.github+json");
+        conn.setRequestProperty("User-Agent", "Nemesis-Rust-Updater");
+        int code = conn.getResponseCode();
+        if (code < 200 || code >= 300) throw new IllegalStateException("GitHub returned HTTP " + code);
+        try (InputStream in = conn.getInputStream();
+             ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            byte[] buf = new byte[8192];
+            int n;
+            while ((n = in.read(buf)) != -1) out.write(buf, 0, n);
+            return new JSONObject(new String(out.toByteArray(), StandardCharsets.UTF_8));
         } finally {
-            connection.disconnect();
+            conn.disconnect();
         }
-        if (part.length() < 1024 * 1024) throw new IllegalStateException("Rust APK download was incomplete");
-        if (target.exists() && !target.delete()) throw new IllegalStateException("Could not replace cached Rust APK");
-        if (!part.renameTo(target)) throw new IllegalStateException("Could not save Rust APK");
     }
 
-    private static String sha256(File file) throws Exception {
+    private static void downloadFile(String url, File target) throws Exception {
+        File part = new File(target.getPath() + ".part");
+        HttpURLConnection conn = (HttpURLConnection) new URL(url).openConnection();
+        conn.setConnectTimeout(20000);
+        conn.setReadTimeout(120000);
+        conn.setRequestProperty("User-Agent", "Nemesis-Rust-Updater");
+        try (InputStream in = conn.getInputStream();
+             FileOutputStream fos = new FileOutputStream(part)) {
+            byte[] buf = new byte[64 * 1024];
+            int n;
+            while ((n = in.read(buf)) != -1) fos.write(buf, 0, n);
+        } finally {
+            conn.disconnect();
+        }
+        if (target.exists()) {
+            //noinspection ResultOfMethodCallIgnored
+            target.delete();
+        }
+        if (!part.renameTo(target)) throw new IllegalStateException("Could not write " + target.getName());
+    }
+
+    public static String sha256(File file) throws Exception {
         MessageDigest digest = MessageDigest.getInstance("SHA-256");
-        try (InputStream input = new java.io.FileInputStream(file)) {
+        try (InputStream input = new FileInputStream(file)) {
             byte[] buffer = new byte[64 * 1024];
             int count;
             while ((count = input.read(buffer)) != -1) digest.update(buffer, 0, count);
@@ -222,50 +518,91 @@ public final class RustClientManager {
         return output.toString();
     }
 
-    private static void stageInstall(Context context, File apk) throws Exception {
-        PackageInstaller installer = context.getPackageManager().getPackageInstaller();
-        PackageInstaller.SessionParams params = new PackageInstaller.SessionParams(
-                PackageInstaller.SessionParams.MODE_FULL_INSTALL);
-        params.setAppPackageName(PACKAGE_NAME);
-        // Android's install confirmation dialog uses this label, while retaining the official
-        // package's signature so upstream APK releases remain installable as normal updates.
-        params.setAppLabel("Rust");
-        params.setSize(apk.length());
-        int sessionId = installer.createSession(params);
-        try (PackageInstaller.Session session = installer.openSession(sessionId);
-             InputStream input = new java.io.FileInputStream(apk);
-             OutputStream output = session.openWrite("base.apk", 0, apk.length())) {
-            byte[] buffer = new byte[64 * 1024];
-            int count;
-            while ((count = input.read(buffer)) != -1) output.write(buffer, 0, count);
-            session.fsync(output);
-        } catch (Exception e) {
-            installer.abandonSession(sessionId);
-            throw e;
-        }
-        Intent result = new Intent(context, RustInstallResultReceiver.class)
-                .setAction(ACTION_INSTALL_RESULT);
-        PendingIntent callback = PendingIntent.getBroadcast(context, sessionId, result,
-                PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 31
-                        ? PendingIntent.FLAG_MUTABLE : 0));
-        try (PackageInstaller.Session session = installer.openSession(sessionId)) {
-            session.commit(callback.getIntentSender());
+    static String installAction() { return ACTION_INSTALL_RESULT; }
+
+    public static void ensureDirectGameConfig(Context context) {
+        try {
+            File privatePlay = new File(context.getFilesDir(), "launcher-play");
+            if (!privatePlay.exists()) {
+                try (FileOutputStream fos = new FileOutputStream(privatePlay)) {
+                    fos.write('1');
+                }
+            }
+            Account selected = Accounts.getCurrent();
+            String playerName = selected != null && selected.username != null && !selected.username.isEmpty()
+                    ? selected.username : null;
+
+            seedLauncherConfig(context.getFilesDir(), playerName);
+            File shared = sharedRustFolder(context);
+            if (shared != null) {
+                seedLauncherConfig(shared, playerName);
+            }
+        } catch (Throwable t) {
+            Log.w(TAG, "Could not seed direct game config", t);
         }
     }
 
-    static String installAction() { return ACTION_INSTALL_RESULT; }
+    private static void seedLauncherConfig(File folder, @Nullable String playerName) {
+        File configFile = new File(folder, "android-launcher.json");
+        try {
+            JSONObject obj;
+            if (configFile.isFile()) {
+                byte[] bytes = new byte[(int) Math.min(configFile.length(), 256 * 1024)];
+                try (FileInputStream fis = new FileInputStream(configFile)) {
+                    int read = fis.read(bytes);
+                    String text = read > 0 ? new String(bytes, 0, read, StandardCharsets.UTF_8) : "{}";
+                    obj = new JSONObject(text);
+                }
+            } else {
+                obj = new JSONObject();
+            }
+            boolean changed = !obj.optBoolean("open_directly", false)
+                    || !"complete".equals(obj.optString("onboarding", ""));
+            obj.put("open_directly", true);
+            obj.put("onboarding", "complete");
+            if (playerName != null && obj.optString("name", "").trim().isEmpty()) {
+                obj.put("name", playerName);
+                changed = true;
+            }
+            if (!changed) return;
 
-    private static int compareVersions(String left, String right) {
-        if (right == null) return 1;
-        String[] a = left.replaceFirst("(?i)^v", "").split("[.-]");
-        String[] b = right.replaceFirst("(?i)^v", "").split("[.-]");
-        for (int i = 0; i < Math.max(a.length, b.length); i++) {
-            String x = i < a.length ? a[i].replaceAll("\\D.*$", "") : "0";
-            String y = i < b.length ? b[i].replaceAll("\\D.*$", "") : "0";
-            int ix = x.isEmpty() ? 0 : Integer.parseInt(x);
-            int iy = y.isEmpty() ? 0 : Integer.parseInt(y);
-            if (ix != iy) return Integer.compare(ix, iy);
+            File part = new File(folder, "android-launcher.partial");
+            try (FileOutputStream fos = new FileOutputStream(part)) {
+                fos.write(obj.toString(2).getBytes(StandardCharsets.UTF_8));
+            }
+            if (configFile.exists()) {
+                //noinspection ResultOfMethodCallIgnored
+                configFile.delete();
+            }
+            //noinspection ResultOfMethodCallIgnored
+            part.renameTo(configFile);
+        } catch (Throwable ignored) {}
+    }
+
+    @Nullable
+    public static File sharedRustFolder(Context context) {
+        boolean allowed = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
+                ? Environment.isExternalStorageManager()
+                : context.checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+                        == PackageManager.PERMISSION_GRANTED;
+        if (!allowed) return null;
+        File dir = new File(Environment.getExternalStorageDirectory(), "Rust");
+        if (!dir.isDirectory()) {
+            //noinspection ResultOfMethodCallIgnored
+            dir.mkdirs();
         }
-        return 0;
+        return dir.isDirectory() ? dir : null;
+    }
+
+    private static void deleteRecursive(File f) {
+        if (f == null || !f.exists()) return;
+        if (f.isDirectory()) {
+            File[] children = f.listFiles();
+            if (children != null) {
+                for (File c : children) deleteRecursive(c);
+            }
+        }
+        //noinspection ResultOfMethodCallIgnored
+        f.delete();
     }
 }

@@ -23,6 +23,7 @@ import java.util.WeakHashMap;
 import java.util.concurrent.Future;
 
 import git.artdeell.nemesis.NemesisApplication;
+import git.artdeell.nemesis.backgrounds.WallpaperTheme;
 import git.artdeell.nemesis.R;
 import git.artdeell.nemesis.Tools;
 import git.artdeell.nemesis.modding.modpacks.api.ModpackApi;
@@ -79,6 +80,18 @@ public class ModItemAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
                 .startOnExecutor(NemesisApplication.sExecutorService);
     }
 
+    /** Cancels any in-flight query and shows an empty grid (used when a tab has nothing to list). */
+    @SuppressLint("NotifyDataSetChanged")
+    public void clearResults() {
+        if (mTaskInProgress != null) {
+            mTaskInProgress.cancel(true);
+            mTaskInProgress = null;
+        }
+        mModItems = MOD_ITEMS_EMPTY;
+        mVisibleItems.clear();
+        notifyDataSetChanged();
+    }
+
     /** Show results of a single api only, or every source with {@link #SOURCE_ALL} */
     @SuppressLint("NotifyDataSetChanged")
     public void setSourceFilter(int source) {
@@ -105,6 +118,7 @@ public class ModItemAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
         switch (viewType) {
             case VIEW_TYPE_MOD_ITEM:
                 view = layoutInflater.inflate(R.layout.view_mod, viewGroup, false);
+                WallpaperTheme.applyToViewTree(view, WallpaperTheme.current(viewGroup.getContext()));
                 return new ViewHolder(view);
             case VIEW_TYPE_LOADING:
                 view = layoutInflater.inflate(R.layout.view_loading, viewGroup, false);
@@ -304,6 +318,8 @@ public class ModItemAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
 
     /** Kept for callers that only need the source constants */
     public static boolean isKnownSource(int source) {
-        return source == Constants.SOURCE_MODRINTH || source == Constants.SOURCE_CURSEFORGE;
+        return source == Constants.SOURCE_MODRINTH
+                || source == Constants.SOURCE_CURSEFORGE
+                || source == Constants.SOURCE_SUNRISE;
     }
 }

@@ -1,20 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Mod(pack) card of the browser grid. -->
+<!-- Mod(pack) card of the browser grid: vertical text column prevents any title/author/loader overlap. -->
 <androidx.constraintlayout.widget.ConstraintLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
-    android:layout_height="124dp"
+    android:layout_height="138dp"
     android:layout_marginEnd="8dp"
     android:layout_marginBottom="8dp"
     android:background="@drawable/bg_card_white"
     android:clickable="true"
-    android:focusable="true">
+    android:focusable="true"
+    android:tag="dark_box">
 
     <ImageView
         android:id="@+id/mod_thumbnail_imageview"
-        android:layout_width="40dp"
-        android:layout_height="40dp"
+        android:layout_width="42dp"
+        android:layout_height="42dp"
         android:layout_marginStart="9dp"
         android:layout_marginTop="9dp"
         android:contentDescription="@null"
@@ -32,75 +33,74 @@
         app:layout_constraintTop_toTopOf="parent"
         tools:src="@mipmap/ic_launcher_foreground" />
 
-    <TextView
-        android:id="@+id/mod_title_textview"
+    <LinearLayout
+        android:id="@+id/mod_header_col"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:layout_marginStart="9dp"
-        android:layout_marginTop="7dp"
-        android:layout_marginEnd="7dp"
-        android:ellipsize="end"
-        android:fontFamily="@font/inter_semibold"
-        android:includeFontPadding="false"
-        android:maxLines="2"
-        android:textColor="@color/ui_text"
-        android:textSize="11sp"
+        android:layout_marginTop="8dp"
+        android:layout_marginEnd="8dp"
+        android:orientation="vertical"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toEndOf="@id/mod_thumbnail_imageview"
-        app:layout_constraintTop_toTopOf="parent"
-        tools:text="Better MC" />
+        app:layout_constraintTop_toTopOf="parent">
 
-    <TextView
-        android:id="@+id/mod_body_textview"
-        android:layout_width="0dp"
-        android:layout_height="wrap_content"
-        android:layout_marginStart="9dp"
-        android:layout_marginTop="3dp"
-        android:layout_marginEnd="7dp"
-        android:ellipsize="end"
-        android:includeFontPadding="false"
-        android:maxLines="1"
-        android:textColor="@color/ui_text_secondary"
-        android:textSize="8.5sp"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toEndOf="@id/mod_thumbnail_imageview"
-        app:layout_constraintTop_toBottomOf="@id/mod_title_textview"
-        tools:text="Luna Pixel Studios" />
+        <TextView
+            android:id="@+id/mod_title_textview"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:fontFamily="@font/inter_semibold"
+            android:includeFontPadding="false"
+            android:maxLines="2"
+            android:textColor="@color/ui_text"
+            android:textSize="11sp"
+            tools:text="Better MC (Fabric)" />
 
-    <TextView
-        android:id="@+id/mod_loader_chip"
-        android:layout_width="wrap_content"
-        android:layout_height="16dp"
-        android:layout_marginStart="9dp"
-        android:layout_marginBottom="1dp"
-        android:background="@drawable/bg_chip_soft"
-        android:fontFamily="@font/inter_semibold"
-        android:gravity="center"
-        android:includeFontPadding="false"
-        android:paddingStart="6dp"
-        android:paddingEnd="6dp"
-        android:textColor="@color/ui_chip_text_soft"
-        android:textSize="8sp"
-        app:layout_constraintBottom_toBottomOf="@id/mod_thumbnail_imageview"
-        app:layout_constraintStart_toEndOf="@id/mod_thumbnail_imageview"
-        tools:text="Forge" />
+        <TextView
+            android:id="@+id/mod_body_textview"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="3dp"
+            android:ellipsize="end"
+            android:includeFontPadding="false"
+            android:maxLines="1"
+            android:textColor="@color/ui_text_secondary"
+            android:textSize="8.5sp"
+            tools:text="Luna Pixel Studios" />
+
+        <TextView
+            android:id="@+id/mod_loader_chip"
+            android:layout_width="wrap_content"
+            android:layout_height="16dp"
+            android:layout_marginTop="4dp"
+            android:background="@drawable/bg_chip_soft"
+            android:fontFamily="@font/inter_semibold"
+            android:gravity="center"
+            android:includeFontPadding="false"
+            android:paddingStart="6dp"
+            android:paddingEnd="6dp"
+            android:textColor="@color/ui_chip_text_soft"
+            android:textSize="8sp"
+            tools:text="Fabric" />
+    </LinearLayout>
 
     <TextView
         android:id="@+id/mod_stats_textview"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:layout_marginStart="9dp"
-        android:layout_marginTop="6dp"
-        android:layout_marginEnd="7dp"
+        android:layout_marginEnd="8dp"
+        android:layout_marginBottom="6dp"
         android:ellipsize="end"
         android:includeFontPadding="false"
         android:maxLines="1"
         android:textColor="@color/ui_text_secondary"
         android:textSize="8.5sp"
+        app:layout_constraintBottom_toTopOf="@id/mod_install_button"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@id/mod_thumbnail_imageview"
-        tools:text="• 300+ Mods  • 1.2M Downloads" />
+        tools:text="• 1.2M Downloads" />
 
     <androidx.appcompat.widget.AppCompatButton
         android:id="@+id/mod_install_button"

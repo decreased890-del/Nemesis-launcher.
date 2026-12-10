@@ -23,7 +23,6 @@ import androidx.appcompat.app.AlertDialog;
 
 import com.google.gson.JsonSyntaxException;
 import com.kdt.pickafile.FileListView;
-import com.kdt.pickafile.FileSelectedListener;
 
 import git.artdeell.nemesis.game.GameView;
 
@@ -55,7 +54,9 @@ public class ControlLayout extends FrameLayout {
 	private List<ControlInterface> mButtons;
 	private boolean mModifiable = false;
 	private boolean mIsModified;
-	private boolean mControlVisible = false;
+	// Controls start visible; every consumer toggles from here. (GameActivity re-applies
+	// this right after loading the layout; the recording path hides and restores explicitly.)
+	private boolean mControlVisible = true;
 
 	private float mButtonsOpacity = 1.0f;
 
@@ -136,6 +137,9 @@ public class ControlLayout extends FrameLayout {
 		setModified(sanitizedModified);
 		mButtons = null;
 		getButtonChildren(); // Force refresh
+		// Views created above start VISIBLE; re-apply the current gate so buttons hide correctly
+		// when the user deliberately hid the HUD (recording / toggle button).
+		setControlVisible(mControlVisible);
 	} // loadLayout
 
 	//CONTROL BUTTON
@@ -264,7 +268,9 @@ public class ControlLayout extends FrameLayout {
 		mControlVisible = isVisible;
 		for(ControlInterface button : getButtonChildren()){
             // Avoid going through the JNI each time.
-            button.setVisible(((button.getProperties().displayInGame && Platform.isGrabbing()) || (button.getProperties().displayInMenu && !Platform.isGrabbing())) && isVisible);
+            button.setVisible((git.artdeell.nemesis.prefs.LauncherPreferences.isAllScreensForced()
+                    || (button.getProperties().isDisplayInGame() && Platform.isGrabbing())
+                    || (button.getProperties().isDisplayInMenu() && !Platform.isGrabbing())) && isVisible);
 		}
 	}
 
@@ -556,50 +562,98 @@ public class ControlLayout extends FrameLayout {
 	public void openLoadDialog() {
 		AlertDialog.Builder builder = new AlertDialog.Builder(getContext());
 		builder.setTitle(R.string.global_load);
-		builder.setPositiveButton(android.R.string.cancel, null);
+		builder.setNegativeButton(android.R.string.cancel, null);
+		builder.setPositiveButton(R.string.global_select, null);
 
 		final AlertDialog dialog = builder.create();
 		FileListView flv = new FileListView(dialog, "json");
+		flv.setSelectionMode(true);
 		if(Build.VERSION.SDK_INT < 29)flv.listFileAt(new File(Tools.CTRLMAP_PATH));
 		else flv.lockPathAt(new File(Tools.CTRLMAP_PATH));
-		flv.setFileSelectedListener(new FileSelectedListener(){
-
-			@Override
-			public void onFileSelected(File file, String path) {
+		dialog.setView(flv);
+		dialog.setOnShowListener(d -> {
+			android.widget.Button select = dialog.getButton(AlertDialog.BUTTON_POSITIVE);
+			select.setEnabled(false);
+			flv.setSelectionChangeListener(selected -> select.setEnabled(selected != null));
+			select.setOnClickListener(v -> {
+				File selected = flv.getSelectedFile();
+				if (selected == null) return;
+				if (ExternalLayoutConverter.isRustTouchProfile(selected)) {
+					// A Rust Edition touch profile is not a control layout: import it as the
+					// active Rust touch profile instead of rejecting the file.
+					int targets = git.artdeell.nemesis.rust.JavaControlsConverter
+							.writeRustTouchProfile(getContext(), selected);
+					Toast.makeText(getContext(),
+							targets > 0 ? R.string.import_rust_touch_done
+									: R.string.import_control_invalid_file,
+							Toast.LENGTH_LONG).show();
+					dialog.dismiss();
+					return;
+				}
 				try {
-					loadLayout(path);
-				}catch (IOException e) {
-					Tools.showError(getContext(), e);
+					loadLayout(selected.getAbsolutePath());
+				}catch (IOException | JsonSyntaxException e) {
+					// Unsupported/broken layout (the message says why, e.g. unrecognised format):
+					// report it in-place without a blocking error dialog.
+					String message = e.getMessage();
+					Toast.makeText(getContext(),
+							message != null ? message : selected.getName(),
+							Toast.LENGTH_LONG).show();
 				}
 				dialog.dismiss();
-			}
+			});
 		});
-		dialog.setView(flv);
 		dialog.show();
 	}
 
 	public void openSetDefaultDialog() {
 		AlertDialog.Builder builder = new AlertDialog.Builder(getContext());
 		builder.setTitle(R.string.customctrl_selectdefault);
-		builder.setPositiveButton(android.R.string.cancel, null);
+		builder.setNegativeButton(android.R.string.cancel, null);
+		builder.setPositiveButton(R.string.global_select, null);
 
 		final AlertDialog dialog = builder.create();
 		FileListView flv = new FileListView(dialog, "json");
+		flv.setSelectionMode(true);
 		flv.lockPathAt(new File(Tools.CTRLMAP_PATH));
-		flv.setFileSelectedListener(new FileSelectedListener(){
-
-			@Override
-			public void onFileSelected(File file, String path) {
+		dialog.setView(flv);
+		dialog.setOnShowListener(d -> {
+			android.widget.Button select = dialog.getButton(AlertDialog.BUTTON_POSITIVE);
+			select.setEnabled(false);
+			flv.setSelectionChangeListener(selected -> select.setEnabled(selected != null));
+			select.setOnClickListener(v -> {
+				File selected = flv.getSelectedFile();
+				if (selected == null) return;
+				if (ExternalLayoutConverter.isRustTouchProfile(selected)) {
+					// A Rust Edition touch profile is not a control layout: import it as the
+					// active Rust touch profile instead of rejecting the file.
+					int targets = git.artdeell.nemesis.rust.JavaControlsConverter
+							.writeRustTouchProfile(getContext(), selected);
+					Toast.makeText(getContext(),
+							targets > 0 ? R.string.import_rust_touch_done
+									: R.string.import_control_invalid_file,
+							Toast.LENGTH_LONG).show();
+					dialog.dismiss();
+					return;
+				}
 				try {
-					LauncherPreferences.DEFAULT_PREF.edit().putString("defaultCtrl", path).apply();
-					LauncherPreferences.PREF_DEFAULTCTRL_PATH = path;loadLayout(path);
+					// Validate before making it the default: a broken layout must not wedge the
+					// editor and every future launch behind a dialog.
+					LayoutConverter.loadAndConvertIfNecessary(new Point(1920, 1080), selected.getAbsolutePath());
+					LauncherPreferences.DEFAULT_PREF.edit().putString("defaultCtrl", selected.getAbsolutePath()).apply();
+					LauncherPreferences.PREF_DEFAULTCTRL_PATH = selected.getAbsolutePath();
+					loadLayout(selected.getAbsolutePath());
 				}catch (IOException|JsonSyntaxException e) {
-					Tools.showError(getContext(), e);
+					// Unsupported/broken layout (the message says why, e.g. unrecognised format):
+					// report it in-place without a blocking error dialog.
+					String message = e.getMessage();
+					Toast.makeText(getContext(),
+							message != null ? message : selected.getName(),
+							Toast.LENGTH_LONG).show();
 				}
 				dialog.dismiss();
-			}
+			});
 		});
-		dialog.setView(flv);
 		dialog.show();
 	}
 

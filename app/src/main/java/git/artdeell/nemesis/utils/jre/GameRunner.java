@@ -15,6 +15,7 @@ import git.artdeell.nemesis.Tools;
 import git.artdeell.nemesis.authenticator.accounts.Account;
 import git.artdeell.nemesis.game.renderer.def.Renderers;
 import git.artdeell.nemesis.game.renderer.impl.GLESRenderSpec;
+import git.artdeell.nemesis.game.renderer.impl.MesaRenderSpec;
 import git.artdeell.nemesis.instances.Instance;
 import git.artdeell.nemesis.utils.DownloadUtils;
 import git.artdeell.nemesis.utils.lifecycle.LifecycleAwareAlertDialog;
@@ -124,6 +125,28 @@ public class GameRunner {
         return DateUtils.dateBefore(DateUtils.getOriginalReleaseDate(version), 2021, 3, 9);
     }
 
+    /**
+     * Minecraft 26.3 snapshots started on June 23rd 2026. Krypton Wrapper and GL4ES don't
+     * support Minecraft from that point on; LTW (or Zink) is required instead.
+     */
+    private static boolean is26ThirdDropOrLater(JVersionList.Version version) {
+        try {
+            Date releaseDate = DateUtils.getOriginalReleaseDate(version);
+            return releaseDate != null && !DateUtils.dateBefore(releaseDate, 2026, 5, 22);
+        }catch (ParseException e) {
+            return false;
+        }
+    }
+
+    private static boolean isGlFamilyRenderer(RenderSpec renderer) {
+        return renderer instanceof GLESRenderSpec.GL4ESRenderSpec
+                || renderer instanceof GLESRenderSpec.KryptonRenderSpec;
+    }
+
+    private static boolean compatible(RenderSpec spec, AppCompatActivity activity) {
+        return spec != null && spec.compatibleDevice(activity);
+    }
+
     private static boolean showDialog(AppCompatActivity activity, int message) throws InterruptedException {
         LifecycleAwareAlertDialog.DialogCreator dialogCreator = ((alertDialog, dialogBuilder) ->
                 dialogBuilder.setMessage(activity.getString(message))
@@ -196,24 +219,65 @@ public class GameRunner {
         RenderSpec renderer = gameRenderer.getCurrentRenderer();
 
         if(!versionInfo.disableRendererChecks) {
-            // Switch renderer to GL4ES when running a compat context version on LTW
-            if(isCompatContext(versionInfo) && !hasAngelica(gamedir) && renderer instanceof GLESRenderSpec.LTWRenderSpec) {
-                switchRendererIfSupported(true, GameRenderer.getKnownRenderer(Renderers.GL4ES_RENDERER), gameRenderer, instance, activity, 0);
+            // Auto-select a renderer that can run this exact Minecraft version
+            RenderSpec krypton = GameRenderer.getKnownRenderer(Renderers.KRYPTON_RENDERER);
+            RenderSpec ltwSpec = GameRenderer.getKnownRenderer(Renderers.LTW_RENDERER);
+            boolean kryptonSupported = compatible(krypton, activity);
+            boolean ltwSupported0 = compatible(ltwSpec, activity);
+
+            // Minecraft 26.3 and later are not supported by GL4ES or Krypton Wrapper:
+            // auto-select LTW, then Zink, otherwise stop with an error dialog.
+            if(is26ThirdDropOrLater(versionInfo) && isGlFamilyRenderer(renderer)) {
+                if(ltwSupported0) {
+                    switchRendererIfSupported(true, ltwSpec, gameRenderer, instance, activity, 0);
+                } else {
+                    RenderSpec zink = GameRenderer.getKnownRenderer(Renderers.ZINK_RENDERER);
+                    switchRendererIfSupported(compatible(zink, activity), zink, gameRenderer, instance, activity, R.string.compat_version_not_supported);
+                }
             }
+
+            // Re-read the renderer: the 26.3 check above may have switched it away from GL4ES/Krypton.
+            renderer = gameRenderer.getCurrentRenderer();
+
+            if(isCompatContext(versionInfo) && !hasAngelica(gamedir)) {
+                // Compat context needs a renderer with a fixed-function pipeline:
+                // Krypton (gl4es fork, has FPE) when available, GL4ES otherwise.
+                RenderSpec compatTarget = kryptonSupported
+                        ? krypton
+                        : GameRenderer.getKnownRenderer(Renderers.GL4ES_RENDERER);
+                if(renderer instanceof GLESRenderSpec.LTWRenderSpec
+                        || renderer instanceof MesaRenderSpec.ZinkRenderSpec
+                        || renderer instanceof MesaRenderSpec.LegacyZinkRenderSpec) {
+                    switchRendererIfSupported(compatTarget != null, compatTarget, gameRenderer, instance, activity, R.string.compat_version_not_supported);
+                }
+            }
+
+            // Re-read the renderer: the compat context check above may have switched it.
+            renderer = gameRenderer.getCurrentRenderer();
 
             boolean isGl4es = renderer instanceof GLESRenderSpec.GL4ESRenderSpec;
-            RenderSpec ltw = GameRenderer.getKnownRenderer(Renderers.LTW_RENDERER);
-            boolean ltwSupported = ltw != null && ltw.compatibleDevice(activity);
             // Block Sodium from running with GL4ES on 1.17+
             if(!isCompatContext(versionInfo) && isGl4es && hasSodium(gamedir)) {
-                switchRendererIfSupported(ltwSupported, ltw, gameRenderer, instance, activity, R.string.compat_sodium_not_supported);
+                // Prefer Krypton (keeps Sodium and shaders working) over LTW when available
+                if(kryptonSupported) {
+                    switchRendererIfSupported(true, krypton, gameRenderer, instance, activity, 0);
+                } else {
+                    switchRendererIfSupported(ltwSupported0, ltwSpec, gameRenderer, instance, activity, R.string.compat_sodium_not_supported);
+                }
             }
 
-            // Switch renderer to LTW when running 1.21.5
+            // Switch to Krypton when running 1.21.5+ on GL4ES (Krypton supports 1.21.5 through 26.2)
             if(!isGl4esCompatible(versionInfo) && isGl4es) {
-                switchRendererIfSupported(ltwSupported, ltw, gameRenderer, instance, activity, R.string.compat_version_not_supported);
+                if(kryptonSupported) {
+                    switchRendererIfSupported(true, krypton, gameRenderer, instance, activity, 0);
+                } else {
+                    switchRendererIfSupported(ltwSupported0, ltwSpec, gameRenderer, instance, activity, R.string.compat_version_not_supported);
+                }
             }
         }
+
+        // Re-read the renderer: one of the checks above may have switched it (e.g. GL4ES -> Krypton).
+        renderer = gameRenderer.getCurrentRenderer();
 
         boolean isLtw = renderer instanceof GLESRenderSpec.LTWRenderSpec;
 
@@ -332,11 +396,22 @@ public class GameRunner {
         String mainClass = versionInfo.mainClass;
 
         try {
+            long launchStart = System.currentTimeMillis();
+            git.artdeell.nemesis.booster.GameBoosterEngine.applyPreJavaLaunch(
+                    activity, instance.getGameDirectory(), javaArgList);
             JavaRunner.nativeSetupExit(activity);
             JavaRunner.startJvm(runtime, javaArgList, launchClassPath, mainClass, launchArgs);
+            String instKey = instance.getInstanceRoot() != null ? instance.getInstanceRoot().getName() : "default";
+            git.artdeell.nemesis.booster.GameBoosterEngine.recordPlaytime(
+                    activity, instKey, System.currentTimeMillis() - launchStart);
         }catch (VMLoadException e) {
+            final String vmMessage = e.toString(activity);
+            final File crashReport = findNewestHsErr(gamedir);
+            final String message = crashReport == null
+                    ? vmMessage
+                    : vmMessage + "\n\n" + activity.getString(R.string.vml_hs_err_pointer, crashReport.getAbsolutePath());
             LifecycleAwareAlertDialog.DialogCreator dialogCreator = (dialog, builder) ->
-                builder.setMessage(e.toString(activity)).setPositiveButton(android.R.string.ok, (d, w)->{});
+                builder.setMessage(message).setPositiveButton(android.R.string.ok, (d, w)->{});
 
             if(LifecycleAwareAlertDialog.haltOnDialog(activity.getLifecycle(), activity, dialogCreator)) {
                 return;
@@ -345,6 +420,32 @@ public class GameRunner {
 
         Tools.restartLauncherActivity(activity);
         Tools.fullyExit();
+    }
+
+    /**
+     * Finds the newest HotSpot error report (hs_err_pid*) the JVM may have written. The launcher
+     * starts the JVM with the game directory as its working directory, so the report usually
+     * lands in the game directory root; some setups put it under logs/ instead.
+     * @return the newest hs_err_pid file, or null when there is none (or it cannot be read)
+     */
+    private static File findNewestHsErr(File gamedir) {
+        File newest = null;
+        newest = newestHsErrIn(gamedir, newest);
+        File logs = gamedir == null ? null : new File(gamedir, "logs");
+        newest = newestHsErrIn(logs, newest);
+        return newest;
+    }
+
+    private static File newestHsErrIn(File dir, File current) {
+        File[] files = dir != null && dir.isDirectory() && dir.canRead() ? dir.listFiles() : null;
+        if (files == null) return current;
+        for (File file : files) {
+            if (file == null || !file.isFile()) continue;
+            String name = file.getName();
+            if (name == null || !name.startsWith("hs_err_pid")) continue;
+            if (current == null || file.lastModified() > current.lastModified()) current = file;
+        }
+        return current;
     }
 
     private static void disableSplash(File dir) {

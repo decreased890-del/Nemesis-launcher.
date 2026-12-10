@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Install target picker: every instance with its logo and name; tick one, then tap Download. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:paddingStart="12dp"
+    android:paddingTop="8dp"
+    android:paddingEnd="12dp"
+    android:paddingBottom="10dp">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <ImageView
+            android:id="@+id/install_target_back"
+            style="@style/Nemesis.Ui.BackButton"
+            android:contentDescription="@string/ui_back"
+            android:src="@drawable/ic_ui_back_white" />
+
+        <TextView
+            android:id="@+id/install_target_title"
+            style="@style/Nemesis.Ui.ScreenTitle"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="8dp"
+            android:layout_weight="1"
+            android:ellipsize="end"
+            android:maxLines="1"
+            tools:text="Select Instance" />
+    </LinearLayout>
+
+    <TextView
+        android:id="@+id/install_target_summary"
+        style="@style/Nemesis.Ui.Meta"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
+        tools:text="Sodium · 0.6.5" />
+
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_marginTop="8dp"
+        android:layout_weight="1">
+
+        <androidx.recyclerview.widget.RecyclerView
+            android:id="@+id/install_target_list"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:scrollbars="none"
+            android:visibility="gone" />
+
+        <TextView
+            android:id="@+id/install_target_empty"
+            style="@style/Nemesis.Ui.Meta"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center"
+            android:text="@string/install_target_empty"
+            android:visibility="gone" />
+    </FrameLayout>
+
+    <Button
+        android:id="@+id/install_target_download"
+        android:layout_width="match_parent"
+        android:layout_height="40dp"
+        android:layout_marginTop="10dp"
+        android:background="@drawable/bg_purple_cta"
+        android:clickable="true"
+        android:focusable="true"
+        android:fontFamily="@font/inter_bold"
+        android:letterSpacing="0.06"
+        android:text="@string/install_target_download"
+        android:textAllCaps="true"
+        android:textColor="@color/text_on_amber"
+        android:textSize="11.5sp" />
+</LinearLayout>
