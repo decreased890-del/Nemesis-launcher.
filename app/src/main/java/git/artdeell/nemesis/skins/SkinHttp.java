@@ -105,6 +105,9 @@ public class SkinHttp {
         if (url == null) return null;
         if (url.contains("klaun.ch")) return "https://klauncher.gg/en/capes";
         if (url.contains("klauncher.gg")) return "https://klauncher.gg/";
+        if (url.contains("namemc.com")) return "https://namemc.com/capes";
+        if (url.contains("skinmc.net")) return "https://skinmc.net/capes/custom";
+        if (url.contains("emil.art")) return "https://www.emil.art/work/capes/";
         return null;
     }
 

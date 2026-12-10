@@ -553,8 +553,7 @@ public class SkinLibraryFragment extends Fragment {
         String kind = item.frameCount > 0
                 ? getString(R.string.capes_animated_frames, item.frameCount)
                 : getString(R.string.capes_kind_single);
-        mPreviewFooter.setText(getString(R.string.capes_source_line, source, kind,
-                getString(R.string.capes_source_resolution)));
+        mPreviewFooter.setText(getString(R.string.capes_source_line, source, kind));
         mPreviewFooter.setVisibility(View.VISIBLE);
     }
 

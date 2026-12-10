@@ -1267,9 +1267,8 @@
     <string name="capes_source_namemc">NameMC</string>
     <string name="capes_source_skinmc">SkinMC</string>
     <string name="capes_source_emilart">Emil.art</string>
-    <string name="capes_source_line">%1$s · %2$s · %3$s</string>
+    <string name="capes_source_line">%1$s · %2$s</string>
     <string name="capes_kind_single">single frame</string>
-    <string name="capes_source_resolution">64x32</string>
     <string name="capes_select_hint">Select a cape to preview it</string>
     <string name="capes_no_result">No capes found</string>
     <string name="capes_error">Failed to load the cape library</string>
