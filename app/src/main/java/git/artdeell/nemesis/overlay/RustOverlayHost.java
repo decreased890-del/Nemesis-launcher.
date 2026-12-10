@@ -1,0 +1,119 @@
+package git.artdeell.nemesis.overlay;
+
+import android.app.Activity;
+import android.content.Intent;
+import android.view.View;
+import android.view.ViewGroup;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+
+import git.artdeell.nemesis.CustomControlsActivity;
+import git.artdeell.nemesis.rust.JavaControlsConverter;
+import git.artdeell.nemesis.services.RecordingService;
+import git.artdeell.nemesis.services.RustRecordingService;
+
+import java.io.File;
+
+/**
+ * Host bridge for Rust Edition (io.github.juanluci.starling).
+ *
+ * <p>The Rust game is a NativeActivity: there is no Java view hierarchy to hang the HUD on, the
+ * engine draws the touch controls into the game frame itself. Consequently "without controls"
+ * cannot exclude the HUD from a screen capture — it stays in the recording. The game directory
+ * mirrors the game's own resolution: the shared Starling folder when storage is allowed and the
+ * game moved there, otherwise the app's own files dir.
+ */
+public final class RustOverlayHost implements InGameOverlayHost {
+    private final Activity activity;
+
+    public RustOverlayHost(@NonNull Activity activity) {
+        this.activity = activity;
+    }
+
+    @NonNull @Override public Activity activity() {
+        return activity;
+    }
+
+    @Nullable @Override public View captureSurfaceView() {
+        View decor = activity.getWindow().getDecorView();
+        View found = findRenderView(decor);
+        return found;
+    }
+
+    @Override public boolean hasJavaHud() {
+        return false;
+    }
+
+    @Override public void setJavaHudVisible(boolean visible) {
+        // The Rust engine renders its own HUD; nothing to toggle on the Java side.
+    }
+
+    @Nullable @Override public String applyAllScreens(boolean enabled) {
+        // In-place flag edit on nemesis-touch.json: never clobbers a Rust-native profile,
+        // applies on next game launch (the engine does not hot-reload it).
+        return RustAllScreens.apply(activity, activity.getApplicationContext(), enabled);
+    }
+
+    @NonNull @Override public Class<? extends RecordingService> recordingService() {
+        return RustRecordingService.class;
+    }
+
+    @NonNull @Override public File recordingDirectory() {
+        File dir = new File(gameDirectory(), "recording");
+        if (!dir.isDirectory()) {
+            //noinspection ResultOfMethodCallIgnored
+            dir.mkdirs();
+        }
+        return dir;
+    }
+
+    /** Same resolution rule as the game folder: shared Starling folder if usable, else own files. */
+    @NonNull File gameDirectory() {
+        try {
+            String shared = io.github.juanluci.starling.StarlingActivity.sharedFolder(activity);
+            if (shared != null) {
+                File folder = new File(shared);
+                boolean moved = new File(folder, "options.txt").exists()
+                        || !new File(activity.getFilesDir(), "options.txt").exists();
+                if (folder.isDirectory() && moved) {
+                    return folder;
+                }
+            }
+        } catch (Throwable t) {
+            android.util.Log.w("NemesisOverlay", "Shared folder check failed", t);
+        }
+        return activity.getFilesDir();
+    }
+
+    @Override public void onDefaultLayoutApplied(@NonNull File file) {
+        try {
+            JavaControlsConverter.syncActiveControls(activity.getApplicationContext());
+        } catch (Throwable t) {
+            android.util.Log.w("NemesisOverlay", "Failed to re-sync touch layout", t);
+        }
+    }
+
+    @NonNull @Override public QuickSettings quickSettings() {
+        return new QuickSettings.RustQuickSettings(activity.getApplicationContext());
+    }
+
+    @NonNull @Override public Intent editControlsIntent() {
+        return new Intent(activity, CustomControlsActivity.class);
+    }
+
+    /** Depth-first search for the surface/texture view the game renders into. */
+    @Nullable private static View findRenderView(View view) {
+        if (view instanceof android.view.SurfaceView || view instanceof android.view.TextureView) {
+            return view;
+        }
+        if (view instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) view;
+            for (int i = 0; i < group.getChildCount(); i++) {
+                View found = findRenderView(group.getChildAt(i));
+                if (found != null) return found;
+            }
+        }
+        return null;
+    }
+}

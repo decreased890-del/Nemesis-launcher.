@@ -263,7 +263,9 @@ public class ControlLayout extends FrameLayout {
 		mControlVisible = isVisible;
 		for(ControlInterface button : getButtonChildren()){
             // Avoid going through the JNI each time.
-            button.setVisible(((button.getProperties().displayInGame && Platform.isGrabbing()) || (button.getProperties().displayInMenu && !Platform.isGrabbing())) && isVisible);
+            button.setVisible((git.artdeell.nemesis.prefs.LauncherPreferences.isAllScreensForced()
+                    || (button.getProperties().displayInGame && Platform.isGrabbing())
+                    || (button.getProperties().displayInMenu && !Platform.isGrabbing())) && isVisible);
 		}
 	}
 

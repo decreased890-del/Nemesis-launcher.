@@ -36,6 +36,10 @@ import git.artdeell.nemesis.prefs.LauncherPreferences;
  * {@code nemesis-touch.json} so Rust Edition stays 1:1 aligned with Java launcher controls.
  */
 public final class JavaControlsConverter {
+    /** When set by {@link #syncActiveControls(Context)}, every control is written visible on all
+     *  screens (see the in-game overlay's "Show controls on all screens"). */
+    private static volatile boolean sForceAllScreens;
+
     private static final String TAG = "JavaControlsConverter";
     private static final String PREFS = "rust_client";
     private static final String KEY_SYNC_JAVA_CONTROLS = "sync_java_controls";
@@ -80,6 +84,8 @@ public final class JavaControlsConverter {
     /** Immediately converts and writes the active Java control layout and returns the synced button count. */
     public static int syncActiveControls(Context context) {
         try {
+            sForceAllScreens = LauncherPreferences.DEFAULT_PREF != null
+                    && LauncherPreferences.DEFAULT_PREF.getBoolean("overlayAllScreens", false);
             DisplayMetrics dm = new DisplayMetrics();
             WindowManager wm = (WindowManager) context.getSystemService(Context.WINDOW_SERVICE);
             if (wm != null && wm.getDefaultDisplay() != null) {
@@ -154,7 +160,7 @@ public final class JavaControlsConverter {
             root.put("virtual_mouse_hidden", !store.isVirtualMouseEnabled());
             root.put("keyboard_button", true);
             root.put("sensitivity", store.getTouchSensitivity());
-            root.put("virtual_mouse_sensitivity", store.getTouchSensitivity());
+            root.put("virtual_mouse_sensitivity", store.getVirtualMouseSensitivity());
             // Button dimensions already incorporate PREF_BUTTONSIZE / scaledAt 1:1 from Java,
             // and cutout insets are applied uniformly above. Keep avoid_cutout=false so Starling's
             // per-button keep_clear() never pushes edge columns onto adjacent buttons.
@@ -337,8 +343,8 @@ public final class JavaControlsConverter {
             placement.put("center", center);
             placement.put("size", size);
             placement.put("opacity", clamp(joystick.opacity, 0.2f, 1.0f));
-            placement.put("visible_in_game", joystick.displayInGame);
-            placement.put("visible_in_menu", joystick.displayInMenu);
+            placement.put("visible_in_game", sForceAllScreens || joystick.displayInGame);
+            placement.put("visible_in_menu", sForceAllScreens || joystick.displayInMenu);
             return placement;
         } catch (Throwable t) {
             return null;
@@ -460,8 +466,8 @@ public final class JavaControlsConverter {
             placement.put("on_click_stroke_color", 0xFFFFFFFFL);
             placement.put("on_toggle_color", 0xAA4D3888L);
             placement.put("on_toggle_stroke_color", 0xFFD0BCFFL);
-            placement.put("visible_in_game", data.displayInGame);
-            placement.put("visible_in_menu", data.displayInMenu || isMenuBtn);
+            placement.put("visible_in_game", sForceAllScreens || data.displayInGame);
+            placement.put("visible_in_menu", sForceAllScreens || data.displayInMenu || isMenuBtn);
 
             JSONArray layouts = new JSONArray();
             layouts.put(placement);
@@ -473,7 +479,7 @@ public final class JavaControlsConverter {
             button.put("second_key", tokens.size() > 1 ? tokens.get(1) : "");
             button.put("third_key", tokens.size() > 2 ? tokens.get(2) : "");
             button.put("custom_label", sanitizeLabel(data.name, tokens));
-            button.put("always_visible", data.displayInMenu || isMenuBtn);
+            button.put("always_visible", sForceAllScreens || data.displayInMenu || isMenuBtn);
             button.put("layouts", layouts);
             return button;
         } catch (Throwable t) {

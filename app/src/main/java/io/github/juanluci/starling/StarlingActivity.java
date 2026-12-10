@@ -1,6 +1,8 @@
 package io.github.juanluci.starling;
 
 import git.artdeell.nemesis.R;
+import git.artdeell.nemesis.overlay.InGameOverlay;
+import git.artdeell.nemesis.overlay.RustOverlayHost;
 import android.Manifest;
 import android.app.AlertDialog;
 import android.app.NativeActivity;
@@ -75,6 +77,7 @@ import javax.crypto.spec.GCMParameterSpec;
  */
 public class StarlingActivity extends NativeActivity {
     private DisplayPreferences displayPreferences;
+    private InGameOverlay overlay;
     private static final int PICK_FILE = 1;
     /** Sunrise Android's folder picked: its worlds and packs come over (SunriseImport). */
     private static final int PICK_SUNRISE = 2;
@@ -187,7 +190,7 @@ public class StarlingActivity extends NativeActivity {
     /** Shared storage's Starling folder when the player allowed the app to use it, else null:
      *  StarlingDev for Starling Dev (build_apk.py --dev) and StarlingPreview for Starling Preview
      *  (--preview), which keep out of the release's. */
-    static String sharedFolder(Context context) {
+    public static String sharedFolder(Context context) {
         boolean allowed = Build.VERSION.SDK_INT >= 30
                 ? Environment.isExternalStorageManager()
                 : context.checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE)
@@ -225,6 +228,7 @@ public class StarlingActivity extends NativeActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         StartupRecovery.begin(this);
+        git.artdeell.nemesis.overlay.OverlayQuickSettings.reapplyRust(this);
         boolean loaded = loadGame();
         // Before super.onCreate starts the game's thread, which reads it first thing.
         if (loaded) {
@@ -290,6 +294,12 @@ public class StarlingActivity extends NativeActivity {
                     });
         }
         hideSystemBars();
+        try {
+            overlay = new InGameOverlay(new RustOverlayHost(this));
+            overlay.attach();
+        } catch (Throwable e) {
+            android.util.Log.w("starling", "Failed to attach the in-game overlay", e);
+        }
     }
 
     /**
@@ -506,6 +516,9 @@ public class StarlingActivity extends NativeActivity {
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
+        if (overlay != null && overlay.onActivityResult(requestCode, resultCode, data)) {
+            return;
+        }
         if (requestCode == PICK_FILE && resultCode == RESULT_OK && data != null
                 && data.getData() != null) {
             // The game shows the copy arriving in its inbox, then the import.
@@ -521,6 +534,14 @@ public class StarlingActivity extends NativeActivity {
 
     @Override
     protected void onDestroy() {
+        if (overlay != null) {
+            try {
+                overlay.detach();
+            } catch (Throwable ignored) {
+                // The window is going away with the process anyway.
+            }
+            overlay = null;
+        }
         // The world was saved when the game left the screen (game/saving.rs, save_for_background).
         android.os.Process.killProcess(android.os.Process.myPid());
         super.onDestroy();

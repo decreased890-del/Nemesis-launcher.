@@ -1,0 +1,1278 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- In-game Nemesis overlay: floating sword FAB + Menu/Overlay panel. Same for Java & Rust. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:clickable="false"
+    android:focusable="false">
+
+    <!-- ============ FAB ============ -->
+    <FrameLayout
+        android:id="@+id/overlay_fab"
+        android:layout_width="56dp"
+        android:layout_height="56dp"
+        android:layout_gravity="top|end"
+        android:layout_marginTop="14dp"
+        android:layout_marginEnd="10dp"
+        android:background="@drawable/bg_overlay_fab"
+        android:clickable="true"
+        android:focusable="true"
+        android:elevation="8dp"
+        android:contentDescription="@string/overlay_fab_desc">
+
+        <ImageView
+            android:layout_width="30dp"
+            android:layout_height="30dp"
+            android:layout_gravity="center"
+            android:src="@drawable/ic_nemesis_mark"
+            android:contentDescription="@null" />
+
+        <View
+            android:id="@+id/overlay_rec_dot"
+            android:layout_width="13dp"
+            android:layout_height="13dp"
+            android:layout_gravity="top|end"
+            android:layout_marginTop="3dp"
+            android:layout_marginEnd="3dp"
+            android:background="@drawable/ic_overlay_dot"
+            android:visibility="gone"
+            android:contentDescription="@null" />
+    </FrameLayout>
+
+    <!-- ============ Panel (scrollable: landscape is short) ============ -->
+    <ScrollView
+        android:id="@+id/overlay_panel"
+        android:layout_width="344dp"
+        android:layout_height="wrap_content"
+        android:layout_gravity="top|end"
+        android:layout_marginTop="12dp"
+        android:layout_marginEnd="10dp"
+        android:layout_marginStart="10dp"
+        android:background="@drawable/bg_overlay_panel"
+        android:clickable="true"
+        android:focusable="true"
+        android:elevation="10dp"
+        android:fillViewport="false"
+        android:visibility="gone">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:padding="12dp">
+
+        <!-- Header -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <ImageView
+                android:layout_width="22dp"
+                android:layout_height="22dp"
+                android:src="@drawable/ic_nemesis_mark"
+                android:contentDescription="@null" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:text="NEMESIS"
+                android:textColor="#FFF5F7F2"
+                android:textSize="15sp"
+                android:textStyle="bold"
+                android:letterSpacing="0.08"
+                tools:ignore="HardcodedText" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:background="@drawable/bg_cta_amber"
+                android:paddingStart="7dp"
+                android:paddingEnd="7dp"
+                android:paddingTop="2dp"
+                android:paddingBottom="2dp"
+                android:text="IN-GAME"
+                android:textColor="#FF1A1205"
+                android:textSize="8sp"
+                android:textStyle="bold"
+                android:letterSpacing="0.12"
+                tools:ignore="HardcodedText" />
+
+            <View
+                android:layout_width="0dp"
+                android:layout_height="1dp"
+                android:layout_weight="1" />
+
+            <ImageView
+                android:id="@+id/overlay_close"
+                android:layout_width="34dp"
+                android:layout_height="34dp"
+                android:background="?selectableItemBackgroundBorderless"
+                android:padding="8dp"
+                android:src="@drawable/ic_ui_close"
+                android:contentDescription="@string/overlay_close_desc" />
+        </LinearLayout>
+
+        <!-- Tabs -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:orientation="horizontal">
+
+            <LinearLayout
+                android:id="@+id/overlay_tab_menu"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginEnd="18dp"
+                android:clickable="true"
+                android:focusable="true"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/overlay_tab_menu_text"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:paddingTop="6dp"
+                    android:paddingBottom="6dp"
+                    android:text="@string/overlay_tab_menu"
+                    android:textColor="@color/ui_overlay_tab_text"
+                    android:textSize="12sp"
+                    android:textStyle="bold" />
+
+                <View
+                    android:id="@+id/overlay_tab_menu_indicator"
+                    android:layout_width="match_parent"
+                    android:layout_height="2dp"
+                    android:background="@drawable/bg_overlay_tab_indicator" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/overlay_tab_overlay"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:clickable="true"
+                android:focusable="true"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/overlay_tab_overlay_text"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:paddingTop="6dp"
+                    android:paddingBottom="6dp"
+                    android:text="@string/overlay_tab_overlay"
+                    android:textColor="@color/ui_overlay_tab_text"
+                    android:textSize="12sp"
+                    android:textStyle="bold" />
+
+                <View
+                    android:id="@+id/overlay_tab_overlay_indicator"
+                    android:layout_width="match_parent"
+                    android:layout_height="2dp"
+                    android:background="@drawable/bg_overlay_tab_indicator"
+                    android:visibility="invisible" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:layout_marginTop="8dp"
+            android:layout_marginBottom="10dp"
+            android:background="#1EFFFFFF" />
+
+        <!-- ============ PAGE: MENU ============ -->
+        <LinearLayout
+            android:id="@+id/overlay_page_menu"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="6dp"
+                android:text="MENU"
+                android:textColor="#FF9AA39B"
+                android:textSize="9sp"
+                android:textStyle="bold"
+                android:letterSpacing="0.18"
+                tools:ignore="HardcodedText" />
+
+            <!-- CONTROLS row -->
+            <LinearLayout
+                android:id="@+id/overlay_row_controls"
+                style="@style/Nemesis.OverlayRow"
+                android:layout_marginBottom="8dp"
+                android:clickable="true"
+                android:focusable="true">
+
+                <FrameLayout style="@style/Nemesis.OverlayIconChip">
+                    <ImageView
+                        style="@style/Nemesis.OverlayRowIcon"
+                        android:src="@drawable/ic_px_gamepad" />
+                </FrameLayout>
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:layout_marginStart="10dp"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="CONTROLS"
+                        android:textColor="#FFF4F6EF"
+                        android:textSize="12sp"
+                        android:textStyle="bold"
+                        tools:ignore="HardcodedText" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/overlay_caption_controls"
+                        android:textColor="#FF9AA39B"
+                        android:textSize="9sp" />
+                </LinearLayout>
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:paddingEnd="4dp"
+                    android:text="›"
+                    android:textColor="#FFF5A524"
+                    android:textSize="18sp" />
+            </LinearLayout>
+
+            <!-- QUICK SETTINGS row -->
+            <LinearLayout
+                android:id="@+id/overlay_row_quicksettings"
+                style="@style/Nemesis.OverlayRow"
+                android:layout_marginBottom="8dp"
+                android:clickable="true"
+                android:focusable="true">
+
+                <FrameLayout style="@style/Nemesis.OverlayIconChip">
+                    <ImageView
+                        style="@style/Nemesis.OverlayRowIcon"
+                        android:src="@drawable/ic_px_sliders" />
+                </FrameLayout>
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:layout_marginStart="10dp"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="QUICK SETTINGS"
+                        android:textColor="#FFF4F6EF"
+                        android:textSize="12sp"
+                        android:textStyle="bold"
+                        tools:ignore="HardcodedText" />
+
+                    <TextView
+                        android:id="@+id/overlay_qs_caption"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/overlay_caption_qs"
+                        android:textColor="#FF9AA39B"
+                        android:textSize="9sp" />
+                </LinearLayout>
+
+                <TextView
+                    android:id="@+id/overlay_qs_chevron"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:paddingEnd="4dp"
+                    android:text="›"
+                    android:textColor="#FFF5A524"
+                    android:textSize="18sp" />
+            </LinearLayout>
+
+            <!-- SCREENSHOT row -->
+            <LinearLayout
+                android:id="@+id/overlay_row_screenshot"
+                style="@style/Nemesis.OverlayRow"
+                android:layout_marginBottom="8dp"
+                android:clickable="true"
+                android:focusable="true">
+
+                <FrameLayout style="@style/Nemesis.OverlayIconChip">
+                    <ImageView
+                        style="@style/Nemesis.OverlayRowIcon"
+                        android:src="@drawable/ic_px_image" />
+                </FrameLayout>
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:layout_marginStart="10dp"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="SCREENSHOT"
+                        android:textColor="#FFF4F6EF"
+                        android:textSize="12sp"
+                        android:textStyle="bold"
+                        tools:ignore="HardcodedText" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/overlay_caption_screenshot"
+                        android:textColor="#FF9AA39B"
+                        android:textSize="9sp" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <!-- SCREEN RECORDER row -->
+            <LinearLayout
+                android:id="@+id/overlay_row_recorder"
+                style="@style/Nemesis.OverlayRow"
+                android:layout_marginBottom="8dp"
+                android:clickable="true"
+                android:focusable="true">
+
+                <FrameLayout style="@style/Nemesis.OverlayIconChip">
+                    <ImageView
+                        style="@style/Nemesis.OverlayRowIcon"
+                        android:layout_width="14dp"
+                        android:layout_height="14dp"
+                        android:src="@drawable/ic_overlay_dot" />
+                </FrameLayout>
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:layout_marginStart="10dp"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="SCREEN RECORDER"
+                        android:textColor="#FFF4F6EF"
+                        android:textSize="12sp"
+                        android:textStyle="bold"
+                        tools:ignore="HardcodedText" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/overlay_caption_recorder"
+                        android:textColor="#FF9AA39B"
+                        android:textSize="9sp" />
+                </LinearLayout>
+
+                <TextView
+                    android:id="@+id/overlay_rec_state"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:paddingEnd="4dp"
+                    android:text="›"
+                    android:textColor="#FFF5A524"
+                    android:textSize="18sp" />
+            </LinearLayout>
+
+            <!-- SENSITIVITY row -->
+            <LinearLayout
+                android:id="@+id/overlay_row_sensitivity"
+                style="@style/Nemesis.OverlayRow"
+                android:layout_marginBottom="2dp"
+                android:clickable="true"
+                android:focusable="true">
+
+                <FrameLayout style="@style/Nemesis.OverlayIconChip">
+                    <ImageView
+                        style="@style/Nemesis.OverlayRowIcon"
+                        android:src="@drawable/ic_px_alt_sliders" />
+                </FrameLayout>
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:layout_marginStart="10dp"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="SENSITIVITY"
+                        android:textColor="#FFF4F6EF"
+                        android:textSize="12sp"
+                        android:textStyle="bold"
+                        tools:ignore="HardcodedText" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/overlay_caption_sensitivity"
+                        android:textColor="#FF9AA39B"
+                        android:textSize="9sp" />
+                </LinearLayout>
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:paddingEnd="4dp"
+                    android:text="›"
+                    android:textColor="#FFF5A524"
+                    android:textSize="18sp" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <!-- ============ PAGE: CONTROLS sub-panel ============ -->
+        <LinearLayout
+            android:id="@+id/overlay_page_controls"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:visibility="gone">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:id="@+id/overlay_back_controls"
+                    android:layout_width="34dp"
+                    android:layout_height="34dp"
+                    android:gravity="center"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:text="‹"
+                    android:textColor="#FFF4F6EF"
+                    android:textSize="22sp"
+                    android:contentDescription="@string/overlay_back_desc" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="2dp"
+                    android:text="CONTROLS"
+                    android:textColor="#FFF4F6EF"
+                    android:textSize="13sp"
+                    android:textStyle="bold"
+                    android:letterSpacing="0.06"
+                    tools:ignore="HardcodedText" />
+            </LinearLayout>
+
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="8dp" />
+
+            <!-- EDIT CONTROL LAYOUT -->
+            <LinearLayout
+                android:id="@+id/overlay_row_edit_layout"
+                style="@style/Nemesis.OverlayRow"
+                android:layout_marginBottom="8dp"
+                android:clickable="true"
+                android:focusable="true">
+
+                <FrameLayout style="@style/Nemesis.OverlayIconChip">
+                    <ImageView
+                        style="@style/Nemesis.OverlayRowIcon"
+                        android:src="@drawable/ic_px_gamepad" />
+                </FrameLayout>
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:layout_marginStart="10dp"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="EDIT CONTROL LAYOUT"
+                        android:textColor="#FFF4F6EF"
+                        android:textSize="11.5sp"
+                        android:textStyle="bold"
+                        tools:ignore="HardcodedText" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/overlay_caption_edit_layout"
+                        android:textColor="#FF9AA39B"
+                        android:textSize="9sp" />
+                </LinearLayout>
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:paddingEnd="4dp"
+                    android:text="›"
+                    android:textColor="#FFF5A524"
+                    android:textSize="18sp" />
+            </LinearLayout>
+
+            <!-- CHOOSE DEFAULT CONTROL -->
+            <LinearLayout
+                android:id="@+id/overlay_row_choose_default"
+                style="@style/Nemesis.OverlayRow"
+                android:layout_marginBottom="8dp"
+                android:clickable="true"
+                android:focusable="true">
+
+                <FrameLayout style="@style/Nemesis.OverlayIconChip">
+                    <ImageView
+                        style="@style/Nemesis.OverlayRowIcon"
+                        android:src="@drawable/ic_nav_instances" />
+                </FrameLayout>
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:layout_marginStart="10dp"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="CHOOSE DEFAULT CONTROL"
+                        android:textColor="#FFF4F6EF"
+                        android:textSize="11.5sp"
+                        android:textStyle="bold"
+                        tools:ignore="HardcodedText" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/overlay_caption_choose_default"
+                        android:textColor="#FF9AA39B"
+                        android:textSize="9sp" />
+                </LinearLayout>
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:paddingEnd="4dp"
+                    android:text="›"
+                    android:textColor="#FFF5A524"
+                    android:textSize="18sp" />
+            </LinearLayout>
+
+            <!-- SHOW CONTROLS ON ALL SCREENS -->
+            <LinearLayout
+                android:id="@+id/overlay_row_all_screens"
+                style="@style/Nemesis.OverlayRow"
+                android:clickable="false">
+
+                <FrameLayout style="@style/Nemesis.OverlayIconChip">
+                    <ImageView
+                        style="@style/Nemesis.OverlayRowIcon"
+                        android:src="@drawable/ic_px_alt_sliders" />
+                </FrameLayout>
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:layout_marginStart="10dp"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="SHOW CONTROLS ON ALL SCREENS"
+                        android:textColor="#FFF4F6EF"
+                        android:textSize="11.5sp"
+                        android:textStyle="bold"
+                        tools:ignore="HardcodedText" />
+
+                    <TextView
+                        android:id="@+id/overlay_screens_note"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/overlay_caption_all_screens"
+                        android:textColor="#FF9AA39B"
+                        android:textSize="9sp" />
+                </LinearLayout>
+
+                <Switch
+                    android:id="@+id/overlay_switch_screens"
+                    style="@style/Nemesis.OverlaySwitch"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <!-- ============ PAGE: RECORDER sub-panel ============ -->
+        <LinearLayout
+            android:id="@+id/overlay_page_recorder"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:visibility="gone">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:id="@+id/overlay_back_recorder"
+                    android:layout_width="34dp"
+                    android:layout_height="34dp"
+                    android:gravity="center"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:text="‹"
+                    android:textColor="#FFF4F6EF"
+                    android:textSize="22sp" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="2dp"
+                    android:text="SCREEN RECORDER"
+                    android:textColor="#FFF4F6EF"
+                    android:textSize="13sp"
+                    android:textStyle="bold"
+                    android:letterSpacing="0.06"
+                    tools:ignore="HardcodedText" />
+
+                <View
+                    android:layout_width="0dp"
+                    android:layout_height="1dp"
+                    android:layout_weight="1" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:background="@drawable/bg_cta_amber"
+                    android:paddingStart="6dp"
+                    android:paddingEnd="6dp"
+                    android:paddingTop="2dp"
+                    android:paddingBottom="2dp"
+                    android:text="HIGH-FPS"
+                    android:textColor="#FF1A1205"
+                    android:textSize="8sp"
+                    android:textStyle="bold"
+                    android:letterSpacing="0.1"
+                    tools:ignore="HardcodedText" />
+            </LinearLayout>
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:layout_marginBottom="4dp"
+                android:text="RESOLUTION"
+                android:textColor="#FF9AA39B"
+                android:textSize="9sp"
+                android:textStyle="bold"
+                android:letterSpacing="0.18"
+                tools:ignore="HardcodedText" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal">
+
+                <TextView android:id="@+id/overlay_res_480" style="@style/Nemesis.OverlayChip" android:text="480" />
+                <TextView android:id="@+id/overlay_res_720" style="@style/Nemesis.OverlayChip" android:text="720" android:layout_marginStart="6dp" />
+                <TextView android:id="@+id/overlay_res_1080" style="@style/Nemesis.OverlayChip" android:text="1080" android:layout_marginStart="6dp" />
+                <TextView android:id="@+id/overlay_res_1440" style="@style/Nemesis.OverlayChip" android:text="1440" android:layout_marginStart="6dp" />
+            </LinearLayout>
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:layout_marginBottom="4dp"
+                android:text="FPS"
+                android:textColor="#FF9AA39B"
+                android:textSize="9sp"
+                android:textStyle="bold"
+                android:letterSpacing="0.18"
+                tools:ignore="HardcodedText" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal">
+
+                <TextView android:id="@+id/overlay_fps_30" style="@style/Nemesis.OverlayChip" android:text="30" />
+                <TextView android:id="@+id/overlay_fps_60" style="@style/Nemesis.OverlayChip" android:text="60" android:layout_marginStart="6dp" />
+                <TextView android:id="@+id/overlay_fps_90" style="@style/Nemesis.OverlayChip" android:text="90" android:layout_marginStart="6dp" />
+                <TextView android:id="@+id/overlay_fps_120" style="@style/Nemesis.OverlayChip" android:text="120" android:layout_marginStart="6dp" />
+                <TextView android:id="@+id/overlay_fps_144" style="@style/Nemesis.OverlayChip" android:text="144" android:layout_marginStart="6dp" />
+            </LinearLayout>
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:layout_marginBottom="4dp"
+                android:text="CAPTURE"
+                android:textColor="#FF9AA39B"
+                android:textSize="9sp"
+                android:textStyle="bold"
+                android:letterSpacing="0.18"
+                tools:ignore="HardcodedText" />
+
+            <!-- WITH CONTROLS -->
+            <LinearLayout
+                android:id="@+id/overlay_capture_with"
+                style="@style/Nemesis.OverlayRow"
+                android:layout_marginBottom="6dp"
+                android:clickable="true"
+                android:focusable="true">
+
+                <ImageView
+                    android:id="@+id/overlay_capture_with_dot"
+                    android:layout_width="18dp"
+                    android:layout_height="18dp"
+                    android:src="@drawable/ic_overlay_dot"
+                    android:contentDescription="@null" />
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:layout_marginStart="10dp"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="WITH CONTROLS"
+                        android:textColor="#FFF4F6EF"
+                        android:textSize="11.5sp"
+                        android:textStyle="bold"
+                        tools:ignore="HardcodedText" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/overlay_caption_capture_with"
+                        android:textColor="#FF9AA39B"
+                        android:textSize="9sp" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <!-- WITHOUT CONTROLS -->
+            <LinearLayout
+                android:id="@+id/overlay_capture_without"
+                style="@style/Nemesis.OverlayRow"
+                android:layout_marginBottom="10dp"
+                android:clickable="true"
+                android:focusable="true">
+
+                <ImageView
+                    android:id="@+id/overlay_capture_without_dot"
+                    android:layout_width="18dp"
+                    android:layout_height="18dp"
+                    android:src="@drawable/ic_overlay_dot_off"
+                    android:contentDescription="@null" />
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:layout_marginStart="10dp"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="WITHOUT CONTROLS"
+                        android:textColor="#FFF4F6EF"
+                        android:textSize="11.5sp"
+                        android:textStyle="bold"
+                        tools:ignore="HardcodedText" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/overlay_caption_capture_without"
+                        android:textColor="#FF9AA39B"
+                        android:textSize="9sp" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <Button
+                android:id="@+id/overlay_record_button"
+                android:layout_width="match_parent"
+                android:layout_height="42dp"
+                android:background="@drawable/bg_danger_button"
+                android:drawableStart="@drawable/ic_overlay_dot"
+                android:drawablePadding="8dp"
+                android:paddingStart="14dp"
+                android:paddingEnd="14dp"
+                android:text="@string/overlay_record_start"
+                android:textColor="#FFFFFFFF"
+                android:textSize="12sp"
+                android:textStyle="bold"
+                android:letterSpacing="0.08"
+                android:gravity="center" />
+
+            <TextView
+                android:id="@+id/overlay_record_hint"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:gravity="center"
+                android:text="@string/overlay_record_hint"
+                android:textColor="#FF7E857C"
+                android:textSize="9sp" />
+        </LinearLayout>
+
+        <!-- ============ PAGE: SENSITIVITY sub-panel ============ -->
+        <LinearLayout
+            android:id="@+id/overlay_page_sensitivity"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:visibility="gone">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:id="@+id/overlay_back_sensitivity"
+                    android:layout_width="34dp"
+                    android:layout_height="34dp"
+                    android:gravity="center"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:text="‹"
+                    android:textColor="#FFF4F6EF"
+                    android:textSize="22sp" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="2dp"
+                    android:text="SENSITIVITY"
+                    android:textColor="#FFF4F6EF"
+                    android:textSize="13sp"
+                    android:textStyle="bold"
+                    android:letterSpacing="0.06"
+                    tools:ignore="HardcodedText" />
+            </LinearLayout>
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:text="LOOK"
+                android:textColor="#FF9AA39B"
+                android:textSize="9sp"
+                android:textStyle="bold"
+                android:letterSpacing="0.18"
+                tools:ignore="HardcodedText" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical">
+
+                <SeekBar
+                    android:id="@+id/overlay_look_seek"
+                    style="@style/Nemesis.SeekBar"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:max="100"
+                    android:progress="50" />
+
+                <TextView
+                    android:id="@+id/overlay_look_value"
+                    android:layout_width="44dp"
+                    android:layout_height="wrap_content"
+                    android:gravity="end"
+                    android:text="50%"
+                    android:textColor="#FFF4F6EF"
+                    android:textSize="12sp" />
+            </LinearLayout>
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/overlay_sensitivity_look_caption"
+                android:textColor="#FF7E857C"
+                android:textSize="9sp" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:text="AIM"
+                android:textColor="#FF9AA39B"
+                android:textSize="9sp"
+                android:textStyle="bold"
+                android:letterSpacing="0.18"
+                tools:ignore="HardcodedText" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical">
+
+                <SeekBar
+                    android:id="@+id/overlay_aim_seek"
+                    style="@style/Nemesis.SeekBar"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:max="100"
+                    android:progress="50" />
+
+                <TextView
+                    android:id="@+id/overlay_aim_value"
+                    android:layout_width="44dp"
+                    android:layout_height="wrap_content"
+                    android:gravity="end"
+                    android:text="50%"
+                    android:textColor="#FFF4F6EF"
+                    android:textSize="12sp" />
+            </LinearLayout>
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/overlay_sensitivity_aim_caption"
+                android:textColor="#FF7E857C"
+                android:textSize="9sp" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:text="@string/overlay_caption_sensitivity_full"
+                android:textColor="#FF7E857C"
+                android:textSize="9sp" />
+        </LinearLayout>
+
+        <!-- ============ PAGE: QUICK SETTINGS sub-panel ============ -->
+        <LinearLayout
+            android:id="@+id/overlay_page_quicksettings"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:visibility="gone">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:id="@+id/overlay_back_quicksettings"
+                    android:layout_width="34dp"
+                    android:layout_height="34dp"
+                    android:gravity="center"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:text="‹"
+                    android:textColor="#FFF4F6EF"
+                    android:textSize="22sp" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="2dp"
+                    android:text="QUICK SETTINGS"
+                    android:textColor="#FFF4F6EF"
+                    android:textSize="13sp"
+                    android:textStyle="bold"
+                    android:letterSpacing="0.06"
+                    tools:ignore="HardcodedText" />
+            </LinearLayout>
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:text="MAX FPS"
+                android:textColor="#FF9AA39B"
+                android:textSize="9sp"
+                android:textStyle="bold"
+                android:letterSpacing="0.18"
+                tools:ignore="HardcodedText" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical">
+
+                <SeekBar
+                    android:id="@+id/overlay_fps_seek"
+                    style="@style/Nemesis.SeekBar"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:max="230"
+                    android:progress="90" />
+
+                <TextView
+                    android:id="@+id/overlay_fps_value"
+                    android:layout_width="64dp"
+                    android:layout_height="wrap_content"
+                    android:gravity="end"
+                    android:text="120 FPS"
+                    android:textColor="#FFF4F6EF"
+                    android:textSize="12sp" />
+            </LinearLayout>
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:text="RENDER DISTANCE"
+                android:textColor="#FF9AA39B"
+                android:textSize="9sp"
+                android:textStyle="bold"
+                android:letterSpacing="0.18"
+                tools:ignore="HardcodedText" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical">
+
+                <SeekBar
+                    android:id="@+id/overlay_distance_seek"
+                    style="@style/Nemesis.SeekBar"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:max="30"
+                    android:progress="10" />
+
+                <TextView
+                    android:id="@+id/overlay_distance_value"
+                    android:layout_width="64dp"
+                    android:layout_height="wrap_content"
+                    android:gravity="end"
+                    android:text="12 chunks"
+                    android:textColor="#FFF4F6EF"
+                    android:textSize="12sp" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/overlay_row_shaders"
+                style="@style/Nemesis.OverlayRow"
+                android:layout_marginTop="10dp"
+                android:clickable="false">
+
+                <FrameLayout style="@style/Nemesis.OverlayIconChip">
+                    <ImageView
+                        style="@style/Nemesis.OverlayRowIcon"
+                        android:src="@drawable/ic_px_image_renderer" />
+                </FrameLayout>
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:layout_marginStart="10dp"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="SHADERS"
+                        android:textColor="#FFF4F6EF"
+                        android:textSize="11.5sp"
+                        android:textStyle="bold"
+                        tools:ignore="HardcodedText" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/overlay_caption_shaders"
+                        android:textColor="#FF9AA39B"
+                        android:textSize="9sp" />
+                </LinearLayout>
+
+                <Switch
+                    android:id="@+id/overlay_switch_shaders"
+                    style="@style/Nemesis.OverlaySwitch"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content" />
+            </LinearLayout>
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:text="@string/overlay_caption_qs_full"
+                android:textColor="#FF7E857C"
+                android:textSize="9sp" />
+        </LinearLayout>
+
+        <!-- ============ PAGE: OVERLAY tab ============ -->
+        <LinearLayout
+            android:id="@+id/overlay_page_overlaytab"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:visibility="gone">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="OVERLAY"
+                android:textColor="#FF9AA39B"
+                android:textSize="9sp"
+                android:textStyle="bold"
+                android:letterSpacing="0.18"
+                tools:ignore="HardcodedText" />
+
+            <!-- OPACITY -->
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:text="OPACITY"
+                android:textColor="#FFF4F6EF"
+                android:textSize="10sp"
+                android:textStyle="bold"
+                tools:ignore="HardcodedText" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical">
+
+                <SeekBar
+                    android:id="@+id/overlay_opacity_seek"
+                    style="@style/Nemesis.SeekBar"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:max="70"
+                    android:progress="55" />
+
+                <TextView
+                    android:id="@+id/overlay_opacity_value"
+                    android:layout_width="44dp"
+                    android:layout_height="wrap_content"
+                    android:gravity="end"
+                    android:text="85%"
+                    android:textColor="#FFF4F6EF"
+                    android:textSize="12sp" />
+            </LinearLayout>
+
+            <!-- SIZE -->
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:text="SIZE"
+                android:textColor="#FFF4F6EF"
+                android:textSize="10sp"
+                android:textStyle="bold"
+                tools:ignore="HardcodedText" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical">
+
+                <SeekBar
+                    android:id="@+id/overlay_size_seek"
+                    style="@style/Nemesis.SeekBar"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:max="90"
+                    android:progress="30" />
+
+                <TextView
+                    android:id="@+id/overlay_size_value"
+                    android:layout_width="48dp"
+                    android:layout_height="wrap_content"
+                    android:gravity="end"
+                    android:text="1.0x"
+                    android:textColor="#FFF4F6EF"
+                    android:textSize="12sp" />
+            </LinearLayout>
+
+            <!-- HIDE BUTTON -->
+            <LinearLayout
+                android:id="@+id/overlay_row_hide"
+                style="@style/Nemesis.OverlayRow"
+                android:layout_marginTop="12dp"
+                android:clickable="false">
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="HIDE BUTTON"
+                        android:textColor="#FFF4F6EF"
+                        android:textSize="11.5sp"
+                        android:textStyle="bold"
+                        tools:ignore="HardcodedText" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/overlay_caption_hide"
+                        android:textColor="#FF9AA39B"
+                        android:textSize="9sp" />
+                </LinearLayout>
+
+                <Switch
+                    android:id="@+id/overlay_switch_hide"
+                    style="@style/Nemesis.OverlaySwitch"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <!-- Footer -->
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:layout_marginTop="12dp"
+            android:background="#1EFFFFFF" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:gravity="center"
+            android:text="JAVA + RUST"
+            android:textColor="#FF8A9187"
+            android:textSize="10sp"
+            android:letterSpacing="0.28"
+            tools:ignore="HardcodedText" />
+        </LinearLayout>
+    </ScrollView>
+</FrameLayout>

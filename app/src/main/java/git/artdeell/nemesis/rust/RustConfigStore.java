@@ -57,7 +57,8 @@ public final class RustConfigStore {
         return profile <= 0 ? root : new File(root, "profiles/profile-" + profile);
     }
 
-    private List<File> activeGameDirs() {
+    /** Every directory whose {@code nemesis-touch.json} the engine may read (mirrors the write path). */
+    public List<File> activeGameDirs() {
         int profile = getProfile();
         List<File> dirs = new ArrayList<>(2);
         for (File r : roots()) {
@@ -491,6 +492,22 @@ public final class RustConfigStore {
             o.put("sensitivity", clamped);
             o.put("virtual_mouse_sensitivity", clamped);
         });
+    }
+
+    /** Single-key writer for the touch (look) sensitivity only. */
+    public void setLookSensitivity(float sens) {
+        float clamped = Math.max(0.10f, Math.min(3.00f, sens));
+        updateTouchJson(o -> o.put("sensitivity", clamped));
+    }
+
+    /** The virtual-mouse (aim) sensitivity, tracked separately from touch look speed. */
+    public float getVirtualMouseSensitivity() {
+        return (float) readTouchJson().optDouble("virtual_mouse_sensitivity", 1.0);
+    }
+
+    public void setVirtualMouseSensitivity(float sens) {
+        float clamped = Math.max(0.10f, Math.min(3.00f, sens));
+        updateTouchJson(o -> o.put("virtual_mouse_sensitivity", clamped));
     }
 
     public float getButtonScale() {

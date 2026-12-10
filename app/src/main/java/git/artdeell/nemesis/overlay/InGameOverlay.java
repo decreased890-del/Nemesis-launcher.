@@ -1,0 +1,685 @@
+package git.artdeell.nemesis.overlay;
+
+import android.app.Activity;
+import android.content.Context;
+import android.content.Intent;
+import android.graphics.Point;
+import android.hardware.display.MediaProjectionManager;
+import android.os.Handler;
+import android.os.Looper;
+import android.view.LayoutInflater;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.app.AlertDialog;
+import android.widget.SeekBar;
+import android.widget.Switch;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+
+import git.artdeell.nemesis.NemesisApplication;
+import git.artdeell.nemesis.R;
+import git.artdeell.nemesis.Tools;
+import git.artdeell.nemesis.input.LayoutConverter;
+import git.artdeell.nemesis.prefs.LauncherPreferences;
+import git.artdeell.nemesis.services.RecordingService;
+
+import java.io.File;
+import java.io.IOException;
+import java.util.Locale;
+
+/**
+ * The in-game Nemesis overlay: a floating sword FAB over the game plus a panel with Menu /
+ * Overlay tabs. Identical for both game editions — the only edition differences live behind
+ * {@link InGameOverlayHost}.
+ *
+ * <p>Menu tab: Controls (edit layout / choose default / show on all screens), Quick settings
+ * (FPS, shaders, render distance), Screenshot (one tap to gallery), Screen recorder
+ * (resolution/FPS chips + capture mode), Sensitivity (look/aim). Overlay tab: FAB opacity, size
+ * and a session-only "hide button".
+ *
+ * <p>Recordings are MediaProjection captures written into {@code recording/} inside the game
+ * directory. Screenshots go to {@code Pictures/Nemesis}.
+ */
+public final class InGameOverlay {
+    private static final String PREF_ALL_SCREENS = "overlayAllScreens";
+    private static final String PREF_CAPTURE_WITH = "overlayCaptureWithControls";
+    private static final String PREF_REC_RES = "overlayRecRes";
+    private static final String PREF_REC_FPS = "overlayRecFps";
+    private static final String PREF_OPACITY = "overlayOpacity";
+    private static final String PREF_SCALE = "overlayScale";
+
+    /** Request code for the MediaProjection consent prompt routed through onActivityResult. */
+    public static final int REQUEST_CAPTURE = 0x4F43; // 'OC'; clear of the activities' own codes (1, 2, 4101)
+
+    private static final int[] RES_VALUES = {480, 720, 1080, 1440};
+    private static final int[] FPS_VALUES = {30, 60, 90, 120, 144};
+
+    @NonNull private final InGameOverlayHost host;
+    private final Handler mainHandler = new Handler(Looper.getMainLooper());
+
+    private FrameLayout root;
+    private View fab;
+    private View fabRecDot;
+    private View panel;
+    private View closeButton;
+
+    private LinearLayout tabMenu, tabOverlay;
+    private TextView tabMenuText, tabOverlayText;
+    private View tabMenuIndicator, tabOverlayIndicator;
+
+    private LinearLayout pageMenu, pageControls, pageQuickSettings, pageRecorder, pageSensitivity, pageOverlayTab;
+
+    private TextView qsCaption;
+    private TextView recState;
+    private TextView recordButton;
+
+    private volatile boolean isAttached;
+    private boolean isOpen;
+    private boolean sessionFabHidden;
+    private boolean rustHudNoteShown;
+
+    private int recRes = 720;
+    private int recFps = 60;
+    private boolean captureWith = true;
+
+    private final Runnable recordingPoller = new Runnable() {
+        @Override public void run() {
+            if (!isAttached) return;
+            refreshRecordingUi();
+            if (RecordingService.isRecording()) {
+                mainHandler.postDelayed(this, 700);
+            }
+        }
+    };
+
+    public InGameOverlay(@NonNull InGameOverlayHost host) {
+        this.host = host;
+    }
+
+    public void attach() {
+        if (isAttached) return;
+        Activity activity = host.activity();
+
+        root = (FrameLayout) LayoutInflater.from(activity)
+                .inflate(R.layout.view_in_game_overlay, null, false);
+        ViewGroup decor = (ViewGroup) activity.getWindow().getDecorView();
+        decor.addView(root, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+
+        bindViews();
+        loadPrefs();
+        wire();
+        applyOpacity(opacityPercent());
+        applyScale(scalePercent());
+        refreshRecordingUi();
+
+        RecordingService.listener = new RecordingService.Listener() {
+            @Override public void onRecordingStarted() {
+                refreshRecordingUi();
+            }
+            @Override public void onRecordingStopped(@Nullable String savedPath, @Nullable String error) {
+                refreshRecordingUi();
+                Activity a = host.activity();
+                if (error != null) {
+                    toast(error);
+                } else if (savedPath != null) {
+                    String name = new File(savedPath).getName();
+                    toast(a.getString(R.string.overlay_record_saved, name));
+                }
+            }
+        };
+
+        isAttached = true;
+    }
+
+    public void detach() {
+        if (!isAttached) return;
+        isAttached = false;
+        mainHandler.removeCallbacks(recordingPoller);
+        RecordingService.listener = null;
+        ViewGroup parent = (ViewGroup) root.getParent();
+        if (parent != null) parent.removeView(root);
+        root = null;
+    }
+
+    // ---------------------------------------------------------------- binding
+
+    private void bindViews() {
+        fab = root.findViewById(R.id.overlay_fab);
+        fabRecDot = root.findViewById(R.id.overlay_rec_dot);
+        panel = root.findViewById(R.id.overlay_panel);
+        closeButton = root.findViewById(R.id.overlay_close);
+
+        tabMenu = root.findViewById(R.id.overlay_tab_menu);
+        tabOverlay = root.findViewById(R.id.overlay_tab_overlay);
+        tabMenuText = root.findViewById(R.id.overlay_tab_menu_text);
+        tabOverlayText = root.findViewById(R.id.overlay_tab_overlay_text);
+        tabMenuIndicator = root.findViewById(R.id.overlay_tab_menu_indicator);
+        tabOverlayIndicator = root.findViewById(R.id.overlay_tab_overlay_indicator);
+
+        pageMenu = root.findViewById(R.id.overlay_page_menu);
+        pageControls = root.findViewById(R.id.overlay_page_controls);
+        pageQuickSettings = root.findViewById(R.id.overlay_page_quicksettings);
+        pageRecorder = root.findViewById(R.id.overlay_page_recorder);
+        pageSensitivity = root.findViewById(R.id.overlay_page_sensitivity);
+        pageOverlayTab = root.findViewById(R.id.overlay_page_overlaytab);
+
+        qsCaption = root.findViewById(R.id.overlay_qs_caption);
+        recState = root.findViewById(R.id.overlay_rec_state);
+        recordButton = root.findViewById(R.id.overlay_record_button);
+    }
+
+    private void loadPrefs() {
+        recRes = prefInt(PREF_REC_RES, 720);
+        recFps = prefInt(PREF_REC_FPS, 60);
+        captureWith = prefBoolean(PREF_CAPTURE_WITH, true);
+    }
+
+    private void wire() {
+        fab.setOnClickListener(v -> {
+            if (sessionFabHidden) return;
+            if (isOpen) closePanel(); else openPanel();
+        });
+        closeButton.setOnClickListener(v -> closePanel());
+
+        tabMenu.setOnClickListener(v -> selectTab(true));
+        tabOverlay.setOnClickListener(v -> selectTab(false));
+
+        root.findViewById(R.id.overlay_row_controls).setOnClickListener(v -> showPage(pageControls));
+        root.findViewById(R.id.overlay_row_quicksettings).setOnClickListener(v -> { refreshQuickSettings(); showPage(pageQuickSettings); });
+        root.findViewById(R.id.overlay_row_screenshot).setOnClickListener(v -> takeScreenshot());
+        root.findViewById(R.id.overlay_row_recorder).setOnClickListener(v -> showPage(pageRecorder));
+        root.findViewById(R.id.overlay_row_sensitivity).setOnClickListener(v -> { refreshSensitivity(); showPage(pageSensitivity); });
+
+        root.findViewById(R.id.overlay_back_controls).setOnClickListener(v -> showPage(pageMenu));
+        root.findViewById(R.id.overlay_back_quicksettings).setOnClickListener(v -> showPage(pageMenu));
+        root.findViewById(R.id.overlay_back_recorder).setOnClickListener(v -> showPage(pageMenu));
+        root.findViewById(R.id.overlay_back_sensitivity).setOnClickListener(v -> showPage(pageMenu));
+
+        root.findViewById(R.id.overlay_row_edit_layout).setOnClickListener(v -> {
+            try {
+                host.activity().startActivity(host.editControlsIntent());
+            } catch (Throwable t) {
+                toast(t.getMessage() != null ? t.getMessage() : "Cannot open editor");
+            }
+        });
+        root.findViewById(R.id.overlay_row_choose_default).setOnClickListener(v -> showDefaultLayoutChooser());
+
+        Switch allScreens = root.findViewById(R.id.overlay_switch_screens);
+        allScreens.setChecked(prefBoolean(PREF_ALL_SCREENS, false));
+        allScreens.setOnCheckedChangeListener((buttonView, isChecked) -> toggleAllScreens(isChecked));
+
+        // ---- quick settings
+        SeekBar fpsSeek = root.findViewById(R.id.overlay_fps_seek);
+        fpsSeek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
+                int fps = progress + 30;
+                TextView label = root.findViewById(R.id.overlay_fps_value);
+                label.setText(fps >= QuickSettings.MAX_FPS_LIMIT
+                        ? host.activity().getString(R.string.overlay_qs_fps_unlimited)
+                        : fps + " FPS");
+                if (fromUser) host.quickSettings().setMaxFps(fps);
+            }
+            @Override public void onStartTrackingTouch(SeekBar seekBar) {}
+            @Override public void onStopTrackingTouch(SeekBar seekBar) {}
+        });
+
+        SeekBar distanceSeek = root.findViewById(R.id.overlay_distance_seek);
+        distanceSeek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
+                int chunks = progress + 2;
+                TextView label = root.findViewById(R.id.overlay_distance_value);
+                label.setText(chunks + " chunks");
+                if (fromUser) host.quickSettings().setRenderDistance(chunks);
+            }
+            @Override public void onStartTrackingTouch(SeekBar seekBar) {}
+            @Override public void onStopTrackingTouch(SeekBar seekBar) {}
+        });
+
+        Switch shaders = root.findViewById(R.id.overlay_switch_shaders);
+        shaders.setOnCheckedChangeListener((buttonView, isChecked) -> host.quickSettings().setAllowShaders(isChecked));
+
+        // ---- sensitivity
+        wireSensitivitySeek(R.id.overlay_look_seek, R.id.overlay_look_value, true);
+        wireSensitivitySeek(R.id.overlay_aim_seek, R.id.overlay_aim_value, false);
+
+        // ---- recorder chips
+        wireChips(RES_VALUES,
+                new int[]{R.id.overlay_res_480, R.id.overlay_res_720, R.id.overlay_res_1080, R.id.overlay_res_1440},
+                recRes,
+                value -> { recRes = value; savePref(PREF_REC_RES, String.valueOf(value)); refreshChips(); });
+        wireChips(FPS_VALUES,
+                new int[]{R.id.overlay_fps_30, R.id.overlay_fps_60, R.id.overlay_fps_90, R.id.overlay_fps_120, R.id.overlay_fps_144},
+                recFps,
+                value -> { recFps = value; savePref(PREF_REC_FPS, String.valueOf(value)); refreshChips(); });
+        refreshChips();
+
+        root.findViewById(R.id.overlay_capture_with).setOnClickListener(v -> {
+            captureWith = true;
+            savePref(PREF_CAPTURE_WITH, "true");
+            refreshCaptureMode();
+        });
+        root.findViewById(R.id.overlay_capture_without).setOnClickListener(v -> {
+            captureWith = false;
+            savePref(PREF_CAPTURE_WITH, "false");
+            refreshCaptureMode();
+        });
+        refreshCaptureMode();
+
+        recordButton.setOnClickListener(v -> toggleRecording());
+
+        // ---- overlay tab
+        SeekBar opacitySeek = root.findViewById(R.id.overlay_opacity_seek);
+        opacitySeek.setMax(70);
+        opacitySeek.setProgress(Math.max(0, Math.min(70, opacityPercent() - 30)));
+        opacitySeek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
+                int pct = progress + 30;
+                ((TextView) root.findViewById(R.id.overlay_opacity_value)).setText(pct + "%");
+                applyOpacity(pct);
+                if (fromUser) savePref(PREF_OPACITY, String.valueOf(pct));
+            }
+            @Override public void onStartTrackingTouch(SeekBar seekBar) {}
+            @Override public void onStopTrackingTouch(SeekBar seekBar) {}
+        });
+        ((TextView) root.findViewById(R.id.overlay_opacity_value)).setText(opacityPercent() + "%");
+
+        SeekBar sizeSeek = root.findViewById(R.id.overlay_size_seek);
+        sizeSeek.setMax(90);
+        sizeSeek.setProgress(Math.max(0, Math.min(90, scalePercent() - 75)));
+        sizeSeek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
+                int pct = progress + 75;
+                float scale = pct / 100f;
+                ((TextView) root.findViewById(R.id.overlay_size_value))
+                        .setText(String.format(Locale.ROOT, "%.2fx", scale));
+                applyScale(pct);
+                if (fromUser) savePref(PREF_SCALE, String.valueOf(pct));
+            }
+            @Override public void onStartTrackingTouch(SeekBar seekBar) {}
+            @Override public void onStopTrackingTouch(SeekBar seekBar) {}
+        });
+        ((TextView) root.findViewById(R.id.overlay_size_value))
+                .setText(String.format(Locale.ROOT, "%.2fx", scalePercent() / 100f));
+
+        Switch hide = root.findViewById(R.id.overlay_switch_hide);
+        hide.setChecked(false);
+        hide.setOnCheckedChangeListener((buttonView, isChecked) -> {
+            sessionFabHidden = isChecked;
+            fab.setVisibility(isChecked ? View.GONE : View.VISIBLE);
+            if (isChecked) closePanel();
+        });
+    }
+
+    private void wireSensitivitySeek(int seekId, int labelId, boolean look) {
+        SeekBar seek = root.findViewById(seekId);
+        TextView label = root.findViewById(labelId);
+        QuickSettings qs = host.quickSettings();
+        seek.setMax(qs.sensitivityProgressMax());
+        seek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
+                int pct = QuickSettings.clamp(progress, qs.sensitivityProgressMin(), qs.sensitivityProgressMax());
+                label.setText(pct + "%");
+                if (fromUser) {
+                    if (look) qs.setLookPercent(pct); else qs.setAimPercent(pct);
+                }
+            }
+            @Override public void onStartTrackingTouch(SeekBar seekBar) {}
+            @Override public void onStopTrackingTouch(SeekBar seekBar) {}
+        });
+    }
+
+    private interface IntConsumer { void accept(int value); }
+
+    private void wireChips(int[] values, int[] viewIds, int current, IntConsumer onPick) {
+        for (int i = 0; i < values.length; i++) {
+            int value = values[i];
+            TextView chip = root.findViewById(viewIds[i]);
+            chip.setOnClickListener(v -> onPick.accept(value));
+        }
+    }
+
+    // ---------------------------------------------------------------- pages & tabs
+
+    private void selectTab(boolean menu) {
+        tabMenuText.setSelected(menu);
+        tabOverlayText.setSelected(!menu);
+        tabMenuIndicator.setVisibility(menu ? View.VISIBLE : View.INVISIBLE);
+        tabOverlayIndicator.setVisibility(!menu ? View.VISIBLE : View.INVISIBLE);
+        showPage(menu ? pageMenu : pageOverlayTab);
+    }
+
+    private void showPage(LinearLayout page) {
+        for (LinearLayout candidate : new LinearLayout[]{pageMenu, pageControls, pageQuickSettings,
+                pageRecorder, pageSensitivity, pageOverlayTab}) {
+            if (candidate != null) candidate.setVisibility(candidate == page ? View.VISIBLE : View.GONE);
+        }
+    }
+
+    private void openPanel() {
+        if (sessionFabHidden) return;
+        // Bound the panel to the decor height so it never overflows landscape screens; the
+        // content scrolls inside the ScrollView. xml cannot express a percentage maxHeight.
+        if (panel instanceof android.widget.ScrollView) {
+            int decorH = root.getHeight() > 0 ? root.getHeight()
+                    : Tools.currentDisplayMetrics != null ? Tools.currentDisplayMetrics.heightPixels : 1080;
+            ((android.widget.ScrollView) panel).setMaxHeight((int) (decorH * 0.92f));
+        }
+        panel.setVisibility(View.VISIBLE);
+        isOpen = true;
+        selectTab(true);
+        if (RecordingService.isRecording()) mainHandler.post(recordingPoller);
+    }
+
+    private void closePanel() {
+        panel.setVisibility(View.GONE);
+        isOpen = false;
+    }
+
+    // ---------------------------------------------------------------- preferences
+
+    private boolean prefBoolean(String key, boolean def) {
+        try {
+            return LauncherPreferences.DEFAULT_PREF != null && LauncherPreferences.DEFAULT_PREF.getBoolean(key, def);
+        } catch (Throwable t) {
+            return def;
+        }
+    }
+
+    private int prefInt(String key, int def) {
+        try {
+            if (LauncherPreferences.DEFAULT_PREF == null) return def;
+            return LauncherPreferences.DEFAULT_PREF.getInt(key, def);
+        } catch (Throwable t) {
+            return def;
+        }
+    }
+
+    private void savePref(String key, String value) {
+        try {
+            if (LauncherPreferences.DEFAULT_PREF == null) return;
+            if (value.equals("true") || value.equals("false")) {
+                LauncherPreferences.DEFAULT_PREF.edit().putBoolean(key, value.equals("true")).apply();
+                return;
+            }
+            try {
+                LauncherPreferences.DEFAULT_PREF.edit().putInt(key, Integer.parseInt(value)).apply();
+            } catch (NumberFormatException e) {
+                LauncherPreferences.DEFAULT_PREF.edit().putString(key, value).apply();
+            }
+        } catch (Throwable t) {
+            android.util.Log.w("NemesisOverlay", "Failed to persist " + key, t);
+        }
+    }
+
+    private int opacityPercent() {
+        return Math.max(30, Math.min(100, prefInt(PREF_OPACITY, 85)));
+    }
+
+    private int scalePercent() {
+        return Math.max(75, Math.min(165, prefInt(PREF_SCALE, 100)));
+    }
+
+    private void applyOpacity(int pct) {
+        float alpha = Math.max(0.30f, Math.min(1.0f, pct / 100f));
+        fab.setAlpha(alpha);
+        panel.setAlpha(alpha);
+    }
+
+    private void applyScale(int pct) {
+        float scale = Math.max(0.75f, Math.min(1.65f, pct / 100f));
+        fab.setScaleX(scale);
+        fab.setScaleY(scale);
+    }
+
+    private void refreshChips() {
+        selectChip(new int[]{R.id.overlay_res_480, R.id.overlay_res_720, R.id.overlay_res_1080, R.id.overlay_res_1440},
+                RES_VALUES, recRes);
+        selectChip(new int[]{R.id.overlay_fps_30, R.id.overlay_fps_60, R.id.overlay_fps_90, R.id.overlay_fps_120, R.id.overlay_fps_144},
+                FPS_VALUES, recFps);
+    }
+
+    private void selectChip(int[] viewIds, int[] values, int selected) {
+        for (int i = 0; i < values.length; i++) {
+            TextView chip = root.findViewById(viewIds[i]);
+            chip.setSelected(values[i] == selected);
+        }
+    }
+
+    private void refreshCaptureMode() {
+        View withDot = root.findViewById(R.id.overlay_capture_with_dot);
+        View withoutDot = root.findViewById(R.id.overlay_capture_without_dot);
+        withDot.setAlpha(captureWith ? 1.0f : 0.25f);
+        withoutDot.setAlpha(!captureWith ? 1.0f : 0.25f);
+        root.findViewById(R.id.overlay_capture_with).setSelected(captureWith);
+        root.findViewById(R.id.overlay_capture_without).setSelected(!captureWith);
+    }
+
+    private void refreshQuickSettings() {
+        QuickSettings qs = host.quickSettings();
+        int fps = qs.getMaxFps();
+        SeekBar fpsSeek = root.findViewById(R.id.overlay_fps_seek);
+        fpsSeek.setProgress(QuickSettings.clamp(fps - 30, 0, fpsSeek.getMax()));
+        TextView fpsValue = root.findViewById(R.id.overlay_fps_value);
+        fpsValue.setText(fps >= QuickSettings.MAX_FPS_LIMIT
+                ? host.activity().getString(R.string.overlay_qs_fps_unlimited)
+                : fps + " FPS");
+
+        int distance = qs.getRenderDistance();
+        SeekBar distanceSeek = root.findViewById(R.id.overlay_distance_seek);
+        distanceSeek.setProgress(QuickSettings.clamp(distance - 2, 0, distanceSeek.getMax()));
+        ((TextView) root.findViewById(R.id.overlay_distance_value)).setText(distance + " chunks");
+
+        ((Switch) root.findViewById(R.id.overlay_switch_shaders)).setChecked(qs.getAllowShaders());
+
+        String fpsCaption = host.activity().getString(R.string.overlay_caption_qs);
+        qsCaption.setText(fpsCaption);
+    }
+
+    private void refreshSensitivity() {
+        QuickSettings qs = host.quickSettings();
+        int look = qs.getLookPercent();
+        int aim = qs.getAimPercent();
+        SeekBar lookSeek = root.findViewById(R.id.overlay_look_seek);
+        SeekBar aimSeek = root.findViewById(R.id.overlay_aim_seek);
+        lookSeek.setProgress(QuickSettings.clamp(look, qs.sensitivityProgressMin(), qs.sensitivityProgressMax()));
+        aimSeek.setProgress(QuickSettings.clamp(aim, qs.sensitivityProgressMin(), qs.sensitivityProgressMax()));
+        ((TextView) root.findViewById(R.id.overlay_look_value)).setText(look + "%");
+        ((TextView) root.findViewById(R.id.overlay_aim_value)).setText(aim + "%");
+    }
+
+    // ---------------------------------------------------------------- controls actions
+
+    private void toggleAllScreens(boolean enabled) {
+        savePref(PREF_ALL_SCREENS, enabled ? "true" : "false");
+        String hint = host.applyAllScreens(enabled);
+        if (hint != null) toast(hint);
+    }
+
+    private void showDefaultLayoutChooser() {
+        Activity activity = host.activity();
+        String[] labels = {
+                activity.getString(R.string.overlay_layout_preset),
+                activity.getString(R.string.overlay_layout_mine)
+        };
+        new AlertDialog.Builder(activity)
+                .setTitle(R.string.overlay_choose_default_title)
+                .setItems(labels, (dialog, which) -> {
+                    if (which == 0) {
+                        applyDefaultLayout(new File(Tools.CTRLDEF_FILE));
+                    } else {
+                        showLayoutPicker();
+                    }
+                })
+                .setNegativeButton(android.R.string.cancel, null)
+                .show();
+    }
+
+    private void showLayoutPicker() {
+        Activity activity = host.activity();
+        File dir = new File(Tools.CTRLMAP_PATH);
+        File[] candidates = null;
+        if (dir.isDirectory()) {
+            candidates = dir.listFiles(f -> f.isFile()
+                    && f.getName().toLowerCase(Locale.ROOT).endsWith(".json"));
+        }
+        if (candidates == null) candidates = new File[0];
+        java.util.Arrays.sort(candidates,
+                java.util.Comparator.comparing(File::getName, String.CASE_INSENSITIVE_ORDER));
+        if (candidates.length == 0) {
+            toast(activity.getString(R.string.overlay_layouts_empty));
+            return;
+        }
+        final File[] layouts = candidates;
+        String[] names = new String[layouts.length];
+        for (int i = 0; i < layouts.length; i++) {
+            names[i] = layouts[i].getName();
+        }
+        new AlertDialog.Builder(activity)
+                .setTitle(R.string.overlay_choose_default_title)
+                .setItems(names, (dialog, which) -> applyDefaultLayout(layouts[which]))
+                .setNegativeButton(android.R.string.cancel, null)
+                .show();
+    }
+
+    private void applyDefaultLayout(@NonNull File file) {
+        Activity activity = host.activity();
+        // Validation off the UI thread: big layouts would jank the game otherwise.
+        NemesisApplication.sExecutorService.execute(() -> {
+            String error = null;
+            try {
+                LayoutConverter.loadAndConvertIfNecessary(new Point(1920, 1080), file.getAbsolutePath());
+            } catch (IOException | com.google.gson.JsonSyntaxException e) {
+                error = e.getMessage();
+            } catch (Throwable t) {
+                error = t.getMessage();
+            }
+            final String failure = error;
+            activity.runOnUiThread(() -> {
+                if (failure != null) {
+                    toast(failure.isEmpty() ? activity.getString(R.string.overlay_default_layout_invalid)
+                            : failure);
+                    return;
+                }
+                try {
+                    LauncherPreferences.DEFAULT_PREF.edit()
+                            .putString("defaultCtrl", file.getAbsolutePath()).apply();
+                    LauncherPreferences.PREF_DEFAULTCTRL_PATH = file.getAbsolutePath();
+                } catch (Throwable t) {
+                    android.util.Log.w("NemesisOverlay", "Failed to persist defaultCtrl", t);
+                }
+                host.onDefaultLayoutApplied(file);
+                toast(activity.getString(R.string.overlay_default_layout_applied));
+            });
+        });
+    }
+
+    // ---------------------------------------------------------------- screenshot
+
+    private void takeScreenshot() {
+        Activity activity = host.activity();
+        ScreenshotSaver.captureAndSave(activity, host.captureSurfaceView(), new ScreenshotSaver.Callback() {
+            @Override public void onSaved(String displayPath) {
+                toast(activity.getString(R.string.overlay_screenshot_saved));
+            }
+            @Override public void onError(String message) {
+                toast(activity.getString(R.string.overlay_screenshot_failed));
+            }
+        });
+    }
+
+    // ---------------------------------------------------------------- recording
+
+    private void toggleRecording() {
+        Activity activity = host.activity();
+        if (RecordingService.isRecording()) {
+            RecordingService.stop(activity, host.recordingService());
+            return;
+        }
+        MediaProjectionManager manager = (MediaProjectionManager) activity.getSystemService(Context.MEDIA_PROJECTION_SERVICE);
+        if (manager == null) {
+            toast(activity.getString(R.string.overlay_record_unavailable));
+            return;
+        }
+        // Launch the system consent dialog; capture starts from its result. Framework request code:
+        // NativeActivity does not extend ComponentActivity, so androidx's registerForActivityResult is out.
+        // The host activity forwards the result to onActivityResult() below.
+        activity.startActivityForResult(manager.createScreenCaptureIntent(), REQUEST_CAPTURE);
+    }
+
+    /**
+     * Route a host-activity result here. Both game activities forward their onActivityResult; if this
+     * consumes the capture-consent result, the caller must not process it further.
+     *
+     * @return true if the result belongs to the capture prompt and was handled.
+     */
+    public boolean onActivityResult(int requestCode, int resultCode, @Nullable Intent data) {
+        if (requestCode != REQUEST_CAPTURE) return false;
+        onCapturePermissionResult(resultCode, data);
+        return true;
+    }
+
+    private void onCapturePermissionResult(int resultCode, @Nullable Intent data) {
+        Activity activity = host.activity();
+        if (resultCode != Activity.RESULT_OK || data == null) {
+            toast(activity.getString(R.string.overlay_record_permission_denied));
+            return;
+        }
+
+        // Java HUD is a separate layer above the game: MediaProjection captures it. Hide it first
+        // when the player asked for a controls-free recording, and restore it when recording ends.
+        boolean hudHidden = false;
+        if (!captureWith && host.hasJavaHud()) {
+            host.setJavaHudVisible(false);
+            hudHidden = true;
+        } else if (!captureWith && !rustHudNoteShown) {
+            // Rust Edition renders its controls inside the game frame; Java cannot exclude them.
+            rustHudNoteShown = true;
+            toast(activity.getString(R.string.overlay_rust_hud_note));
+        }
+        if (hudHidden) {
+            toast(activity.getString(R.string.overlay_hud_hidden_recording));
+            RecordingService.hudRestoreHook = () -> host.setJavaHudVisible(true);
+        } else {
+            RecordingService.hudRestoreHook = null;
+        }
+
+        View decor = activity.getWindow().getDecorView();
+        int srcW = decor.getWidth() > 0 ? decor.getWidth() : Tools.currentDisplayMetrics != null
+                ? Tools.currentDisplayMetrics.widthPixels : 1920;
+        int srcH = decor.getHeight() > 0 ? decor.getHeight() : Tools.currentDisplayMetrics != null
+                ? Tools.currentDisplayMetrics.heightPixels : 1080;
+
+        File targetDir = host.recordingDirectory();
+        RecordingService.startFrom(activity, host.recordingService(), resultCode, data, recRes, recFps, targetDir, srcW, srcH);
+        closePanel();
+        mainHandler.post(recordingPoller);
+    }
+
+    private void refreshRecordingUi() {
+        boolean recording = RecordingService.isRecording();
+        fabRecDot.setVisibility(recording ? View.VISIBLE : View.GONE);
+        recordButton.setText(recording
+                ? host.activity().getString(R.string.overlay_record_stop)
+                : host.activity().getString(R.string.overlay_record_start));
+        recState.setText(recording ? formatElapsed(RecordingService.elapsedMs()) : "›");
+    }
+
+    private static String formatElapsed(long ms) {
+        long totalSeconds = ms / 1000;
+        long minutes = totalSeconds / 60;
+        long seconds = totalSeconds % 60;
+        return String.format(Locale.ROOT, "%02d:%02d", minutes, seconds);
+    }
+
+    private void toast(String message) {
+        if (message != null) {
+            Toast.makeText(host.activity(), message, Toast.LENGTH_LONG).show();
+        }
+    }
+}

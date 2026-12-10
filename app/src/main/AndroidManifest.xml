@@ -29,6 +29,7 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION"/>
     <uses-permission android:name="android.permission.VIBRATE"/>
 
     <application
@@ -172,6 +173,14 @@
             android:name=".rust.RustInstallResultReceiver"
             android:exported="false" />
 
+        <service android:name=".services.GameRecordingService"
+            android:exported="false"
+            android:process=":game"
+            android:foregroundServiceType="mediaProjection"/>
+        <service android:name=".services.RustRecordingService"
+            android:exported="false"
+            android:process=":rustgame"
+            android:foregroundServiceType="mediaProjection"/>
         <service android:name=".services.ProgressService"
             android:foregroundServiceType="dataSync"/>
         <service android:name=".services.GameService" android:process=":game"

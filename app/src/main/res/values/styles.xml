@@ -73,6 +73,15 @@
         <item name="switchPadding">0dp</item>
     </style>
 
+    <!-- Framework-attr twin of Nemesis.Switch for views inflated outside appcompat themes
+         (the Rust NativeActivity uses a platform theme). -->
+    <style name="Nemesis.OverlaySwitch" parent="@android:style/Widget.CompoundButton.Switch">
+        <item name="android:track">@drawable/ui_toggle_track</item>
+        <item name="android:thumb">@drawable/ui_toggle_thumb</item>
+        <item name="android:switchMinWidth">30dp</item>
+        <item name="android:switchPadding">0dp</item>
+    </style>
+
     <!-- Green action button used by ordinary Button/MineButton widgets. -->
     <style name="Nemesis.Button" parent="Widget.AppCompat.Button">
         <item name="android:background">@drawable/bg_amber_button</item>
@@ -340,5 +349,47 @@
         <item name="android:id">@id/dimension_tracker</item>
         <item name="android:layout_width">match_parent</item>
         <item name="android:layout_height">match_parent</item>
+    </style>
+
+    <!-- In-game overlay rows / chips (view_in_game_overlay.xml). -->
+    <style name="Nemesis.OverlayRow">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:background">@drawable/bg_overlay_row</item>
+        <item name="android:gravity">center_vertical</item>
+        <item name="android:orientation">horizontal</item>
+        <item name="android:paddingStart">10dp</item>
+        <item name="android:paddingEnd">10dp</item>
+        <item name="android:paddingTop">7dp</item>
+        <item name="android:paddingBottom">7dp</item>
+    </style>
+
+    <style name="Nemesis.OverlayIconChip">
+        <item name="android:layout_width">34dp</item>
+        <item name="android:layout_height">34dp</item>
+        <item name="android:background">@drawable/bg_overlay_icon_chip</item>
+        <item name="android:foregroundGravity">center</item>
+    </style>
+
+    <style name="Nemesis.OverlayRowIcon">
+        <item name="android:layout_width">17dp</item>
+        <item name="android:layout_height">17dp</item>
+        <item name="android:layout_gravity">center</item>
+        <item name="android:contentDescription">@null</item>
+    </style>
+
+    <style name="Nemesis.OverlayChip" parent="android:Widget">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">30dp</item>
+        <item name="android:background">@drawable/bg_overlay_chip</item>
+        <item name="android:gravity">center</item>
+        <item name="android:minWidth">44dp</item>
+        <item name="android:paddingStart">12dp</item>
+        <item name="android:paddingEnd">12dp</item>
+        <item name="android:textColor">@color/ui_overlay_chip_text</item>
+        <item name="android:textSize">11sp</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:clickable">true</item>
+        <item name="android:focusable">true</item>
     </style>
 </resources>
