@@ -364,11 +364,19 @@ public final class InGameOverlay {
     private void openPanel() {
         if (sessionFabHidden) return;
         // Bound the panel to the decor height so it never overflows landscape screens; the
-        // content scrolls inside the ScrollView. xml cannot express a percentage maxHeight.
-        if (panel instanceof android.widget.ScrollView) {
-            int decorH = root.getHeight() > 0 ? root.getHeight()
-                    : Tools.currentDisplayMetrics != null ? Tools.currentDisplayMetrics.heightPixels : 1080;
-            ((android.widget.ScrollView) panel).setMaxHeight((int) (decorH * 0.92f));
+        // content scrolls inside the ScrollView. There is no maxHeight API for ScrollView, so the
+        // panel measures itself against the cap and the exact height is pinned on the LayoutParams.
+        int decorH = root.getHeight() > 0 ? root.getHeight()
+                : Tools.currentDisplayMetrics != null ? Tools.currentDisplayMetrics.heightPixels : 1080;
+        int cap = (int) (decorH * 0.92f);
+        int panelWidth = Math.round(344 * root.getResources().getDisplayMetrics().density);
+        panel.measure(View.MeasureSpec.makeMeasureSpec(panelWidth, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(cap, View.MeasureSpec.AT_MOST));
+        int desired = panel.getMeasuredHeight();
+        FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) panel.getLayoutParams();
+        if (lp != null) {
+            lp.height = desired > 0 ? Math.min(desired, cap) : cap;
+            panel.setLayoutParams(lp);
         }
         panel.setVisibility(View.VISIBLE);
         isOpen = true;
