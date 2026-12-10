@@ -343,8 +343,8 @@ public final class JavaControlsConverter {
             placement.put("center", center);
             placement.put("size", size);
             placement.put("opacity", clamp(joystick.opacity, 0.2f, 1.0f));
-            placement.put("visible_in_game", sForceAllScreens || joystick.displayInGame);
-            placement.put("visible_in_menu", sForceAllScreens || joystick.displayInMenu);
+            placement.put("visible_in_game", sForceAllScreens || joystick.isDisplayInGame());
+            placement.put("visible_in_menu", sForceAllScreens || joystick.isDisplayInMenu());
             return placement;
         } catch (Throwable t) {
             return null;
@@ -466,8 +466,8 @@ public final class JavaControlsConverter {
             placement.put("on_click_stroke_color", 0xFFFFFFFFL);
             placement.put("on_toggle_color", 0xAA4D3888L);
             placement.put("on_toggle_stroke_color", 0xFFD0BCFFL);
-            placement.put("visible_in_game", sForceAllScreens || data.displayInGame);
-            placement.put("visible_in_menu", sForceAllScreens || data.displayInMenu || isMenuBtn);
+            placement.put("visible_in_game", sForceAllScreens || data.isDisplayInGame());
+            placement.put("visible_in_menu", sForceAllScreens || data.isDisplayInMenu() || isMenuBtn);
 
             JSONArray layouts = new JSONArray();
             layouts.put(placement);
@@ -479,7 +479,7 @@ public final class JavaControlsConverter {
             button.put("second_key", tokens.size() > 1 ? tokens.get(1) : "");
             button.put("third_key", tokens.size() > 2 ? tokens.get(2) : "");
             button.put("custom_label", sanitizeLabel(data.name, tokens));
-            button.put("always_visible", sForceAllScreens || data.displayInMenu || isMenuBtn);
+            button.put("always_visible", sForceAllScreens || data.isDisplayInMenu() || isMenuBtn);
             button.put("layouts", layouts);
             return button;
         } catch (Throwable t) {

@@ -86,4 +86,8 @@ public final class JavaOverlayHost implements InGameOverlayHost {
     @NonNull @Override public Intent editControlsIntent() {
         return new Intent(activity, CustomControlsActivity.class);
     }
+
+    @Override public boolean useFloatingWindow() {
+        return false;
+    }
 }

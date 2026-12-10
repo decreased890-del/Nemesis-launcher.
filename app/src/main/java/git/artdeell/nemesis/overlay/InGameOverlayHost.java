@@ -49,4 +49,12 @@ public interface InGameOverlayHost {
 
     /** Intent for the exact in-game control editor (shared: CustomControlsActivity). */
     @NonNull Intent editControlsIntent();
+
+    /**
+     * True when the game surface cannot compose with the decor view hierarchy (a NativeActivity,
+     * e.g. Rust Edition): the overlay then installs itself as its own sub-panel window on top of
+     * the activity window instead of as a child of the decor view, which the game keeps drawing
+     * over. Java editions keep the historical decor-view path ({@code false}).
+     */
+    boolean useFloatingWindow();
 }

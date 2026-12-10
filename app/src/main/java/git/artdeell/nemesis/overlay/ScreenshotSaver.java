@@ -6,6 +6,7 @@ import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.Rect;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Environment;
@@ -54,6 +55,31 @@ public final class ScreenshotSaver {
             Bitmap bitmap = null;
             if (gameSurface instanceof TextureView && ((TextureView) gameSurface).isAvailable()) {
                 bitmap = ((TextureView) gameSurface).getBitmap();
+            } else if (gameSurface == null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                // NativeActivity (Rust Edition): the hierarchy has no surface view, the game
+                // renders straight into the window's surface. PixelCopy on the window reads the
+                // composited contents, i.e. the real game frame.
+                View decor = activity.getWindow().getDecorView();
+                int w = Math.max(1, decor.getWidth());
+                int h = Math.max(1, decor.getHeight());
+                Bitmap candidate = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+                AtomicBoolean done = new AtomicBoolean(false);
+                try {
+                    PixelCopy.request(activity.getWindow(), new Rect(0, 0, w, h), candidate, result -> {
+                        if (done.compareAndSet(false, true)) {
+                            if (result == PixelCopy.SUCCESS) {
+                                saveAsync(activity, candidate, callback, main);
+                            } else {
+                                candidate.recycle();
+                                saveAsync(activity, drawDecor(activity), callback, main);
+                            }
+                        }
+                    }, main);
+                } catch (Throwable t) {
+                    candidate.recycle();
+                    saveAsync(activity, drawDecor(activity), callback, main);
+                }
+                return;
             } else if (gameSurface instanceof SurfaceView && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 SurfaceView surface = (SurfaceView) gameSurface;
                 Bitmap candidate = Bitmap.createBitmap(Math.max(1, surface.getWidth()),

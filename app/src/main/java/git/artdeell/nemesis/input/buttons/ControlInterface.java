@@ -75,8 +75,8 @@ public interface ControlInterface extends View.OnLongClickListener, PlatformGrab
     default void onGrabState(boolean isGrabbing) {
         if (getControlLayoutParent() == null || getControlLayoutParent().getModifiable()) return; // Disable when edited
         setVisible((git.artdeell.nemesis.prefs.LauncherPreferences.isAllScreensForced()
-                        || (getProperties().displayInGame && isGrabbing)
-                        || (getProperties().displayInMenu && !isGrabbing))
+                        || (getProperties().isDisplayInGame() && isGrabbing)
+                        || (getProperties().isDisplayInMenu() && !isGrabbing))
                 && getControlLayoutParent().areControlVisible());
     }
 

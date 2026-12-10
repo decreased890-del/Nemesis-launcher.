@@ -8,8 +8,11 @@ import android.media.projection.MediaProjectionManager;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.LayoutInflater;
+import android.os.Build;
+import android.view.PixelFormat;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.WindowManager;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.app.AlertDialog;
@@ -26,6 +29,8 @@ import git.artdeell.nemesis.R;
 import git.artdeell.nemesis.Tools;
 import git.artdeell.nemesis.input.LayoutConverter;
 import git.artdeell.nemesis.prefs.LauncherPreferences;
+import git.artdeell.nemesis.game.platform.Platform;
+import git.artdeell.nemesis.game.platform.input.PlatformGrabListener;
 import git.artdeell.nemesis.services.RecordingService;
 
 import java.io.File;
@@ -82,6 +87,9 @@ public final class InGameOverlay {
     private boolean isOpen;
     private boolean sessionFabHidden;
     private boolean rustHudNoteShown;
+    /** True once the overlay window was added through the WindowManager (Rust/NativeActivity path). */
+    private boolean floatingWindow;
+    private WindowManager windowManager;
 
     private int recRes = 720;
     private int recFps = 60;
@@ -107,9 +115,24 @@ public final class InGameOverlay {
 
         root = (FrameLayout) LayoutInflater.from(activity)
                 .inflate(R.layout.view_in_game_overlay, null, false);
-        ViewGroup decor = (ViewGroup) activity.getWindow().getDecorView();
-        decor.addView(root, new FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        if (host.useFloatingWindow()) {
+            // NativeActivity: the game keeps drawing over its window's surface, so any view added
+            // to the decor hierarchy is erased by the next frame. Install the overlay as its own
+            // sub-panel window (same layer family as dialogs) that passes unconsumed touches
+            // through to the game (FLAG_NOT_TOUCH_MODAL) and never takes keyboard focus.
+            try {
+                addFloatingWindow(activity);
+            } catch (Throwable t) {
+                android.util.Log.w("NemesisOverlay", "Floating overlay failed; falling back to the decor view", t);
+                ViewGroup decor = (ViewGroup) activity.getWindow().getDecorView();
+                decor.addView(root, new FrameLayout.LayoutParams(
+                        FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+            }
+        } else {
+            ViewGroup decor = (ViewGroup) activity.getWindow().getDecorView();
+            decor.addView(root, new FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        }
 
         bindViews();
         loadPrefs();
@@ -117,6 +140,8 @@ public final class InGameOverlay {
         applyOpacity(opacityPercent());
         applyScale(scalePercent());
         refreshRecordingUi();
+        Platform.addGrabListener(grabListener);
+        updateFabVisibility();
 
         RecordingService.listener = new RecordingService.Listener() {
             @Override public void onRecordingStarted() {
@@ -142,9 +167,88 @@ public final class InGameOverlay {
         isAttached = false;
         mainHandler.removeCallbacks(recordingPoller);
         RecordingService.listener = null;
-        ViewGroup parent = (ViewGroup) root.getParent();
-        if (parent != null) parent.removeView(root);
+        Platform.removeGrabListener(grabListener);
+        if (floatingWindow) {
+            try {
+                if (windowManager != null && root != null) windowManager.removeView(root);
+            } catch (Throwable ignored) {
+                // The window already went away with the activity.
+            }
+            floatingWindow = false;
+        } else {
+            ViewGroup parent = root != null ? (ViewGroup) root.getParent() : null;
+            if (parent != null) parent.removeView(root);
+        }
         root = null;
+    }
+
+    // ------------------------------------------------------------ floating window
+
+    private void addFloatingWindow(@NonNull Activity activity) {
+        View decor = activity.getWindow().getDecorView();
+        android.os.IBinder token = decor.getWindowToken();
+        if (token == null) {
+            // attach() runs before the decor is attached to its window (onCreate): defer once.
+            if (decor.isAttachedToWindow()) {
+                throw new IllegalStateException("Decor has no window token");
+            }
+            decor.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
+                @Override public void onViewAttachedToWindow(View v) {
+                    v.removeOnAttachStateChangeListener(this);
+                    try {
+                        addFloatingWindow(activity);
+                    } catch (Throwable t) {
+                        android.util.Log.w("NemesisOverlay", "Deferred floating overlay failed; falling back to the decor view", t);
+                        ViewGroup parent = (ViewGroup) activity.getWindow().getDecorView();
+                        if (root.getParent() == null) {
+                            parent.addView(root, new FrameLayout.LayoutParams(
+                                    FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+                        }
+                    }
+                }
+                @Override public void onViewDetachedFromWindow(View v) {
+                }
+            });
+            return;
+        }
+        windowManager = (WindowManager) activity.getSystemService(Context.WINDOW_SERVICE);
+        if (windowManager == null) {
+            throw new IllegalStateException("No WindowManager in this context");
+        }
+        WindowManager.LayoutParams lp = new WindowManager.LayoutParams();
+        // Sub-panel of the game window: composited above it, no permission needed, removed when
+        // the activity goes away. Not focusable (keyboard stays with the game) and not modal
+        // (touches that are not consumed by the overlay fall through to the game underneath).
+        lp.type = WindowManager.LayoutParams.TYPE_APPLICATION_PANEL;
+        lp.token = token;
+        lp.flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+                | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL;
+        lp.format = PixelFormat.TRANSLUCENT;
+        lp.width = ViewGroup.LayoutParams.MATCH_PARENT;
+        lp.height = ViewGroup.LayoutParams.MATCH_PARENT;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            lp.layoutInDisplayCutoutMode =
+                    WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+        }
+        windowManager.addView(root, lp);
+        floatingWindow = true;
+    }
+
+    // ----------------------------------------------------------- grab-state gating
+
+    private final PlatformGrabListener grabListener = grabbing -> {
+        if (grabbing) {
+            // Entered the world (or the game grabbed the pointer): the overlay belongs to the
+            // menu and title screens only. Close the panel if it was open.
+            if (isOpen) closePanel();
+        }
+        updateFabVisibility();
+    };
+
+    private void updateFabVisibility() {
+        if (fab == null) return;
+        boolean hidden = sessionFabHidden || Platform.isGrabbing();
+        fab.setVisibility(hidden ? View.GONE : View.VISIBLE);
     }
 
     // ---------------------------------------------------------------- binding
@@ -311,7 +415,7 @@ public final class InGameOverlay {
         hide.setChecked(false);
         hide.setOnCheckedChangeListener((buttonView, isChecked) -> {
             sessionFabHidden = isChecked;
-            fab.setVisibility(isChecked ? View.GONE : View.VISIBLE);
+            updateFabVisibility();
             if (isChecked) closePanel();
         });
     }
@@ -362,7 +466,7 @@ public final class InGameOverlay {
     }
 
     private void openPanel() {
-        if (sessionFabHidden) return;
+        if (sessionFabHidden || Platform.isGrabbing()) return;
         // Bound the panel to the decor height so it never overflows landscape screens; the
         // content scrolls inside the ScrollView. There is no maxHeight API for ScrollView, so the
         // panel measures itself against the cap and the exact height is pinned on the LayoutParams.

@@ -102,6 +102,10 @@ public final class RustOverlayHost implements InGameOverlayHost {
         return new Intent(activity, CustomControlsActivity.class);
     }
 
+    @Override public boolean useFloatingWindow() {
+        return true;
+    }
+
     /** Depth-first search for the surface/texture view the game renders into. */
     @Nullable private static View findRenderView(View view) {
         if (view instanceof android.view.SurfaceView || view instanceof android.view.TextureView) {

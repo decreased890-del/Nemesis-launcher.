@@ -61,8 +61,14 @@ public class ControlData {
     public float strokeWidth;     // Dp instead of % now
     public float cornerRadius;  //0-100%
     public boolean isSwipeable;
-    public boolean displayInGame;
-    public boolean displayInMenu;
+    /**
+     * Per-button visibility flags. Legacy layouts (anything written before the flags existed,
+     * including the bundled default) may not carry them at all; a missing flag is read as
+     * "visible anywhere" so old layouts keep working exactly as they used to. Explicit
+     * true/false written by the control editor is honored.
+     */
+    public Boolean displayInGame;
+    public Boolean displayInMenu;
     public String bitmapTag;
     private float width;         //Dp instead of Px now
     private float height;        //Dp instead of Px now
@@ -111,7 +117,7 @@ public class ControlData {
         this(name, keycodes, dynamicX, dynamicY, width, height, isToggle, 1, 0x4D000000, 0xFFFFFFFF, 0, 0, true, true, false, false, null);
     }
 
-    public ControlData(String name, int[] keycodes, String dynamicX, String dynamicY, float width, float height, boolean isToggle, float opacity, int bgColor, int strokeColor, float strokeWidth, float cornerRadius, boolean displayInGame, boolean displayInMenu, boolean isSwipable, boolean mousePassthrough, String bitmapTag) {
+    public ControlData(String name, int[] keycodes, String dynamicX, String dynamicY, float width, float height, boolean isToggle, float opacity, int bgColor, int strokeColor, float strokeWidth, float cornerRadius, Boolean displayInGame, Boolean displayInMenu, boolean isSwipable, boolean mousePassthrough, String bitmapTag) {
         this.name = name;
         this.keycodes = inflateKeycodeArray(keycodes);
         this.dynamicX = dynamicX;
@@ -129,6 +135,16 @@ public class ControlData {
         this.isSwipeable = isSwipable;
         this.passThruEnabled = mousePassthrough;
         this.bitmapTag = bitmapTag;
+    }
+
+    /** Legacy-visibility gate: a missing flag means the button was authored before the flags existed, i.e. visible everywhere. */
+    public boolean isDisplayInGame() {
+        return displayInGame == null || displayInGame;
+    }
+
+    /** Legacy-visibility gate: a missing flag means the button was authored before the flags existed, i.e. visible everywhere. */
+    public boolean isDisplayInMenu() {
+        return displayInMenu == null || displayInMenu;
     }
 
     //Deep copy constructor

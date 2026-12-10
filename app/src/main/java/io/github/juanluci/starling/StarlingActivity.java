@@ -351,6 +351,10 @@ public class StarlingActivity extends NativeActivity {
      * motion, through NativeActivity's input queue like every other event.
      */
     public void capturePointer(final boolean capture) {
+        // The Rust Edition's answer to the Java backends' grab state: mouse look grabs the pointer
+        // in-game and releases it in menus. Forward it so the overlay/controls gates can tell the
+        // game is playing and hide the menu chrome (same contract as Platform for the Java game).
+        git.artdeell.nemesis.game.platform.Platform.grabStateChanged(capture);
         runOnUiThread(new Runnable() {
             @Override
             public void run() {
