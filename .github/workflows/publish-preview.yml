@@ -69,8 +69,8 @@ jobs:
         run: |
           set -eu
           test -f apks/app-debug-full-universal.apk || { echo "no universal apk"; exit 1; }
-          gh release delete preview --yes --cleanup-tag || true
-          gh release create preview \
+          gh release delete preview -R "$GITHUB_REPOSITORY" --yes --cleanup-tag || true
+          gh release create preview -R "$GITHUB_REPOSITORY" \
             --target "$TARGET_SHA" \
             --title "Nemesis Launcher preview" \
             --notes "Preview build of branch ${GITHUB_REF_NAME}.
