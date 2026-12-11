@@ -317,7 +317,7 @@ public class SkinLibraryFragment extends Fragment {
                             mLoading = false;
                             mProgress.setVisibility(View.GONE);
                             if (mItems.isEmpty()) {
-                                showStatus(mTab == TAB_CAPES ? R.string.capes_error : R.string.skins_error, true);
+                                showLoadError(mTab == TAB_CAPES ? R.string.capes_error : R.string.skins_error);
                                 // Nothing to show: point the user at the one path that always works.
                                 mImportButton.setVisibility(View.VISIBLE);
                             }
@@ -370,8 +370,12 @@ public class SkinLibraryFragment extends Fragment {
     }
 
     /** Downloads one page of the current tab. Blocking, called from the fill task. */
+    /** Why the last page could not be read, shown under the grid when nothing loaded. */
+    private volatile String mLoadError;
+
     private List<SkinItem> loadPageBlocking(int page, int token) {
         if (token != mRequestToken) return null;
+        mLoadError = null;
         SkinProvider provider = createProvider();
         if (provider == null) return null;
         // skinmc.net answers "this page is busy" to whole bursts of requests, so the opening page
@@ -385,6 +389,9 @@ public class SkinLibraryFragment extends Fragment {
                 if (attempt == attempts) return loaded;
             } catch (Exception e) {
                 e.printStackTrace();
+                // Keep the reason: an empty grid with no explanation is indistinguishable from
+                // a library that has nothing to show.
+                mLoadError = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
                 if (attempt == attempts) return null;
             }
             try {
@@ -454,7 +461,7 @@ public class SkinLibraryFragment extends Fragment {
                 mLoadFuture = null;
                 if (loaded == null) {
                     // Only the first page reports an error; later pages just stop paging.
-                    if (page == 1 && mItems.isEmpty()) showStatus(mTab == TAB_CAPES ? R.string.capes_error : R.string.skins_error, true);
+                    if (page == 1 && mItems.isEmpty()) showLoadError(mTab == TAB_CAPES ? R.string.capes_error : R.string.skins_error);
                     else if (page == 1) mProgress.setVisibility(View.GONE);
                     return;
                 }
@@ -472,6 +479,20 @@ public class SkinLibraryFragment extends Fragment {
                 mStatus.setVisibility(View.GONE);
             });
         });
+    }
+
+    /** The error line with the reason the sources gave, when they gave one. */
+    private void showLoadError(int message) {
+        String reason = mLoadError;
+        if (reason == null || reason.trim().isEmpty()) {
+            showStatus(message, true);
+            return;
+        }
+        mStatus.setText(getString(message) + "\n" + reason);
+        mStatus.setTextColor(getResources().getColor(R.color.ui_danger));
+        mStatus.setVisibility(View.VISIBLE);
+        mStatus.setClickable(true);
+        mStatus.setOnClickListener(v -> reload());
     }
 
     private void showStatus(int message, boolean error) {
@@ -931,6 +952,27 @@ public class SkinLibraryFragment extends Fragment {
                                 };
                                 ICON_CACHE.getImage(mReceiver, item.getCacheTag(), item.previewUrl);
                             }
+                        });
+                    });
+                } else if (item.cape && item.previewUrl != null) {
+                    // A card only needs the library's own preview. Fetching the raw sheet for
+                    // every card (the old behaviour) meant dozens of texture downloads before the
+                    // first screen was full, which is why the capes looked like they never loaded.
+                    // The texture is fetched when the cape is selected, for the preview panel.
+                    final Object tag = new Object();
+                    mImage.setTag(tag);
+                    final String url = item.previewUrl;
+                    NemesisApplication.sExecutorService.execute(() -> {
+                        byte[] bytes = SkinHttp.getImage(url);
+                        final Bitmap bitmap = bytes == null ? null
+                                : BitmapFactory.decodeByteArray(bytes, 0, bytes.length);
+                        Tools.runOnUiThread(() -> {
+                            if (mImage.getTag() != tag) {
+                                if (bitmap != null) bitmap.recycle();
+                                return;
+                            }
+                            if (bitmap != null) mImage.setImageBitmap(bitmap);
+                            else mImage.setImageResource(R.drawable.ic_nav_skins);
                         });
                     });
                 } else if (item.cape && item.textureUrls != null) {

@@ -121,6 +121,13 @@ public abstract class GLESRenderSpec implements RenderSpec {
             envMap.put("NEMESIS_GL_LIBRARY_PATH",
                     new File(Tools.NATIVE_LIB_DIR, library()).getAbsolutePath());
             Log.i("GLESRenderSpec", "Krypton Wrapper: EGL context will come from " + mEglPath);
+            // A black screen with this renderer leaves nothing on screen to go by, so the log
+            // records which libraries were actually wired together: the EGL the context comes
+            // from and the GL the game's calls resolve to.
+            git.artdeell.nemesis.Logger.appendToLog("Krypton Wrapper: EGL=" + mEglPath
+                    + " namespace=" + mRequiresNamespace
+                    + " GL=" + new File(Tools.NATIVE_LIB_DIR, library()).getAbsolutePath()
+                    + " gles=" + glesVersion());
             envMap.put("force_glsl_extensions_warn", "true");
             envMap.put("allow_higher_compat_version", "true");
             envMap.put("allow_glsl_extension_directive_midshader", "true");

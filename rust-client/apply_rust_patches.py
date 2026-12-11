@@ -3007,10 +3007,12 @@ def patch_wavy_capes_and_elyby_cape(root: Path) -> None:
         '        let choice = CapeChoice::load(&Self::player_dir(), key.as_deref()).unwrap_or_default();\n'
         '        let image = Self::cape_image(&choice).ok().flatten();',
         '        let mut choice = CapeChoice::load(&Self::player_dir(), key.as_deref()).unwrap_or_default();\n'
-        '        if matches!(choice, CapeChoice::Account)\n'
-        '            && Self::player_dir().join("nemesis-cape.png").is_file()\n'
-        '        {\n'
-        '            choice = CapeChoice::Local("nemesis-cape".to_string());\n'
+        '        // Nemesis: the launcher writes nemesis-cape.png when a cape is equipped there and\n'
+        '        // deletes it when the cape is taken off, so the file is the player\'s most recent\n'
+        '        // choice. It outranks what the wardrobe remembers from an earlier session in the\n'
+        '        // game, which used to keep the launcher\'s cape from ever appearing.\n'
+        '        if Self::player_dir().join(\"nemesis-cape.png\").is_file() {\n'
+        '            choice = CapeChoice::Local(\"nemesis-cape\".to_string());\n'
         '        }\n'
         '        let image = Self::cape_image(&choice).ok().flatten();',
     )

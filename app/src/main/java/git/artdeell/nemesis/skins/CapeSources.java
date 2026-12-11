@@ -5,9 +5,13 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import android.text.TextUtils;
+
 import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Future;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -38,6 +42,8 @@ public final class CapeSources {
     public static final int FILTER_EMILART = 4;
 
     private static final ExecutorService POOL = Executors.newFixedThreadPool(4);
+    /** Seconds a page waits for the slowest source before it is shown without it. */
+    private static final long PAGE_BUDGET_SECONDS = 9;
 
     private CapeSources() {}
 
@@ -67,28 +73,37 @@ public final class CapeSources {
         public List<SkinItem> load(int page, String query, int sort) throws IOException {
             List<Callable<List<SkinItem>>> tasks = new ArrayList<>(mProviders.size());
             for (SkinProvider provider : mProviders) {
-                tasks.add(() -> {
-                    try {
-                        return provider.load(page, query, sort);
-                    } catch (Throwable t) {
-                        return new ArrayList<>();
-                    }
-                });
+                tasks.add(() -> provider.load(page, query, sort));
             }
-            List<List<SkinItem>> lists = new ArrayList<>(mProviders.size());
+            // A source that hangs must not hold the whole grid: the page is assembled from
+            // whatever answered within the budget, and the stragglers are dropped for this page.
+            List<Future<List<SkinItem>>> futures;
             try {
-                List<Future<List<SkinItem>>> futures = POOL.invokeAll(tasks);
-                for (Future<List<SkinItem>> future : futures) {
-                    try {
-                        List<SkinItem> result = future.get();
-                        lists.add(result == null ? new ArrayList<>() : result);
-                    } catch (Throwable t) {
-                        lists.add(new ArrayList<>());
-                    }
-                }
+                futures = POOL.invokeAll(tasks, PAGE_BUDGET_SECONDS, TimeUnit.SECONDS);
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
                 throw new IOException("Cape search interrupted", e);
+            }
+            List<List<SkinItem>> lists = new ArrayList<>(mProviders.size());
+            List<String> failures = new ArrayList<>();
+            for (Future<List<SkinItem>> future : futures) {
+                if (!future.isDone()) {
+                    failures.add("a source timed out");
+                    continue;
+                }
+                try {
+                    List<SkinItem> result = future.get();
+                    lists.add(result == null ? new ArrayList<>() : result);
+                } catch (ExecutionException e) {
+                    failures.add(message(e.getCause()));
+                } catch (Throwable t) {
+                    failures.add(message(t));
+                }
+            }
+            if (lists.isEmpty()) {
+                // Every source refused: say why instead of showing an empty grid.
+                throw new IOException(failures.isEmpty() ? "no cape source answered"
+                        : TextUtils.join(", ", failures));
             }
             List<SkinItem> merged = new ArrayList<>();
             int max = 0;
@@ -99,6 +114,12 @@ public final class CapeSources {
                 }
             }
             return merged;
+        }
+
+        private static String message(Throwable t) {
+            if (t == null) return "unknown error";
+            String text = t.getMessage();
+            return text == null || text.trim().isEmpty() ? t.getClass().getSimpleName() : text;
         }
     }
 
@@ -142,17 +163,52 @@ public final class CapeSources {
                 }
             }
             try {
+                SkinHttp.resetStatus();
                 String body = SkinHttp.getString(url);
                 if (body != null && body.contains(marker)) {
                     html = body;
                     KLauncherCapeProvider.writeCache(cache, body);
+                } else if (body == null) {
+                    int status = SkinHttp.lastStatus();
+                    fail(status > 0 ? "HTTP " + status + " from " + host(url)
+                            : "no answer from " + host(url));
+                } else {
+                    // The server answered, but not with the page we asked for: a challenge or an
+                    // interstitial. Remember it, so the tab can say what actually happened.
+                    fail("HTTP " + SkinHttp.lastStatus() + " from " + host(url));
                 }
-            } catch (IOException ignored) {
-                // retry
+            } catch (IOException e) {
+                fail("no answer from " + host(url));
             }
         }
         if (html == null) html = KLauncherCapeProvider.readCache(cache);
         return html;
+    }
+
+    /** Why the last listing read on this thread failed, null when it succeeded. */
+    private static final ThreadLocal<String> LAST_FAILURE = new ThreadLocal<>();
+
+    /** Reason the last listing page could not be read on this thread, or null when it could. */
+    static String lastFailure() {
+        return LAST_FAILURE.get();
+    }
+
+    private static void fail(String reason) {
+        LAST_FAILURE.set(reason);
+    }
+
+    /** The exception a provider throws when its listing could not be read. */
+    static IOException failed(String source) {
+        String why = lastFailure();
+        return new IOException(source + (why == null ? " did not answer" : ": " + why));
+    }
+
+    private static String host(String url) {
+        try {
+            return new java.net.URL(url).getHost();
+        } catch (java.net.MalformedURLException e) {
+            return url;
+        }
     }
 
     // ------------------------------------------------------------------- NameMC
@@ -165,6 +221,9 @@ public final class CapeSources {
         private static final Pattern CARD = Pattern.compile(
                 "<a\\b[^>]*href=\\\"(?:https?://namemc\\.com)?/cape/([0-9a-f]{8,})\\\"[^>]*>(.*?)</a>",
                 Pattern.DOTALL | Pattern.CASE_INSENSITIVE);
+        /** Name of the cape, as the card's picture announces it */
+        private static final Pattern ALT = Pattern.compile("alt=\\\"([^\\\"]*)\\\"");
+
         /** The 3D preview the site draws for a cape card */
         private static final Pattern PREVIEW = Pattern.compile(
                 "https://s\\.namemc\\.com/3d/skin/body\\.png\\?([^\\\"]*cape=([0-9a-f]{8,})[^\\\"]*)");
@@ -174,7 +233,7 @@ public final class CapeSources {
             String url = LIST + (page > 1 ? "?page=" + page : "");
             String html = readPage(url, new java.io.File(git.artdeell.nemesis.Tools.DIR_CACHE,
                     "capes/namemc_" + page + ".html"), "/cape/");
-            if (html == null) throw new IOException("namemc.com did not answer");
+            if (html == null) throw failed("NameMC");
             List<SkinItem> items = parse(html);
             if (query != null && !query.trim().isEmpty()) {
                 String needle = query.trim().toLowerCase();
@@ -196,7 +255,12 @@ public final class CapeSources {
             Matcher card = CARD.matcher(html);
             while (card.find()) {
                 String hash = card.group(1);
-                String name = clean(card.group(2));
+                // The card body holds the cape's picture and its download count: the picture's
+                // alt text is the name, the count would only be noise next to it.
+                String name = null;
+                Matcher alt = ALT.matcher(card.group(2));
+                if (alt.find()) name = clean(alt.group(1));
+                if (name == null || name.isEmpty()) name = clean(card.group(2));
                 if (hash == null || items.containsKey(hash)) continue;
                 String previewUrl = previews.get(hash);
                 String pageUrl = BASE + "/cape/" + hash;
@@ -226,10 +290,14 @@ public final class CapeSources {
     static final class SkinMcCapeProvider implements SkinProvider {
         static final String BASE = "https://skinmc.net";
         static final String LIST = BASE + "/capes/custom";
+        // The card's name may sit in a title attribute or in the link text, and the href may be
+        // absolute or root-relative: accept all four shapes, or the listing parses to nothing.
         private static final Pattern CARD = Pattern.compile(
-                "href=\\\"https?://skinmc\\.net/cape/(\\d+)\\\"[^>]*title=\\\"([^\\\"]+)\\\"");
+                "<a\\b([^>]*)href=\\\"(?:https?://skinmc\\.net)?/cape/(\\d+)\\\"([^>]*)>(.*?)</a>",
+                Pattern.DOTALL);
+        private static final Pattern TITLE = Pattern.compile("title=\\\"([^\\\"]+)\\\"");
         private static final Pattern FACE = Pattern.compile(
-                "https?://skinmc\\.net/api/v1/renders/capes/(\\d+)/face/(\\d+)");
+                "https?://skinmc\\.net/api/v1/renders/capes/(\\d+)/face(?:/\\d+)?");
         /** The raw texture, embedded in the cape page */
         private static final Pattern DATA_URI = Pattern.compile(
                 "data:image/(?:png|webp);base64,([A-Za-z0-9+/=]{256,})");
@@ -245,7 +313,7 @@ public final class CapeSources {
             String url = LIST + "?sort=" + sortKey(sort) + (page > 1 ? "&page=" + page : "");
             String html = readPage(url, new java.io.File(git.artdeell.nemesis.Tools.DIR_CACHE,
                     "capes/skinmc_" + sort + "_" + page + ".html"), "/cape/");
-            if (html == null) throw new IOException("skinmc.net did not answer");
+            if (html == null) throw failed("SkinMC");
             List<SkinItem> items = parse(html);
             if (query != null && !query.trim().isEmpty()) {
                 String needle = query.trim().toLowerCase();
@@ -278,9 +346,12 @@ public final class CapeSources {
             Map<String, SkinItem> items = new LinkedHashMap<>();
             Matcher card = CARD.matcher(html);
             while (card.find()) {
-                String id = card.group(1);
-                String name = clean(card.group(2));
+                String id = card.group(2);
                 if (id == null || items.containsKey(id)) continue;
+                String name = null;
+                Matcher title = TITLE.matcher(card.group(1) + card.group(3));
+                if (title.find()) name = clean(title.group(1));
+                if (name == null || name.isEmpty()) name = clean(card.group(4));
                 if (name == null || name.isEmpty()) name = "Cape #" + id;
                 items.put(id, new SkinItem(id, name, faces.get(id), BASE + "/cape/" + id, true,
                         SkinItem.SOURCE_SKINMC, new String[]{BASE + "/capes/" + id + "/download"}));
@@ -320,7 +391,7 @@ public final class CapeSources {
         public List<SkinItem> load(int page, String query, int sort) throws IOException {
             String html = readPage(LIST, new java.io.File(git.artdeell.nemesis.Tools.DIR_CACHE,
                     "capes/emilart.html"), "/thumbs/capes/");
-            if (html == null) throw new IOException("emil.art did not answer");
+            if (html == null) throw failed("Emil.art");
             List<SkinItem> items = parse(html);
             if (query != null && !query.trim().isEmpty()) {
                 String needle = query.trim().toLowerCase();

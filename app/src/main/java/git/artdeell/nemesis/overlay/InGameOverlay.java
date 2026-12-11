@@ -275,6 +275,9 @@ public final class InGameOverlay {
                 // nothing to remove
             }
             floatingWindow = false;
+            // A second attempt with the same window type usually fails the same way, so try the
+            // type that needs no token before spending another retry on the sub-window.
+            if (Settings.canDrawOverlays(activity) && addSystemOverlay(activity)) return;
             attemptAddFloatingWindow(activity);
         }, 900);
     }
@@ -359,6 +362,9 @@ public final class InGameOverlay {
             ViewGroup decor = (ViewGroup) activity.getWindow().getDecorView();
             decor.addView(root, new FrameLayout.LayoutParams(
                     FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+            // The game's surface view is a child of the same window; a later sibling draws above
+            // it, so make sure the overlay really is the last one.
+            root.bringToFront();
         } catch (Throwable t) {
             android.util.Log.w("NemesisOverlay", "Decor fallback failed too", t);
         }
@@ -367,17 +373,29 @@ public final class InGameOverlay {
     // ----------------------------------------------------------- grab-state gating
 
     private final PlatformGrabListener grabListener = grabbing -> {
-        if (grabbing) {
-            // Entered the world (or the game grabbed the pointer): the overlay belongs to the
-            // menu and title screens only. Close the panel if it was open.
+        if (grabbing && host.hasJavaHud()) {
+            // The Java game draws its own HUD over the screen: there the overlay belongs to the
+            // menu and title screens, so an open panel closes when the world starts.
             if (isOpen) closePanel();
         }
         updateFabVisibility();
     };
 
+    /**
+     * Whether the game wants the button out of the way right now.
+     *
+     * <p>The Rust edition captures the pointer for as long as the player looks around, which is
+     * most of a session, and it has no Java HUD to reach a menu through — hiding the button
+     * there made the overlay unreachable for exactly the time it is needed. So the grab state
+     * only hides it for the edition that has its own in-game chrome.
+     */
+    private boolean hideButtonForGame() {
+        return host.hasJavaHud() && Platform.isGrabbing();
+    }
+
     private void updateFabVisibility() {
         if (fab == null) return;
-        boolean hidden = sessionFabHidden || Platform.isGrabbing();
+        boolean hidden = sessionFabHidden || hideButtonForGame();
         fab.setVisibility(hidden ? View.GONE : View.VISIBLE);
     }
 
@@ -699,7 +717,7 @@ public final class InGameOverlay {
     }
 
     private void openPanel() {
-        if (sessionFabHidden || Platform.isGrabbing()) return;
+        if (sessionFabHidden || hideButtonForGame()) return;
         // Bound the panel to the decor height so it never overflows landscape screens; the
         // content scrolls inside the ScrollView. There is no maxHeight API for ScrollView, so the
         // panel measures itself against the cap and the exact height is pinned on the LayoutParams.
