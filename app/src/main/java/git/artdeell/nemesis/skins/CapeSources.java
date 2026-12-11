@@ -108,6 +108,13 @@ public final class CapeSources {
             List<SkinItem> merged = new ArrayList<>();
             int max = 0;
             for (List<SkinItem> list : lists) max = Math.max(max, list.size());
+            if (max == 0 && page == 1 && (query == null || query.trim().isEmpty())) {
+                // The pages were read but held nothing we could parse: an empty grid would look
+                // exactly like a library that has no capes, so say what happened instead.
+                throw new IOException(failures.isEmpty()
+                        ? "the libraries answered, but no cape could be read from their pages"
+                        : TextUtils.join(", ", failures));
+            }
             for (int i = 0; i < max; i++) {
                 for (List<SkinItem> list : lists) {
                     if (i < list.size()) merged.add(list.get(i));
