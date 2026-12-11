@@ -105,6 +105,13 @@ public final class InGameOverlay {
     private int recFps = 60;
     private boolean captureWith = true;
 
+    /**
+     * Whether this edition has its own in-game chrome, in which case the button steps aside while
+     * the game holds the mouse. Decided once in {@link #attach()}: the grab listener is created
+     * as a field initializer, before the constructor has handed over the host.
+     */
+    private boolean hideWhileGrabbing;
+
     private final Runnable recordingPoller = new Runnable() {
         @Override public void run() {
             if (!isAttached) return;
@@ -121,6 +128,7 @@ public final class InGameOverlay {
 
     public void attach() {
         if (isAttached) return;
+        hideWhileGrabbing = host.hasJavaHud();
         // Marked at once: the window attempt below may be retried from a posted message, and a
         // retry that sees this still false believes the overlay was detached and quietly gives up.
         isAttached = true;
@@ -390,7 +398,7 @@ public final class InGameOverlay {
      * only hides it for the edition that has its own in-game chrome.
      */
     private boolean hideButtonForGame() {
-        return host.hasJavaHud() && Platform.isGrabbing();
+        return hideWhileGrabbing && Platform.isGrabbing();
     }
 
     private void updateFabVisibility() {
