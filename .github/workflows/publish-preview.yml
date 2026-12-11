@@ -30,7 +30,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           RUN_ID: ${{ inputs.run_id }}
-          SHA: ${{ github.sha }}
+          SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
           set -eu
           if [ -n "${RUN_ID}" ]; then echo "run_id=$RUN_ID" >> "$GITHUB_OUTPUT"; exit 0; fi
@@ -65,15 +65,16 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           RUN_ID: ${{ steps.find.outputs.run_id }}
+          TARGET_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
           set -eu
           test -f apks/app-debug-full-universal.apk || { echo "no universal apk"; exit 1; }
           gh release delete preview --yes --cleanup-tag || true
           gh release create preview \
-            --target "$GITHUB_SHA" \
+            --target "$TARGET_SHA" \
             --title "Nemesis Launcher preview" \
             --notes "Preview build of branch ${GITHUB_REF_NAME}.
-          Commit: $GITHUB_SHA
+          Commit: $TARGET_SHA
           Build run: https://github.com/${GITHUB_REPOSITORY}/actions/runs/$RUN_ID
 
           Install app-debug-full-universal.apk on phones and tablets; use the arm64-v8a or armeabi-v7a file for a smaller download." \
