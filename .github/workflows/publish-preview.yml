@@ -44,7 +44,7 @@ jobs:
           gh release create preview \
             --target "$GITHUB_SHA" \
             --title "Nemesis Launcher preview" \
-            --notes "Preview build of branch \`$GITHUB_REF_NAME\`.
+            --notes "Preview build of branch ${GITHUB_REF_NAME}.
           Commit: $GITHUB_SHA
           Build run: https://github.com/${GITHUB_REPOSITORY}/actions/runs/$RUN_ID
 
