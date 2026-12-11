@@ -1,0 +1,52 @@
+name: Publish preview APK
+
+# Republishes the APKs of a finished "Android CI" run as a GitHub release, so
+# the download link works without signing in (Actions artifacts need a login).
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: 'Android CI run id to take the APKs from'
+        type: string
+        required: true
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Download APKs from the build run
+        uses: actions/download-artifact@v4
+        with:
+          run-id: ${{ inputs.run_id }}
+          github-token: ${{ github.token }}
+          pattern: app-debug-full-*
+          merge-multiple: true
+          path: apks
+
+      - name: Check what we got
+        run: |
+          ls -lh apks
+          mv apks/app-debug-full.apk apks/app-debug-full-universal.apk
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ inputs.run_id }}
+        run: |
+          set -e
+          test -f apks/app-debug-full.apk || { echo "no universal apk"; exit 1; }
+          gh release delete preview --yes --cleanup-tag || true
+          gh release create preview \
+            --target "$GITHUB_SHA" \
+            --title "Nemesis Launcher preview" \
+            --notes "Preview build of branch \`$GITHUB_REF_NAME\`.
+          Commit: $GITHUB_SHA
+          Build run: https://github.com/${GITHUB_REPOSITORY}/actions/runs/$RUN_ID
+
+          Install \`app-debug-full-universal.apk\` on phones and tablets; use the arm64-v8a or armeabi-v7a file for a smaller download." \
+            apks/*.apk
