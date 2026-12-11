@@ -381,7 +381,7 @@ public final class InGameOverlay {
     // ----------------------------------------------------------- grab-state gating
 
     private final PlatformGrabListener grabListener = grabbing -> {
-        if (grabbing && host.hasJavaHud()) {
+        if (grabbing && hideWhileGrabbing) {
             // The Java game draws its own HUD over the screen: there the overlay belongs to the
             // menu and title screens, so an open panel closes when the world starts.
             if (isOpen) closePanel();
