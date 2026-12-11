@@ -1,6 +1,9 @@
 package git.artdeell.nemesis.fragments;
 
 import android.content.BroadcastReceiver;
+
+import java.io.File;
+import java.io.IOException;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
@@ -73,6 +76,9 @@ public class MainMenuFragment extends Fragment {
                             .matcher(git.artdeell.nemesis.BuildConfig.VERSION_NAME);
             buildTag.setText(matcher.find() ? matcher.group(1)
                     : git.artdeell.nemesis.BuildConfig.VERSION_NAME);
+            // The tag is the way into a report of what the device is actually doing: two rounds
+            // of "nothing changed" were guesswork because none of this was visible.
+            buildTag.setOnClickListener(v -> showDiagnostics());
         }
         mName = view.findViewById(R.id.hero_instance_name);
         mMeta = view.findViewById(R.id.hero_instance_meta);
@@ -372,4 +378,42 @@ public class MainMenuFragment extends Fragment {
         ExtraCore.setValue(ExtraConstants.REFRESH_ACCOUNT_SPINNER, true);
         refreshMode();
     }
+    /** What this device is really running, for a report that can be acted on. */
+    private void showDiagnostics() {
+        StringBuilder report = new StringBuilder();
+        report.append("Build: ").append(git.artdeell.nemesis.BuildConfig.VERSION_NAME).append("\n\n");
+
+        File ota = git.artdeell.nemesis.rust.RustClientManager.findOtaSunriseLib(requireContext());
+        report.append("Rust engine: ")
+                .append(ota != null ? "OTA update " + ota.getName() : "built into this APK")
+                .append("\n");
+        report.append("Game folder: ")
+                .append(git.artdeell.nemesis.rust.RustClientManager.getActiveGameDir(requireContext()))
+                .append("\n\n");
+
+        report.append("Overlay permission: ")
+                .append(android.provider.Settings.canDrawOverlays(requireContext())
+                        ? "granted" : "not granted").append("\n");
+        File status = new File(requireContext().getFilesDir(), "overlay-status.txt");
+        report.append("Overlay window: ");
+        try {
+            report.append(status.isFile()
+                    ? org.apache.commons.io.FileUtils.readFileToString(status,
+                            java.nio.charset.StandardCharsets.UTF_8).trim()
+                    : "no game session recorded yet");
+        } catch (IOException e) {
+            report.append("unreadable: ").append(e.getMessage());
+        }
+        report.append("\n\n");
+
+        report.append("Cape file:\n");
+        report.append(git.artdeell.nemesis.skins.SkinApplier.capeReport(requireContext()));
+
+        new android.app.AlertDialog.Builder(requireContext())
+                .setTitle("Nemesis diagnostics")
+                .setMessage(report.toString().trim())
+                .setPositiveButton(android.R.string.ok, null)
+                .show();
+    }
+
 }

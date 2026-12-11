@@ -283,6 +283,7 @@ public final class InGameOverlay {
         floatingWindow = true;
         attachRetries = 0;
         debugToast("Nemesis overlay: sub-window");
+        recordAttach("sub-window");
         // addView() returning is no proof the panel is on screen: a token the system accepts but
         // never attaches leaves an invisible panel, and the NativeActivity keeps drawing over the
         // decor, which is exactly "the FAB is gone". Check after a few frames and re-add if so.
@@ -341,6 +342,7 @@ public final class InGameOverlay {
             windowManager.addView(root, lp);
             floatingWindow = true;
             debugToast("Nemesis overlay: system window");
+            recordAttach("system window");
             return true;
         } catch (Throwable t) {
             android.util.Log.w("NemesisOverlay", "System overlay window failed", t);
@@ -389,6 +391,7 @@ public final class InGameOverlay {
             // it, so make sure the overlay really is the last one.
             root.bringToFront();
             debugToast("Nemesis overlay: standard layer");
+            recordAttach("standard layer (the game draws over it)");
         } catch (Throwable t) {
             android.util.Log.w("NemesisOverlay", "Decor fallback failed too", t);
         }
@@ -1062,6 +1065,24 @@ public final class InGameOverlay {
         long minutes = totalSeconds / 60;
         long seconds = totalSeconds % 60;
         return String.format(Locale.ROOT, "%02d:%02d", minutes, seconds);
+    }
+
+    /**
+     * The overlay lives in the game's process; the launcher can only learn what happened there
+     * through a file both processes can read.
+     */
+    private static final String STATUS_FILE = "overlay-status.txt";
+
+    private void recordAttach(String outcome) {
+        try {
+            File file = new File(host.activity().getFilesDir(), STATUS_FILE);
+            try (java.io.FileOutputStream out = new java.io.FileOutputStream(file)) {
+                out.write((System.currentTimeMillis() + " " + outcome)
+                        .getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            }
+        } catch (Throwable ignored) {
+            // A diagnostic that cannot be written must not break the overlay.
+        }
     }
 
     /** A build-check line for the test builds: which window the overlay ended up in. */

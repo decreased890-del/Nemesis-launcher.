@@ -365,6 +365,32 @@ public class SkinApplier {
      * follows the shared folder, so a device that fell back to private storage (or the other way
      * round between launches) would otherwise get a cape written where the game never looks.</p>
      */
+    /**
+     * What the launcher knows about the cape the Rust edition should be wearing: where the file
+     * was written, whether it is there, and at what size. The engine reads a cape only at 64x32,
+     * so the size is the difference between a cape that shows and one that is silently refused.
+     */
+    public static String capeReport(Context context) {
+        StringBuilder report = new StringBuilder();
+        for (File dir : rustPlayerDirs(context)) {
+            File cape = new File(dir, RUST_CAPE_FILE);
+            report.append(cape.getPath());
+            if (!cape.isFile()) {
+                report.append("  - missing");
+            } else {
+                report.append("  - ").append(cape.length()).append(" bytes");
+                BitmapFactory.Options bounds = new BitmapFactory.Options();
+                bounds.inJustDecodeBounds = true;
+                BitmapFactory.decodeFile(cape.getAbsolutePath(), bounds);
+                if (bounds.outWidth > 0) {
+                    report.append(", ").append(bounds.outWidth).append("x").append(bounds.outHeight);
+                }
+            }
+            report.append('\n');
+        }
+        return report.toString();
+    }
+
     static List<File> rustPlayerDirs(Context context) {
         List<File> dirs = new ArrayList<>();
         File files = context.getFilesDir();
