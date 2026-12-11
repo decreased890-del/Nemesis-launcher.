@@ -64,6 +64,16 @@ public class MainMenuFragment extends Fragment {
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
 
+        // Which build this is: a tester cannot tell an old apk from a new one otherwise, and a
+        // report against the old build reads as "nothing changed".
+        TextView buildTag = view.findViewById(R.id.home_build_tag);
+        if (buildTag != null) {
+            java.util.regex.Matcher matcher =
+                    java.util.regex.Pattern.compile("-([0-9a-fA-F]{7,40})-")
+                            .matcher(git.artdeell.nemesis.BuildConfig.VERSION_NAME);
+            buildTag.setText(matcher.find() ? matcher.group(1)
+                    : git.artdeell.nemesis.BuildConfig.VERSION_NAME);
+        }
         mName = view.findViewById(R.id.hero_instance_name);
         mMeta = view.findViewById(R.id.hero_instance_meta);
         mChipLoader = view.findViewById(R.id.home_chip_loader);
