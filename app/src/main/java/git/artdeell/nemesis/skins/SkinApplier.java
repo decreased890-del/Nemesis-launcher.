@@ -316,10 +316,44 @@ public class SkinApplier {
     }
 
     private static void syncCapeBytesToRust(Context context, byte[] png) throws IOException {
+        byte[] normalized = normalizeCapeForRust(png);
         for (File dir : rustPlayerDirs(context)) {
-            writeCapeFile(dir, png);
+            writeCapeFile(dir, normalized);
         }
         ensureCapeModelPart(context);
+    }
+
+    /**
+     * The Rust engine reads a cape only at 64x32 (or the older 22x17): its {@code read_cape}
+     * rejects every other size with "A cape is 64x32 (or the older 22x17) pixels". The cape
+     * libraries hand out HD sheets — a 128x64 or larger frame is normal there — and such a file
+     * was written as it came, so the engine refused it and no cape appeared in game. The file
+     * for the engine is therefore always scaled to 64x32; the Java edition keeps the original
+     * through CustomSkinLoader, which has no such limit.
+     */
+    private static byte[] normalizeCapeForRust(byte[] png) {
+        if (png == null) return null;
+        Bitmap bitmap = BitmapFactory.decodeByteArray(png, 0, png.length);
+        if (bitmap == null) return png;
+        try {
+            int width = bitmap.getWidth();
+            int height = bitmap.getHeight();
+            if ((width == 64 && height == 32) || (width == 22 && height == 17)) return png;
+            Bitmap scaled = Bitmap.createScaledBitmap(bitmap, 64, 32, true);
+            if (scaled == null) return png;
+            try {
+                ByteArrayOutputStream out = new ByteArrayOutputStream();
+                if (!scaled.compress(Bitmap.CompressFormat.PNG, 100, out)) return png;
+                return out.toByteArray();
+            } finally {
+                if (scaled != bitmap) scaled.recycle();
+            }
+        } catch (RuntimeException e) {
+            android.util.Log.w("SkinApplier", "Could not scale the cape for the Rust engine", e);
+            return png;
+        } finally {
+            bitmap.recycle();
+        }
     }
 
     /**

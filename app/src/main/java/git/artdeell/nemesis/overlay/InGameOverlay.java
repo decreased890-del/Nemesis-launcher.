@@ -282,6 +282,7 @@ public final class InGameOverlay {
         }
         floatingWindow = true;
         attachRetries = 0;
+        debugToast("Nemesis overlay: sub-window");
         // addView() returning is no proof the panel is on screen: a token the system accepts but
         // never attaches leaves an invisible panel, and the NativeActivity keeps drawing over the
         // decor, which is exactly "the FAB is gone". Check after a few frames and re-add if so.
@@ -339,6 +340,7 @@ public final class InGameOverlay {
         try {
             windowManager.addView(root, lp);
             floatingWindow = true;
+            debugToast("Nemesis overlay: system window");
             return true;
         } catch (Throwable t) {
             android.util.Log.w("NemesisOverlay", "System overlay window failed", t);
@@ -386,6 +388,7 @@ public final class InGameOverlay {
             // The game's surface view is a child of the same window; a later sibling draws above
             // it, so make sure the overlay really is the last one.
             root.bringToFront();
+            debugToast("Nemesis overlay: standard layer");
         } catch (Throwable t) {
             android.util.Log.w("NemesisOverlay", "Decor fallback failed too", t);
         }
@@ -1059,6 +1062,12 @@ public final class InGameOverlay {
         long minutes = totalSeconds / 60;
         long seconds = totalSeconds % 60;
         return String.format(Locale.ROOT, "%02d:%02d", minutes, seconds);
+    }
+
+    /** A build-check line for the test builds: which window the overlay ended up in. */
+    private void debugToast(String message) {
+        if (!git.artdeell.nemesis.BuildConfig.DEBUG) return;
+        toast(message);
     }
 
     private void toast(String message) {
