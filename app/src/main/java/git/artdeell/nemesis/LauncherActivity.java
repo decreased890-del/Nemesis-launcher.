@@ -250,6 +250,15 @@ public class LauncherActivity extends BaseActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_nemesis_ui);
+        if (BuildConfig.DEBUG) {
+            // Which build is on the device. A tester who installs a stale apk sees every fix as
+            // "nothing changed"; this line makes the running build unmistakable.
+            String build = BuildConfig.VERSION_NAME;
+            java.util.regex.Matcher matcher =
+                    java.util.regex.Pattern.compile("-([0-9a-fA-F]{7,40})-").matcher(build);
+            Toast.makeText(this, "Nemesis " + (matcher.find() ? matcher.group(1) : build),
+                    Toast.LENGTH_LONG).show();
+        }
         MoJsonDownloader.prepareSubstitutionMap(getAssets());
 
         try {

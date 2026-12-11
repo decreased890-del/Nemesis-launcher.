@@ -136,6 +136,11 @@ public final class InGameOverlay {
 
         root = (FrameLayout) LayoutInflater.from(activity)
                 .inflate(R.layout.view_in_game_overlay, null, false);
+        if (host.useFloatingWindow() && !Settings.canDrawOverlays(activity)) {
+            // Without the permission the overlay depends on a sub-window that some devices accept
+            // and never show. Ask once, up front, so the reliable window type is available.
+            showPermissionDialog(activity);
+        }
         if (host.useFloatingWindow()) {
             // NativeActivity: the game keeps drawing over its window's surface, so any view added
             // to the decor hierarchy is erased by the next frame. When the user has already
@@ -341,7 +346,8 @@ public final class InGameOverlay {
         }
     }
 
-    private boolean permissionAsked;
+    /** One ask per process: the dialog must not come back on every launch of the game. */
+    private static boolean permissionAsked;
 
     private void showPermissionDialog(@NonNull Activity activity) {
         if (permissionAsked) return;
