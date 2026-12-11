@@ -6,23 +6,51 @@ on:
   workflow_dispatch:
     inputs:
       run_id:
-        description: 'Android CI run id to take the APKs from'
+        description: 'Android CI run id to take the APKs from (empty = newest for this commit)'
         type: string
-        required: true
+        required: false
+  pull_request:
+    types: [opened, synchronize, reopened]
 
 permissions:
   contents: write
   actions: read
 
+concurrency:
+  group: publish-preview-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   publish:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
+      - name: Find the build run for this commit
+        id: find
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ inputs.run_id }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -eu
+          if [ -n "${RUN_ID}" ]; then echo "run_id=$RUN_ID" >> "$GITHUB_OUTPUT"; exit 0; fi
+          # The build for this commit may still be running: wait for it, so the
+          # release never points at an older commit than the one being previewed.
+          for i in $(seq 1 60); do
+            id=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs?head_sha=$SHA&per_page=20" \
+              --jq '[.workflow_runs[] | select(.name=="Android CI" and .conclusion=="success")] | sort_by(.run_number) | last | .id')
+            if [ -n "$id" ] && [ "$id" != "null" ]; then break; fi
+            sleep 30
+          done
+          if [ -z "${id:-}" ] || [ "$id" = "null" ]; then
+            echo "no successful Android CI run for $SHA yet"; exit 1
+          fi
+          echo "run_id=$id" >> "$GITHUB_OUTPUT"
+
       - name: Download APKs from the build run
         uses: actions/download-artifact@v4
         with:
-          run-id: ${{ inputs.run_id }}
+          run-id: ${{ steps.find.outputs.run_id }}
           github-token: ${{ github.token }}
           pattern: app-debug-full-*
           merge-multiple: true
@@ -36,10 +64,10 @@ jobs:
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
-          RUN_ID: ${{ inputs.run_id }}
+          RUN_ID: ${{ steps.find.outputs.run_id }}
         run: |
-          set -e
-          test -f apks/app-debug-full.apk || { echo "no universal apk"; exit 1; }
+          set -eu
+          test -f apks/app-debug-full-universal.apk || { echo "no universal apk"; exit 1; }
           gh release delete preview --yes --cleanup-tag || true
           gh release create preview \
             --target "$GITHUB_SHA" \
@@ -48,5 +76,5 @@ jobs:
           Commit: $GITHUB_SHA
           Build run: https://github.com/${GITHUB_REPOSITORY}/actions/runs/$RUN_ID
 
-          Install \`app-debug-full-universal.apk\` on phones and tablets; use the arm64-v8a or armeabi-v7a file for a smaller download." \
+          Install app-debug-full-universal.apk on phones and tablets; use the arm64-v8a or armeabi-v7a file for a smaller download." \
             apks/*.apk
