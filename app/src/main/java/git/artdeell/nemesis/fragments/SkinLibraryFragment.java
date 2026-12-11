@@ -331,6 +331,17 @@ public class SkinLibraryFragment extends Fragment {
                         mLoading = false;
                         mProgress.setVisibility(View.GONE);
                         mLastPage = true;
+                        // A first page with nothing in it must not leave a bare grid: either the
+                        // reason the sources gave, or a plain "nothing found".
+                        if (mItems.isEmpty()) {
+                            if (mLoadError != null) {
+                                showLoadError(mTab == TAB_CAPES
+                                        ? R.string.capes_error : R.string.skins_error);
+                            } else {
+                                showStatus(mTab == TAB_CAPES
+                                        ? R.string.capes_no_result : R.string.skins_no_result, false);
+                            }
+                        }
                     });
                     return;
                 }

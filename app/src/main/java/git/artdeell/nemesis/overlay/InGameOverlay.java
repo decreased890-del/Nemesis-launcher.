@@ -138,14 +138,21 @@ public final class InGameOverlay {
                 .inflate(R.layout.view_in_game_overlay, null, false);
         if (host.useFloatingWindow()) {
             // NativeActivity: the game keeps drawing over its window's surface, so any view added
-            // to the decor hierarchy is erased by the next frame. Install the overlay as its own
-            // sub-panel window (same layer family as dialogs) that passes unconsumed touches
-            // through to the game (FLAG_NOT_TOUCH_MODAL) and never takes keyboard focus.
-            try {
-                addFloatingWindow(activity);
-            } catch (Throwable t) {
-                android.util.Log.w("NemesisOverlay", "Floating overlay failed; falling back to the decor view", t);
-                giveUpFloating(activity, t);
+            // to the decor hierarchy is erased by the next frame. When the user has already
+            // allowed drawing over other apps, the system overlay window is the one type that is
+            // guaranteed to sit above the game on every device, so it is preferred; otherwise the
+            // overlay goes into a sub-panel window (same layer family as dialogs) that passes
+            // unconsumed touches through to the game and never takes keyboard focus.
+            if (Settings.canDrawOverlays(activity) && addSystemOverlay(activity)) {
+                android.util.Log.i("NemesisOverlay", "Overlay attached as a system overlay window");
+            } else {
+                try {
+                    addFloatingWindow(activity);
+                } catch (Throwable t) {
+                    android.util.Log.w("NemesisOverlay",
+                            "Floating overlay failed; falling back to the decor view", t);
+                    giveUpFloating(activity, t);
+                }
             }
         } else {
             ViewGroup decor = (ViewGroup) activity.getWindow().getDecorView();
