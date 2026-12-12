@@ -302,6 +302,13 @@ public class StarlingActivity extends NativeActivity {
         try {
             overlay = new InGameOverlay(new RustOverlayHost(this));
             overlay.attach();
+            // The window is held back until the game says it drew (see the pre-draw listener
+            // above), and the overlay lives inside that window: without this the button would
+            // only appear once the ten second fallback let the window draw. The game's own
+            // surface covers whatever the window shows meanwhile.
+            if (!drawn) {
+                decor.postDelayed(() -> { if (!drawn) showFirstFrame(); }, 400L);
+            }
         } catch (Throwable e) {
             android.util.Log.w("starling", "Failed to attach the in-game overlay", e);
             try {

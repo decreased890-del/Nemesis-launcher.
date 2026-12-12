@@ -102,8 +102,18 @@ public final class RustOverlayHost implements InGameOverlayHost {
         return new Intent(activity, CustomControlsActivity.class);
     }
 
+    /**
+     * The overlay belongs in the activity's own window.
+     *
+     * <p>The game draws into a SurfaceView, and a SurfaceView is composited behind the window it
+     * sits in: everything the window draws on top of it stays visible. That makes the decor view
+     * the one place that is guaranteed to be above the game and needs no permission. The
+     * sub-window this used to ask for is a different matter — Android accepts
+     * {@code WindowManager.addView} for it and then, on some devices, never puts it on screen,
+     * which is how the overlay could be missing with no error anywhere.</p>
+     */
     @Override public boolean useFloatingWindow() {
-        return true;
+        return false;
     }
 
     /** Depth-first search for the surface/texture view the game renders into. */
