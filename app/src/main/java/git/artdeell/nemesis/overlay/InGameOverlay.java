@@ -151,6 +151,9 @@ public final class InGameOverlay {
             showPermissionDialog(activity);
         }
         if (host.useFloatingWindow()) {
+            // Decided here, not when the window finally appears: the attempt below may be posted
+            // to a later frame, and the button must not be given a drag listener meanwhile.
+            windowOverlay = true;
             // NativeActivity: the game keeps drawing over its window's surface, so any view added
             // to the decor hierarchy is erased by the next frame. When the user has already
             // allowed drawing over other apps, the system overlay window is the one type that is
@@ -416,6 +419,7 @@ public final class InGameOverlay {
     /** Last resort: the decor view. A NativeActivity overdraws it, so this is only a fallback. */
     private void fallbackToDecor(@NonNull Activity activity) {
         if (root == null || root.getParent() != null) return;
+        windowOverlay = false;
         try {
             ViewGroup decor = (ViewGroup) activity.getWindow().getDecorView();
             decor.addView(root, new FrameLayout.LayoutParams(
