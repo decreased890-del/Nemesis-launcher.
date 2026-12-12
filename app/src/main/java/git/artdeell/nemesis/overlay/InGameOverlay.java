@@ -143,8 +143,12 @@ public final class InGameOverlay {
         isAttached = true;
         Activity activity = host.activity();
 
-        root = (FrameLayout) LayoutInflater.from(activity)
-                .inflate(R.layout.view_in_game_overlay, null, false);
+        // Two editions, two ways in. The Rust edition gets the Minecraft EXTRA OPTIONS button;
+        // the Java edition keeps the floating button it has always had, untouched.
+        root = (FrameLayout) LayoutInflater.from(activity).inflate(
+                host.useFloatingWindow() ? R.layout.view_in_game_overlay_rust
+                        : R.layout.view_in_game_overlay,
+                null, false);
         if (host.useFloatingWindow() && !Settings.canDrawOverlays(activity)) {
             // Without the permission the overlay depends on a sub-window that some devices accept
             // and never show. Ask once, up front, so the reliable window type is available.

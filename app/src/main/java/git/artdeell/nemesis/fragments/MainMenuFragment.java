@@ -409,11 +409,18 @@ public class MainMenuFragment extends Fragment {
      * session got as far as asking — and offers the one permission that makes it reliable.
      */
     private void refreshOverlayStatus() {
+        // The Java edition's overlay has never needed any of this: it lives in the game's own
+        // window and works. Only the Rust edition asks for a window of its own, so only it asks
+        // for the permission and reports what happened.
+        boolean rust = isRustMode();
         if (mOverlayPermission != null) {
-            mOverlayPermission.setVisibility(android.provider.Settings.canDrawOverlays(requireContext())
-                    ? View.GONE : View.VISIBLE);
+            mOverlayPermission.setVisibility(rust
+                    && !android.provider.Settings.canDrawOverlays(requireContext())
+                    ? View.VISIBLE : View.GONE);
         }
         if (mOverlayStatus == null) return;
+        mOverlayStatus.setVisibility(rust ? View.VISIBLE : View.GONE);
+        if (!rust) return;
         String outcome = git.artdeell.nemesis.overlay.OverlayStatus.last(requireContext());
         mOverlayStatus.setText(getString(R.string.home_overlay_status,
                 outcome != null ? outcome : "no game session yet"));
