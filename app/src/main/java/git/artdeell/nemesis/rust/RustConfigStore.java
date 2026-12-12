@@ -21,7 +21,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
-import git.artdeell.nemesis.utils.FileUtils;
 
 /**
  * Reads and writes Starling/Rust's native configuration files ({@code android-launcher.json},
@@ -328,40 +327,6 @@ public final class RustConfigStore {
         writeLauncherJson(o -> o.put("keypad_controls", v));
     }
 
-    public boolean isWavyCapesEnabled() {
-        return readLauncherJson().optBoolean("wavy_capes", true);
-    }
-
-    public void setWavyCapesEnabled(boolean v) {
-        writeLauncherJson(o -> o.put("wavy_capes", v));
-        syncWavyCapesFlag(mContext, v);
-    }
-
-    public static void syncWavyCapesFlag(Context context, boolean enabled) {
-        byte[] val = (enabled ? "true" : "false").getBytes(StandardCharsets.UTF_8);
-        try {
-            File priv = context.getFilesDir();
-            FileUtils.ensureDirectory(priv);
-            writeBytesAtomic(new File(priv, "nemesis-wavy-capes.txt"), val);
-            File starling = new File(priv, "starling");
-            if (starling.exists() || starling.mkdirs()) {
-                writeBytesAtomic(new File(starling, "nemesis-wavy-capes.txt"), val);
-            }
-            File shared = RustClientManager.sharedRustFolder(context);
-            if (shared != null && (shared.exists() || shared.mkdirs())) {
-                writeBytesAtomic(new File(shared, "nemesis-wavy-capes.txt"), val);
-            }
-        } catch (Throwable ignored) {}
-    }
-
-    private static void writeBytesAtomic(File target, byte[] data) throws IOException {
-        File tmp = new File(target.getParentFile(), target.getName() + ".part");
-        try (FileOutputStream fos = new FileOutputStream(tmp)) {
-            fos.write(data);
-        }
-        //noinspection ResultOfMethodCallIgnored
-        tmp.renameTo(target);
-    }
 
     // ---- options.txt & nemesis-graphics.txt ----
 

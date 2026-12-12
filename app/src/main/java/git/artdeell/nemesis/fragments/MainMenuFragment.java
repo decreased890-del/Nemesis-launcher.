@@ -453,9 +453,6 @@ public class MainMenuFragment extends Fragment {
         }
         report.append("\n\n");
 
-        report.append("Cape file:\n");
-        report.append(git.artdeell.nemesis.skins.SkinApplier.capeReport(requireContext()));
-
         new android.app.AlertDialog.Builder(requireContext())
                 .setTitle("Nemesis diagnostics")
                 .setMessage(report.toString().trim())

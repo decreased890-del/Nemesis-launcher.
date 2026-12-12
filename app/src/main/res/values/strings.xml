@@ -62,7 +62,6 @@
     <string name="backgrounds_current">Current background</string>
     <string name="backgrounds_reset_toast">Default background restored</string>
     <string name="backgrounds_meta">%1$s · %2$s</string>
-    <string name="capes_animated_frames">Animated · %1$d frames</string>
     <string name="launcher_wordmark" translatable="false">NEMESIS</string>
     <string name="launcher_wordmark_sub" translatable="false">LAUNCHER</string>
     <string name="home_hero_tag">SINGLEPLAYER</string>
@@ -238,16 +237,14 @@
     <string name="ui_search_shaders">Search shaders...</string>
     <string name="ui_search_worlds">Search worlds...</string>
     <string name="ui_tab_skins">Skins</string>
-    <string name="ui_tab_capes">Capes</string>
     <string name="ui_search_skins">Search skins...</string>
     <string name="skins_sort_default">Default</string>
     <string name="skins_sort_latest">Latest</string>
     <string name="skins_sort_popular">Most used</string>
-    <string name="capes_category_animated">Animated</string>
-    <string name="capes_category_hd">HD</string>
     <string name="skins_import">Import</string>
     <string name="skins_imported">Imported</string>
     <string name="skins_unnamed">Skin</string>
+    <string name="skins_selected">Selected skin</string>
     <string name="skins_apply">Apply</string>
     <string name="skins_model_classic">Classic</string>
     <string name="skins_model_slim">Slim</string>
@@ -260,15 +257,10 @@
     <string name="skins_no_account">Add an account first</string>
     <string name="skins_applied_toast">Skin applied to %1$s</string>
     <string name="skins_applied_local_toast">Skin saved for %1$s and synced to launcher.</string>
-    <string name="capes_applied_local_toast">Cape equipped for %1$s! Ready in Rust &amp; Java (CustomSkinLoader).</string>
-    <string name="skins_wavy_cape">Wavy Cape Physics</string>
     <string name="skins_elyby_unsupported">Ely.by does not allow changing skins from the launcher. Opening ely.by...</string>
-    <string name="capes_elyby_unsupported">Ely.by does not allow changing capes from the launcher. Opening ely.by...</string>
-    <string name="capes_microsoft_unsupported">Minecraft does not allow custom capes on Microsoft accounts</string>
     <string name="skins_texture_failed">Could not download the skin file</string>
     <string name="skins_upload_failed">Failed to apply the skin</string>
     <string name="skins_invalid_file">That file is not a Minecraft skin (64x64 or 64x32 PNG)</string>
-    <string name="capes_invalid_file">That file is not a Minecraft cape (64x32 PNG)</string>
     <string name="ui_mod_detail_by">by %1$s</string>
     <string name="ui_mod_detail_explore">Explore %1$s:</string>
     <string name="ui_mod_detail_mc_version">MC %1$s</string>
@@ -1260,23 +1252,10 @@
     <string name="ely_error_generic">Failed to authenticate with Ely.by.</string>
     <string name="vml_hs_err_pointer">The JVM wrote a crash report: %1$s\nAttach it when reporting the problem.</string>
     <string name="search_content_shaders_ingame">Shader packs are browsed in-game for now: Options &gt; Shaders &gt; Shader Packs.</string>
-    <string name="capes_apply">Apply cape</string>
-    <string name="capes_selected">Selected cape</string>
-    <string name="capes_source_all">All</string>
-    <string name="capes_source_klauncher">KLauncher</string>
-    <string name="capes_source_namemc">NameMC</string>
-    <string name="capes_source_skinmc">SkinMC</string>
-    <string name="capes_source_emilart">Emil.art</string>
-    <string name="capes_source_line">%1$s · %2$s</string>
-    <string name="capes_kind_single">single frame</string>
-    <string name="capes_select_hint">Select a cape to preview it</string>
-    <string name="capes_no_result">No capes found</string>
     <!-- The way into the in-game menu: a Minecraft button on the title and menu screens. -->
     <string name="overlay_extra_options">EXTRA OPTIONS</string>
     <string name="home_overlay_permission">Allow EXTRA OPTIONS over the game</string>
     <string name="home_overlay_status">Overlay: %1$s</string>
-    <string name="capes_error">Failed to load the cape library</string>
-    <string name="capes_applying_to">Applying cape to %1$s</string>
     <string name="rust_settings_profile_card">Profile &amp; Interface</string>
     <string name="rust_settings_engine_card">Engine &amp; Storage</string>
     <string name="rust_settings_active_profile">Active Rust Profile</string>
