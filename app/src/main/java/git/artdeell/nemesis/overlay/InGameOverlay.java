@@ -104,6 +104,9 @@ public final class InGameOverlay {
     /** Asked to close the menu; the activity that is only the menu finishes then. */
     private Runnable closeListener;
 
+    /** True when this overlay is a screen of its own: no floating button, the panel is the menu. */
+    private boolean menuOnly;
+
     /**
      * True while the overlay is a window of its own, sized to what it shows. Such a window is
      * touchable only where it is: the rest of the screen belongs to the game, so the overlay is
@@ -149,7 +152,7 @@ public final class InGameOverlay {
         // Two editions, two ways in. The Rust edition gets the Minecraft EXTRA OPTIONS button;
         // the Java edition keeps the floating button it has always had, untouched.
         root = (FrameLayout) LayoutInflater.from(activity).inflate(
-                host.useFloatingWindow() ? R.layout.view_in_game_overlay_rust
+                host.useRustLayout() ? R.layout.view_in_game_overlay_rust
                         : R.layout.view_in_game_overlay,
                 null, false);
         if (host.useFloatingWindow() && !Settings.canDrawOverlays(activity)) {
@@ -476,7 +479,7 @@ public final class InGameOverlay {
 
     private void updateFabVisibility() {
         if (fab == null) return;
-        boolean hidden = sessionFabHidden || hideButtonForGame();
+        boolean hidden = menuOnly || sessionFabHidden || hideButtonForGame();
         fab.setVisibility(hidden ? View.GONE : View.VISIBLE);
     }
 
@@ -692,7 +695,8 @@ public final class InGameOverlay {
     }
 
     private void restorePositions() {
-        if (root == null || windowOverlay) return;
+        // A menu that is a screen of its own is laid out by its window, not dragged there.
+        if (root == null || windowOverlay || menuOnly) return;
         applyPos(fab, PREF_FAB_X, PREF_FAB_Y);
         applyPos(panel, PREF_PANEL_X, PREF_PANEL_Y);
     }
@@ -830,6 +834,7 @@ public final class InGameOverlay {
 
     /** The menu as its own screen: no floating button, the panel up from the start. */
     public void showPanelOnly() {
+        menuOnly = true;
         if (fab != null) fab.setVisibility(View.GONE);
         openPanel();
     }

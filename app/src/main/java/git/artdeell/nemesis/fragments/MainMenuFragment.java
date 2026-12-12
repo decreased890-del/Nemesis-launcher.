@@ -38,7 +38,6 @@ import java.io.File;
 public class MainMenuFragment extends Fragment {
     public static final String TAG = "MainMenuFragment";
 
-
     private mcVersionSpinner mVersionSpinner;
     private TextView mInstanceButton;
     private ImageButton mInstanceSettingsButton;

@@ -1,6 +1,7 @@
 package io.github.juanluci.starling;
 
 import git.artdeell.nemesis.R;
+import git.artdeell.nemesis.overlay.ExtraOptionsActivity;
 import android.Manifest;
 import android.app.AlertDialog;
 import android.app.NativeActivity;

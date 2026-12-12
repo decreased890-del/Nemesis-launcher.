@@ -113,6 +113,11 @@ public final class RustOverlayHost implements InGameOverlayHost {
         return false;
     }
 
+    /** The Rust edition's pages, wherever the panel is shown. */
+    @Override public boolean useRustLayout() {
+        return true;
+    }
+
     /** Depth-first search for the surface/texture view the game renders into. */
     @Nullable private static View findRenderView(View view) {
         if (view instanceof android.view.SurfaceView || view instanceof android.view.TextureView) {

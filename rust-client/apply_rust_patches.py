@@ -3069,6 +3069,55 @@ def patch_extra_options_button(root: Path) -> None:
         "        }\n"
         "        let mut counts: std::collections::HashMap<String, u32> = std::collections::HashMap::new();\n")
 
+    # 5. The same button on the in-game menu (the pause screen), drawn and pressed there.
+    screens = root / "crates/sunrise-client-gameplay/src/game/interface/screens.rs"
+    replace_exact(screens,
+        "/// The pause menu grid's origin: GridLayout of two 98px columns (padding 4),\n",
+        "/// Nemesis: where the launcher's EXTRA OPTIONS button sits on the in-game menu: the top\n"
+        "/// left corner, clear of the centred rows and the icon row under them.\n"
+        "fn extra_options_rect() -> [f32; 4] {\n"
+        "    [4.0, 4.0, 110.0, 20.0]\n"
+        "}\n"
+        "\n"
+        "/// The pause menu grid's origin: GridLayout of two 98px columns (padding 4),\n")
+    replace_exact(screens,
+        "        let mut tooltip = None;\n"
+        "        let draw_pause_button =\n",
+        "        // Nemesis: the launcher's EXTRA OPTIONS button, top left of the in-game menu.\n"
+        "        let extra = extra_options_rect();\n"
+        "        let extra_label = Text::literal(sunrise_game_data::lang::get_or(\n"
+        "            \"sunrise.title.extra_options\",\n"
+        "            \"EXTRA OPTIONS\",\n"
+        "        ));\n"
+        "        ui::button(\n"
+        "            batch,\n"
+        "            atlas,\n"
+        "            extra[0],\n"
+        "            extra[1],\n"
+        "            extra[2],\n"
+        "            extra[3],\n"
+        "            &extra_label,\n"
+        "            true,\n"
+        "            ui::hovered(self.client.cursor, extra[0], extra[1], extra[2], extra[3]),\n"
+        "        );\n"
+        "        let mut tooltip = None;\n"
+        "        let draw_pause_button =\n")
+    replace_exact(screens,
+        "    fn pause_click_inner(&mut self) -> Result<bool> {\n"
+        "        let (w, h) = {\n",
+        "    fn pause_click_inner(&mut self) -> Result<bool> {\n"
+        "        // Nemesis: the EXTRA OPTIONS button is the launcher's, so its press is answered\n"
+        "        // before any of the game's own buttons and never becomes one of their actions.\n"
+        "        {\n"
+        "            let [bx, by, bw, bh] = extra_options_rect();\n"
+        "            if ui::hovered(self.client.cursor, bx, by, bw, bh) {\n"
+        "                self.play_audio_button_click();\n"
+        "                sunrise_client::platform::open_extra_options();\n"
+        "                return Ok(true);\n"
+        "            }\n"
+        "        }\n"
+        "        let (w, h) = {\n")
+
 
 def patch_rename_settings_keys(root: Path) -> None:
     """Rename the engine's player-settings and save-data file/key names.

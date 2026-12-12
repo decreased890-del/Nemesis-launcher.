@@ -57,4 +57,12 @@ public interface InGameOverlayHost {
      * over. Java editions keep the historical decor-view path ({@code false}).
      */
     boolean useFloatingWindow();
+
+    /**
+     * Whether the panel is the Rust edition's: its pages carry the settings that only the Rust
+     * game has. Follows the window by default, so the Java edition keeps its own layout.
+     */
+    default boolean useRustLayout() {
+        return useFloatingWindow();
+    }
 }
