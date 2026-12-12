@@ -38,6 +38,10 @@ import java.io.File;
 public class MainMenuFragment extends Fragment {
     public static final String TAG = "MainMenuFragment";
 
+    /** The overlay's last outcome, and the permission it needs, shown without a tap. */
+    private TextView mOverlayStatus;
+    private View mOverlayPermission;
+
     private mcVersionSpinner mVersionSpinner;
     private TextView mInstanceButton;
     private ImageButton mInstanceSettingsButton;
@@ -80,6 +84,25 @@ public class MainMenuFragment extends Fragment {
             // of "nothing changed" were guesswork because none of this was visible.
             buildTag.setOnClickListener(v -> showDiagnostics());
         }
+        mOverlayStatus = view.findViewById(R.id.home_overlay_status);
+        mOverlayPermission = view.findViewById(R.id.home_overlay_permission);
+        if (mOverlayPermission != null) {
+            mOverlayPermission.setOnClickListener(v -> {
+                try {
+                    startActivity(new android.content.Intent(
+                            android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                            android.net.Uri.parse("package:" + requireContext().getPackageName())));
+                } catch (Throwable t) {
+                    try {
+                        startActivity(new android.content.Intent(
+                                android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION));
+                    } catch (Throwable ignored) {
+                        // No settings page for this on this ROM: the in-game ask is what is left.
+                    }
+                }
+            });
+        }
+        refreshOverlayStatus();
         mName = view.findViewById(R.id.hero_instance_name);
         mMeta = view.findViewById(R.id.hero_instance_meta);
         mChipLoader = view.findViewById(R.id.home_chip_loader);
@@ -377,6 +400,23 @@ public class MainMenuFragment extends Fragment {
         super.onResume();
         ExtraCore.setValue(ExtraConstants.REFRESH_ACCOUNT_SPINNER, true);
         refreshMode();
+        refreshOverlayStatus();
+    }
+
+    /**
+     * The overlay fails silently: it is a window the game may never put on screen. So the home
+     * screen says what happened last time — the window the overlay ended up in, or that no game
+     * session got as far as asking — and offers the one permission that makes it reliable.
+     */
+    private void refreshOverlayStatus() {
+        if (mOverlayPermission != null) {
+            mOverlayPermission.setVisibility(android.provider.Settings.canDrawOverlays(requireContext())
+                    ? View.GONE : View.VISIBLE);
+        }
+        if (mOverlayStatus == null) return;
+        String outcome = git.artdeell.nemesis.overlay.OverlayStatus.last(requireContext());
+        mOverlayStatus.setText(getString(R.string.home_overlay_status,
+                outcome != null ? outcome : "no game session yet"));
     }
     /** What this device is really running, for a report that can be acted on. */
     private void showDiagnostics() {

@@ -392,6 +392,14 @@ public final class InGameOverlay {
     private void showPermissionDialog(@NonNull Activity activity) {
         if (permissionAsked) return;
         permissionAsked = true;
+        // attach() runs from onCreate, while the activity's window has no token yet: a dialog
+        // shown then is refused with BadTokenException, which is how the ask could go missing
+        // entirely. It is shown from the first frame instead, when the token exists.
+        final View decor = activity.getWindow().getDecorView();
+        decor.post(() -> askPermissionNow(activity));
+    }
+
+    private void askPermissionNow(@NonNull Activity activity) {
         try {
             new AlertDialog.Builder(activity)
                     .setTitle(R.string.overlay_permission_title)
@@ -411,8 +419,10 @@ public final class InGameOverlay {
                     })
                     .setNegativeButton(android.R.string.cancel, null)
                     .show();
-        } catch (Throwable ignored) {
-            // The toast already said what happened.
+        } catch (Throwable t) {
+            // Never silent again: the home screen says the ask was refused, and why.
+            OverlayStatus.record(activity, "permission dialog failed: " + t.getClass().getSimpleName());
+            android.util.Log.w("NemesisOverlay", "Overlay permission dialog failed", t);
         }
     }
 
@@ -1113,15 +1123,7 @@ public final class InGameOverlay {
     private static final String STATUS_FILE = "overlay-status.txt";
 
     private void recordAttach(String outcome) {
-        try {
-            File file = new File(host.activity().getFilesDir(), STATUS_FILE);
-            try (java.io.FileOutputStream out = new java.io.FileOutputStream(file)) {
-                out.write((System.currentTimeMillis() + " " + outcome)
-                        .getBytes(java.nio.charset.StandardCharsets.UTF_8));
-            }
-        } catch (Throwable ignored) {
-            // A diagnostic that cannot be written must not break the overlay.
-        }
+        OverlayStatus.record(host.activity(), outcome);
     }
 
     /** A build-check line for the test builds: which window the overlay ended up in. */

@@ -227,9 +227,15 @@ public class StarlingActivity extends NativeActivity {
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        // Written first, before anything can fail: if the overlay never appears, the home screen
+        // then says whether the game got as far as asking for it, which is the difference between
+        // a window that is not drawn and code that never ran.
+        git.artdeell.nemesis.overlay.OverlayStatus.record(this, "game starting");
         StartupRecovery.begin(this);
         git.artdeell.nemesis.overlay.OverlayQuickSettings.reapplyRust(this);
         boolean loaded = loadGame();
+        git.artdeell.nemesis.overlay.OverlayStatus.record(this,
+                loaded ? "engine loaded, attaching overlay" : "no engine, overlay not requested");
         // Before super.onCreate starts the game's thread, which reads it first thing.
         if (loaded) {
             onStorage(sharedFolder(this));
@@ -310,6 +316,8 @@ public class StarlingActivity extends NativeActivity {
                 decor.postDelayed(() -> { if (!drawn) showFirstFrame(); }, 400L);
             }
         } catch (Throwable e) {
+            git.artdeell.nemesis.overlay.OverlayStatus.record(this,
+                    "attach failed: " + e.getClass().getSimpleName());
             android.util.Log.w("starling", "Failed to attach the in-game overlay", e);
             try {
                 Toast.makeText(this, R.string.overlay_floating_failed, Toast.LENGTH_LONG).show();
