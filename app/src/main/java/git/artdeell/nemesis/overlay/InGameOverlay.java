@@ -172,11 +172,11 @@ public final class InGameOverlay {
                     FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
             root.bringToFront();
             decor.setOnHierarchyChangeListener(new ViewGroup.OnHierarchyChangeListener() {
-                @Override public void onChildAdded(View parent, View child) {
+                @Override public void onChildViewAdded(View parent, View child) {
                     if (root != null && root.getParent() == parent) root.bringToFront();
                 }
 
-                @Override public void onChildRemoved(View parent, View child) {
+                @Override public void onChildViewRemoved(View parent, View child) {
                     if (root != null && root.getParent() == parent) root.bringToFront();
                 }
             });
