@@ -1254,8 +1254,6 @@
     <string name="search_content_shaders_ingame">Shader packs are browsed in-game for now: Options &gt; Shaders &gt; Shader Packs.</string>
     <!-- The way into the in-game menu: a Minecraft button on the title and menu screens. -->
     <string name="overlay_extra_options">EXTRA OPTIONS</string>
-    <string name="home_overlay_permission">Allow EXTRA OPTIONS over the game</string>
-    <string name="home_overlay_status">Overlay: %1$s</string>
     <string name="rust_settings_profile_card">Profile &amp; Interface</string>
     <string name="rust_settings_engine_card">Engine &amp; Storage</string>
     <string name="rust_settings_active_profile">Active Rust Profile</string>

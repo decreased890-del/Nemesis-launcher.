@@ -1,8 +1,6 @@
 package io.github.juanluci.starling;
 
 import git.artdeell.nemesis.R;
-import git.artdeell.nemesis.overlay.InGameOverlay;
-import git.artdeell.nemesis.overlay.RustOverlayHost;
 import android.Manifest;
 import android.app.AlertDialog;
 import android.app.NativeActivity;
@@ -77,7 +75,6 @@ import javax.crypto.spec.GCMParameterSpec;
  */
 public class StarlingActivity extends NativeActivity {
     private DisplayPreferences displayPreferences;
-    private InGameOverlay overlay;
     private static final int PICK_FILE = 1;
     /** Sunrise Android's folder picked: its worlds and packs come over (SunriseImport). */
     private static final int PICK_SUNRISE = 2;
@@ -209,6 +206,25 @@ public class StarlingActivity extends NativeActivity {
         });
     }
 
+    /**
+     * The EXTRA OPTIONS button on the game's own title and menu screens asks for the launcher's
+     * menu. The game draws the button itself — a NativeActivity owns its window's surface, so a
+     * view drawn over it would never appear — and this opens the menu as an activity of its own,
+     * which Android always draws.
+     */
+    public void openExtraOptions() {
+        runOnUiThread(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    startActivity(new Intent(StarlingActivity.this, ExtraOptionsActivity.class));
+                } catch (Throwable t) {
+                    android.util.Log.w("starling", "Could not open the extra options menu", t);
+                }
+            }
+        });
+    }
+
     /** Only the explicitly exported diagnostic ZIP is shared; no app data directory grant. */
     public void shareDiagnostic(final String name) {
         if (!name.matches("starling-diagnostics-[0-9]+\\.zip")) return;
@@ -227,15 +243,9 @@ public class StarlingActivity extends NativeActivity {
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
-        // Written first, before anything can fail: if the overlay never appears, the home screen
-        // then says whether the game got as far as asking for it, which is the difference between
-        // a window that is not drawn and code that never ran.
-        git.artdeell.nemesis.overlay.OverlayStatus.record(this, "game starting");
         StartupRecovery.begin(this);
         git.artdeell.nemesis.overlay.OverlayQuickSettings.reapplyRust(this);
         boolean loaded = loadGame();
-        git.artdeell.nemesis.overlay.OverlayStatus.record(this,
-                loaded ? "engine loaded, attaching overlay" : "no engine, overlay not requested");
         // Before super.onCreate starts the game's thread, which reads it first thing.
         if (loaded) {
             onStorage(sharedFolder(this));
@@ -305,26 +315,6 @@ public class StarlingActivity extends NativeActivity {
         // so without this the overlay would start convinced it is in gameplay and never show
         // its button. Clear it before the first reader.
         git.artdeell.nemesis.game.platform.Platform.resetGrabState();
-        try {
-            overlay = new InGameOverlay(new RustOverlayHost(this));
-            overlay.attach();
-            // The window is held back until the game says it drew (see the pre-draw listener
-            // above), and the overlay lives inside that window: without this the button would
-            // only appear once the ten second fallback let the window draw. The game's own
-            // surface covers whatever the window shows meanwhile.
-            if (!drawn) {
-                decor.postDelayed(() -> { if (!drawn) showFirstFrame(); }, 400L);
-            }
-        } catch (Throwable e) {
-            git.artdeell.nemesis.overlay.OverlayStatus.record(this,
-                    "attach failed: " + e.getClass().getSimpleName());
-            android.util.Log.w("starling", "Failed to attach the in-game overlay", e);
-            try {
-                Toast.makeText(this, R.string.overlay_floating_failed, Toast.LENGTH_LONG).show();
-            } catch (Throwable ignored) {
-                // Toasts are best effort; the log line above is the record.
-            }
-        }
     }
 
     /**
@@ -545,9 +535,6 @@ public class StarlingActivity extends NativeActivity {
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
-        if (overlay != null && overlay.onActivityResult(requestCode, resultCode, data)) {
-            return;
-        }
         if (requestCode == PICK_FILE && resultCode == RESULT_OK && data != null
                 && data.getData() != null) {
             // The game shows the copy arriving in its inbox, then the import.
@@ -563,14 +550,6 @@ public class StarlingActivity extends NativeActivity {
 
     @Override
     protected void onDestroy() {
-        if (overlay != null) {
-            try {
-                overlay.detach();
-            } catch (Throwable ignored) {
-                // The window is going away with the process anyway.
-            }
-            overlay = null;
-        }
         // The world was saved when the game left the screen (game/saving.rs, save_for_background).
         android.os.Process.killProcess(android.os.Process.myPid());
         super.onDestroy();

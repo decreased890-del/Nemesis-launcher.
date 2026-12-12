@@ -2974,6 +2974,102 @@ def patch_title_screen_cleanup(root: Path) -> None:
         "")
 
 
+def patch_extra_options_button(root: Path) -> None:
+    """Nemesis: the way into the launcher's menu is a button the game draws itself.
+
+    A NativeActivity owns its window's surface, so no view laid over the game is ever
+    composited; the button is therefore part of the game's own title and menu screens, and a
+    press asks the launcher for its menu through StarlingActivity.openExtraOptions.
+    """
+    # 1. The platform hook the button calls: nothing happens where no platform registered one.
+    platform = root / "crates/sunrise-client/src/platform.rs"
+    replace_exact(platform,
+        "static HOOKS: OnceLock<Hooks> = OnceLock::new();\n",
+        "static HOOKS: OnceLock<Hooks> = OnceLock::new();\n"
+        "\n"
+        "/// Nemesis: how the game asks the launcher for its menu. The title and menu screens carry\n"
+        "/// an EXTRA OPTIONS button of the launcher's own; pressing it calls this.\n"
+        "static EXTRA_OPTIONS: OnceLock<fn()> = OnceLock::new();\n"
+        "\n"
+        "/// Registers the launcher's menu opener, once, before the game starts.\n"
+        "pub fn set_extra_options(open: fn()) {\n"
+        "    let _ = EXTRA_OPTIONS.set(open);\n"
+        "}\n"
+        "\n"
+        "/// Asks the launcher for its menu; nothing happens where none was registered.\n"
+        "pub fn open_extra_options() {\n"
+        "    if let Some(open) = EXTRA_OPTIONS.get() {\n"
+        "        open();\n"
+        "    }\n"
+        "}\n")
+
+    # 2. Android: the opener is StarlingActivity.openExtraOptions.
+    android = root / "crates/sunrise-client/src/android.rs"
+    replace_exact(android,
+        "/// The active network's DNS servers (StarlingActivity.dnsServers), for SRV lookups.\n",
+        "/// Nemesis: the EXTRA OPTIONS button on the game's own menus asks the launcher for its\n"
+        "/// menu (StarlingActivity.openExtraOptions).\n"
+        "fn open_extra_options() {\n"
+        "    with_activity(|env, activity| {\n"
+        "        env.call_method(activity, \"openExtraOptions\", \"()V\", &[]).map(drop)\n"
+        "    });\n"
+        "}\n"
+        "\n"
+        "/// The active network's DNS servers (StarlingActivity.dnsServers), for SRV lookups.\n")
+    replace_exact(android,
+        "    sunrise_protocol::set_name_servers(dns_servers);\n",
+        "    crate::platform::set_extra_options(open_extra_options);\n"
+        "    sunrise_protocol::set_name_servers(dns_servers);\n")
+
+    # 3. The button, in the top left corner of every screen of the title menu.
+    preset = root / "crates/sunrise-client/src/title/preset_buttons.rs"
+    replace_exact(preset,
+        "pub(super) const ADDED_IDS: u8 = sunrise_hooks::title::FIRST_ID;\n",
+        "pub(super) const ADDED_IDS: u8 = sunrise_hooks::title::FIRST_ID;\n"
+        "\n"
+        "/// Nemesis: the launcher's own button, and the id its press carries.\n"
+        "pub(super) const EXTRA_OPTIONS_ID: u8 = 81;\n"
+        "\n"
+        "/// Where the EXTRA OPTIONS button sits: the top left corner, clear of the logo, the\n"
+        "/// edition banner and vanilla's centred buttons.\n"
+        "pub(super) fn extra_options_rect() -> [f32; 4] {\n"
+        "    [4.0, 4.0, 110.0, 20.0]\n"
+        "}\n")
+    replace_exact(preset,
+        "        let b = button;\n        match &self.mode {\n",
+        "        let b = button;\n        let mut out = match &self.mode {\n")
+    replace_exact(preset,
+        "                .collect(),\n        }\n    }\n}\n\n/// A plain 20-pixel-high button at `x`, `y`, `w` wide.\n",
+        "                .collect(),\n        };\n"
+        "        // Nemesis: the launcher's button, on every screen of the title menu.\n"
+        "        let rect = extra_options_rect();\n"
+        "        out.push(b(\n"
+        "            rect[0],\n"
+        "            rect[1],\n"
+        "            rect[2],\n"
+        "            &lang::get_or(\"sunrise.title.extra_options\", \"EXTRA OPTIONS\"),\n"
+        "            true,\n"
+        "            EXTRA_OPTIONS_ID,\n"
+        "        ));\n"
+        "        out\n"
+        "    }\n}\n\n/// A plain 20-pixel-high button at `x`, `y`, `w` wide.\n")
+
+    # 4. Its press: the launcher's, never one of the game's own actions.
+    title = root / "crates/sunrise-client/src/title.rs"
+    replace_exact(title,
+        "        let mut counts: std::collections::HashMap<String, u32> = std::collections::HashMap::new();\n",
+        "        // Nemesis: the EXTRA OPTIONS button is the launcher's, so its press never reaches\n"
+        "        // the game's own buttons: it asks the launcher for its menu.\n"
+        "        {\n"
+        "            let [bx, by, bw, bh] = preset_buttons::extra_options_rect();\n"
+        "            if (bx..bx + bw).contains(&x) && (by..by + bh).contains(&y) {\n"
+        "                crate::platform::open_extra_options();\n"
+        "                return (Action::None, true, true);\n"
+        "            }\n"
+        "        }\n"
+        "        let mut counts: std::collections::HashMap<String, u32> = std::collections::HashMap::new();\n")
+
+
 def patch_rename_settings_keys(root: Path) -> None:
     """Rename the engine's player-settings and save-data file/key names.
 
@@ -3098,6 +3194,7 @@ def main() -> None:
     patch_scrollbar_smooth(root)
     patch_hotbar_touch_gestures(root)
     patch_title_screen_cleanup(root)
+    patch_extra_options_button(root)
     patch_options_main_page(root)
     patch_rebrand_sunrise(root)
     patch_rename_settings_keys(root)

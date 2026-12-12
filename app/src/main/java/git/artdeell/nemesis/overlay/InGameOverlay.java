@@ -101,6 +101,9 @@ public final class InGameOverlay {
     /** True once the overlay window was added through the WindowManager (Rust/NativeActivity path). */
     private boolean floatingWindow;
 
+    /** Asked to close the menu; the activity that is only the menu finishes then. */
+    private Runnable closeListener;
+
     /**
      * True while the overlay is a window of its own, sized to what it shows. Such a window is
      * touchable only where it is: the rest of the screen belongs to the game, so the overlay is
@@ -822,6 +825,17 @@ public final class InGameOverlay {
     private void closePanel() {
         panel.setVisibility(View.GONE);
         isOpen = false;
+        if (closeListener != null) closeListener.run();
+    }
+
+    /** The menu as its own screen: no floating button, the panel up from the start. */
+    public void showPanelOnly() {
+        if (fab != null) fab.setVisibility(View.GONE);
+        openPanel();
+    }
+
+    public void setCloseListener(@Nullable Runnable listener) {
+        closeListener = listener;
     }
 
     // ---------------------------------------------------------------- preferences
