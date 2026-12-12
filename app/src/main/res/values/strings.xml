@@ -1309,7 +1309,7 @@
     <string name="overlay_drag_desc">Drag to move the overlay</string>
     <string name="overlay_floating_failed">Overlay could not attach as a floating window; using the standard layer</string>
     <string name="overlay_permission_title">Show the overlay over the game</string>
-    <string name="overlay_permission_message">Android would not accept the overlay as part of the game window on this device. Allow Nemesis to draw over other apps and the overlay button will appear on top of the game.</string>
+    <string name="overlay_permission_message">The EXTRA OPTIONS button has to be drawn in a window of its own to sit on top of the game. Allow Nemesis to draw over other apps and it will be there on every menu and title screen.</string>
     <string name="overlay_permission_grant">Allow</string>
     <string name="overlay_close_desc">Close overlay</string>
     <string name="overlay_back_desc">Back</string>

@@ -9,6 +9,7 @@ import android.graphics.Point;
 import android.media.projection.MediaProjectionManager;
 import android.os.Handler;
 import android.os.Looper;
+import android.view.Gravity;
 import android.view.LayoutInflater;
 import android.os.Build;
 import android.graphics.PixelFormat;
@@ -99,6 +100,14 @@ public final class InGameOverlay {
     private boolean rustHudNoteShown;
     /** True once the overlay window was added through the WindowManager (Rust/NativeActivity path). */
     private boolean floatingWindow;
+
+    /**
+     * True while the overlay is a window of its own, sized to what it shows. Such a window is
+     * touchable only where it is: the rest of the screen belongs to the game, so the overlay is
+     * never laid out edge to edge and its button is not dragged (it would leave the window and
+     * be clipped); it sits at the top right, where the player expects it.
+     */
+    private boolean windowOverlay;
     private WindowManager windowManager;
 
     private int recRes = 720;
@@ -160,13 +169,10 @@ public final class InGameOverlay {
                 }
             }
         } else {
-            // The overlay goes into the activity's own window, above the game's surface view.
-            // A SurfaceView does not cover the window — it punches a transparent hole through
-            // whatever the window drew before it (clearSurfaceViewPort), so a view that sits
-            // below it in the hierarchy is erased wherever the surface is: the whole screen.
-            // The game adds its surface view when it resumes, i.e. after this overlay is added,
-            // which would put the hole on top of the overlay and make it invisible. So the
-            // overlay is kept as the last child of the window whenever anything is added.
+            // The Java edition: a normal Activity window, whose view hierarchy is drawn by the
+            // framework, so the overlay belongs in the decor and is ordered above the game view.
+            // (A NativeActivity cannot do this at all: it takes the window's surface in onCreate
+            // and the hierarchy stops drawing — see RustOverlayHost.useFloatingWindow.)
             final ViewGroup decor = (ViewGroup) activity.getWindow().getDecorView();
             decor.addView(root, new FrameLayout.LayoutParams(
                     FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
@@ -180,10 +186,7 @@ public final class InGameOverlay {
                     if (root != null && root.getParent() == parent) root.bringToFront();
                 }
             });
-            recordAttach("the game's own window (above the surface)");
-            // Belt and braces: the surface may arrive without a hierarchy callback on some ROMs.
-            root.postDelayed(() -> { if (root != null && root.getParent() != null) root.bringToFront(); }, 600L);
-            root.postDelayed(() -> { if (root != null && root.getParent() != null) root.bringToFront(); }, 2000L);
+            recordAttach("the game's own window");
         }
 
         bindViews();
@@ -228,6 +231,7 @@ public final class InGameOverlay {
                 // The window already went away with the activity.
             }
             floatingWindow = false;
+            windowOverlay = false;
         } else {
             ViewGroup parent = root != null ? (ViewGroup) root.getParent() : null;
             if (parent != null) parent.removeView(root);
@@ -282,8 +286,11 @@ public final class InGameOverlay {
         lp.flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
                 | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL;
         lp.format = PixelFormat.TRANSLUCENT;
-        lp.width = ViewGroup.LayoutParams.MATCH_PARENT;
-        lp.height = ViewGroup.LayoutParams.MATCH_PARENT;
+        // As with the system window: only as big as its content, so the rest of the screen stays
+        // the game's to touch.
+        lp.width = ViewGroup.LayoutParams.WRAP_CONTENT;
+        lp.height = ViewGroup.LayoutParams.WRAP_CONTENT;
+        lp.gravity = Gravity.TOP | Gravity.END;
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             lp.layoutInDisplayCutoutMode =
                     WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
@@ -302,6 +309,7 @@ public final class InGameOverlay {
             return;
         }
         floatingWindow = true;
+        windowOverlay = true;
         attachRetries = 0;
         debugToast("Nemesis overlay: sub-window");
         recordAttach("sub-window");
@@ -357,11 +365,15 @@ public final class InGameOverlay {
                 | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
                 | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS;
         lp.format = PixelFormat.TRANSLUCENT;
-        lp.width = ViewGroup.LayoutParams.MATCH_PARENT;
-        lp.height = ViewGroup.LayoutParams.MATCH_PARENT;
+        // Only as large as what it shows, at the top right: a full-screen window would swallow
+        // every touch on the screen, and the game underneath would stop answering.
+        lp.width = ViewGroup.LayoutParams.WRAP_CONTENT;
+        lp.height = ViewGroup.LayoutParams.WRAP_CONTENT;
+        lp.gravity = Gravity.TOP | Gravity.END;
         try {
             windowManager.addView(root, lp);
             floatingWindow = true;
+            windowOverlay = true;
             debugToast("Nemesis overlay: system window");
             recordAttach("system window");
             return true;
@@ -482,9 +494,11 @@ public final class InGameOverlay {
 
     private void wire() {
         View panelHeader = root.findViewById(R.id.overlay_panel_header);
-        fab.setOnTouchListener(makeDragListener(fab, PREF_FAB_X, PREF_FAB_Y, true));
-        if (panelHeader != null) {
-            panelHeader.setOnTouchListener(makeDragListener(panel, PREF_PANEL_X, PREF_PANEL_Y, false));
+        if (!windowOverlay) {
+            fab.setOnTouchListener(makeDragListener(fab, PREF_FAB_X, PREF_FAB_Y, true));
+            if (panelHeader != null) {
+                panelHeader.setOnTouchListener(makeDragListener(panel, PREF_PANEL_X, PREF_PANEL_Y, false));
+            }
         }
         closeButton.setOnClickListener(v -> closePanel());
 
@@ -657,7 +671,7 @@ public final class InGameOverlay {
     }
 
     private void restorePositions() {
-        if (root == null) return;
+        if (root == null || windowOverlay) return;
         applyPos(fab, PREF_FAB_X, PREF_FAB_Y);
         applyPos(panel, PREF_PANEL_X, PREF_PANEL_Y);
     }
@@ -769,7 +783,7 @@ public final class InGameOverlay {
         // Bound the panel to the decor height so it never overflows landscape screens; the
         // content scrolls inside the ScrollView. There is no maxHeight API for ScrollView, so the
         // panel measures itself against the cap and the exact height is pinned on the LayoutParams.
-        int decorH = root.getHeight() > 0 ? root.getHeight()
+        int decorH = root.getHeight() > 0 && !windowOverlay ? root.getHeight()
                 : Tools.currentDisplayMetrics != null ? Tools.currentDisplayMetrics.heightPixels : 1080;
         int cap = (int) (decorH * 0.92f);
         int panelWidth = Math.round(344 * root.getResources().getDisplayMetrics().density);

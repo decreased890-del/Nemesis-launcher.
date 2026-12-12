@@ -103,17 +103,22 @@ public final class RustOverlayHost implements InGameOverlayHost {
     }
 
     /**
-     * The overlay belongs in the activity's own window.
+     * The overlay must be a window of its own.
      *
-     * <p>The game draws into a SurfaceView, and a SurfaceView is composited behind the window it
-     * sits in: everything the window draws on top of it stays visible. That makes the decor view
-     * the one place that is guaranteed to be above the game and needs no permission. The
-     * sub-window this used to ask for is a different matter — Android accepts
-     * {@code WindowManager.addView} for it and then, on some devices, never puts it on screen,
-     * which is how the overlay could be missing with no error anywhere.</p>
+     * <p>A NativeActivity calls {@link android.view.Window#takeSurface} in {@code onCreate}, and
+     * that call has a documented consequence: "the window's view hierarchy will no longer draw
+     * into the surface". The game owns the window's surface outright and writes its frames
+     * straight into it, so nothing added to the decor view — the overlay included — is ever
+     * composited, no matter how it is ordered or re-ordered. Views there still measure, lay out
+     * and receive touches, which is why every check says the button is on screen while the
+     * player sees nothing at all.</p>
+     *
+     * <p>So the overlay lives in a second window: the system overlay window when the player has
+     * allowed drawing over other apps, and otherwise a sub-panel of the game's window, which
+     * needs no permission. Both are separate surfaces, so the game cannot paint over them.</p>
      */
     @Override public boolean useFloatingWindow() {
-        return false;
+        return true;
     }
 
     /** Depth-first search for the surface/texture view the game renders into. */
