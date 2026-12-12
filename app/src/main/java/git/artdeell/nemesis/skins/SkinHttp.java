@@ -16,15 +16,42 @@ public class SkinHttp {
     private static final int TIMEOUT_MS = 15000;
     private static final int MAX_REDIRECTS = 5;
 
+    /**
+     * Header set of a browser opening a page. The cape and wallpaper libraries sit behind bot
+     * protection that looks at more than the user agent: a request for an html listing that
+     * announces {@code Accept: image/...} reads as a scraper and is answered with a challenge
+     * page, which parses to nothing. Pages and images therefore introduce themselves differently.
+     */
+    private static final String ACCEPT_DOCUMENT =
+            "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8";
+    private static final String ACCEPT_IMAGE =
+            "image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8";
+
+    /** Status line of the last response this thread read, -1 when no server was reached. */
+    private static final ThreadLocal<int[]> LAST_STATUS = ThreadLocal.withInitial(() -> new int[]{-1});
+
+    /**
+     * Status code of the last request made on this thread, or -1 when the connection itself
+     * failed (no dns, no route, timeout). Used to tell the user why a library did not load.
+     */
+    public static int lastStatus() {
+        return LAST_STATUS.get()[0];
+    }
+
+    /** Forgets the last status, so a new request cannot be reported with the previous one's code. */
+    public static void resetStatus() {
+        LAST_STATUS.get()[0] = -1;
+    }
+
     /** @return the response body as text, or null when the server did not answer with a success code */
     public static String getString(String url) throws IOException {
-        byte[] body = getBytes(url);
+        byte[] body = getBytes(url, USER_AGENT, true);
         return body == null ? null : new String(body, "UTF-8");
     }
 
     /** @return the response body as text, asked with the given user agent */
     public static String getString(String url, String userAgent) throws IOException {
-        byte[] body = getBytes(url, userAgent);
+        byte[] body = getBytes(url, userAgent, true);
         return body == null ? null : new String(body, "UTF-8");
     }
 
@@ -49,12 +76,17 @@ public class SkinHttp {
 
     /** @return the response body, or null when the server did not answer with a success code */
     public static byte[] getBytes(String url) throws IOException {
-        return getBytes(url, USER_AGENT);
+        return getBytes(url, USER_AGENT, false);
     }
 
     /** @return the response body asked with the given user agent, or null on a non-success code */
     public static byte[] getBytes(String url, String userAgent) throws IOException {
+        return getBytes(url, userAgent, false);
+    }
+
+    private static byte[] getBytes(String url, String userAgent, boolean document) throws IOException {
         String current = url;
+        resetStatus();
         for (int redirect = 0; redirect <= MAX_REDIRECTS; redirect++) {
             HttpURLConnection connection = (HttpURLConnection) new URL(current).openConnection();
             connection.setInstanceFollowRedirects(false);
@@ -63,9 +95,26 @@ public class SkinHttp {
             connection.setRequestProperty("User-Agent", userAgent == null ? USER_AGENT : userAgent);
             String referer = refererFor(current);
             if (referer != null) connection.setRequestProperty("Referer", referer);
-            connection.setRequestProperty("Accept", "image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8");
+            connection.setRequestProperty("Accept", document ? ACCEPT_DOCUMENT : ACCEPT_IMAGE);
             connection.setRequestProperty("Accept-Language", "en-US,en;q=0.9");
-            int code = connection.getResponseCode();
+            // The fetch metadata a real browser sends; without it a document request is graded
+            // as automated even when its user agent says otherwise.
+            connection.setRequestProperty("Sec-Fetch-Dest", document ? "document" : "image");
+            connection.setRequestProperty("Sec-Fetch-Mode", document ? "navigate" : "no-cors");
+            connection.setRequestProperty("Sec-Fetch-Site", "none");
+            if (document) {
+                connection.setRequestProperty("Sec-Fetch-User", "?1");
+                connection.setRequestProperty("Upgrade-Insecure-Requests", "1");
+            }
+            int code;
+            try {
+                code = connection.getResponseCode();
+            } catch (IOException e) {
+                LAST_STATUS.get()[0] = -1;
+                connection.disconnect();
+                throw e;
+            }
+            LAST_STATUS.get()[0] = code;
             if (code == HttpURLConnection.HTTP_MOVED_PERM || code == HttpURLConnection.HTTP_MOVED_TEMP
                     || code == HttpURLConnection.HTTP_SEE_OTHER || code == 307 || code == 308) {
                 String location = connection.getHeaderField("Location");
@@ -105,6 +154,9 @@ public class SkinHttp {
         if (url == null) return null;
         if (url.contains("klaun.ch")) return "https://klauncher.gg/en/capes";
         if (url.contains("klauncher.gg")) return "https://klauncher.gg/";
+        if (url.contains("namemc.com")) return "https://namemc.com/capes";
+        if (url.contains("skinmc.net")) return "https://skinmc.net/capes/custom";
+        if (url.contains("emil.art")) return "https://www.emil.art/work/capes/";
         return null;
     }
 

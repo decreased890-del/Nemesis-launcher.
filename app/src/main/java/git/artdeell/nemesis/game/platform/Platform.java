@@ -47,7 +47,7 @@ public class Platform {
     public static double cursorY;
     private static final List<PlatformGrabListener> grabListeners = new ArrayList<>();
     private static PlatformCursorImplementor mCursorImplementor = null;
-    private static boolean isGrabbing = false;
+    private static volatile boolean isGrabbing = false;
     private static Surface mPendingSurface;
     private static PlatformGamepad mPlatformGamepad = null;
     private static PlatformCursor mPlatformCursor = null;
@@ -113,8 +113,31 @@ public class Platform {
         isGrabbing = grabbing;
         Tools.runOnUiThread(() -> {
             if (mCursorImplementor != null) mCursorImplementor.onGrabState(grabbing);
-            for (PlatformGrabListener listener : grabListeners) {
+            // A copy: a listener may attach/detach views (and thereby register or unregister
+            // listeners) from inside this callback, which would otherwise break the iteration
+            // and silently skip every listener after it.
+            for (PlatformGrabListener listener : new ArrayList<>(grabListeners)) {
                 listener.onGrabState(grabbing);
+            }
+        });
+    }
+
+    /**
+     * Clears a grab state left over from an earlier game in this process.
+     *
+     * <p>{@link #isGrabbing} is a static and the game process outlives the activity, while both
+     * engines only report grab <em>changes</em>: a session that ended while the mouse was grabbed
+     * (home button, recents, a killed activity) leaves the flag set. The next launch then believes
+     * it is still in gameplay — the overlay FAB stays hidden and the touch controls gate themselves
+     * off, on the title screen too. Called when a game session starts, before anything reads it.
+     */
+    public static void resetGrabState() {
+        if (!isGrabbing) return;
+        isGrabbing = false;
+        Tools.runOnUiThread(() -> {
+            if (mCursorImplementor != null) mCursorImplementor.onGrabState(false);
+            for (PlatformGrabListener listener : new ArrayList<>(grabListeners)) {
+                listener.onGrabState(false);
             }
         });
     }

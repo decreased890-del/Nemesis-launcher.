@@ -83,7 +83,7 @@ public class KLauncherCapeProvider implements SkinProvider {
         return text.isEmpty() ? null : text;
     }
 
-    private static String readCache(File file) {
+    static String readCache(File file) {
         if (!file.canRead()) return null;
         try (RandomAccessFile access = new RandomAccessFile(file, "r")) {
             byte[] bytes = new byte[(int) Math.min(Integer.MAX_VALUE, access.length())];
@@ -94,7 +94,7 @@ public class KLauncherCapeProvider implements SkinProvider {
         }
     }
 
-    private static void writeCache(File file, String body) {
+    static void writeCache(File file, String body) {
         try {
             File directory = file.getParentFile();
             if (directory != null && !directory.exists()) //noinspection ResultOfMethodCallIgnored

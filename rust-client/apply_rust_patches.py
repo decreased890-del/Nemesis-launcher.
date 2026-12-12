@@ -2975,6 +2975,30 @@ def patch_title_screen_cleanup(root: Path) -> None:
 
 
 def patch_wavy_capes_and_elyby_cape(root: Path) -> None:
+    # 0. A cape equipped in the launcher is meant to be seen. The engine hides every cape while
+    #    Options > Skin Customization > Cape is off, and a fresh options.txt (or one the game
+    #    rewrote before the launcher could add the key) carries no `modelPart_cape` line at all,
+    #    which reads as off: the equipped cape never rendered. The launcher now writes the option
+    #    too; this covers the file the game has since rewritten.
+    status_client_rs = root / "crates/sunrise-client-gameplay/src/game/network/remote/status_client.rs"
+    replace_exact(
+        status_client_rs,
+        '            let show_cape = self.client.settings.file.bool("modelPart_cape");\n',
+        '            let mut show_cape = self.client.settings.file.bool("modelPart_cape");\n'
+        '            // Nemesis: the launcher-equipped cape implies the player wants it on. The\n'
+        '            // launcher writes `modelPart_cape` into options.txt before the game starts, but\n'
+        '            // the game rewrites that file from memory, so a cape equipped mid-session (or\n'
+        '            // on a profile whose file predates the option) must still show.\n'
+        '            if !show_cape\n'
+        '                && sunrise_gameplay_common::game::options_path()\n'
+        '                    .parent()\n'
+        '                    .map(|dir| dir.join("nemesis-cape.png").is_file())\n'
+        '                    .unwrap_or(false)\n'
+        '            {\n'
+        '                show_cape = true;\n'
+        '            }\n',
+    )
+
     # 1. Sync in-launcher equipped cape (`nemesis-cape.png`) cleanly into Starling's wardrobe
     #    for Ely.by, Offline, and Microsoft accounts without forcing an external browser.
     wardrobe_rs = root / "crates/sunrise-client-gameplay/src/game/starling/own_skin/wardrobe.rs"
@@ -2983,10 +3007,12 @@ def patch_wavy_capes_and_elyby_cape(root: Path) -> None:
         '        let choice = CapeChoice::load(&Self::player_dir(), key.as_deref()).unwrap_or_default();\n'
         '        let image = Self::cape_image(&choice).ok().flatten();',
         '        let mut choice = CapeChoice::load(&Self::player_dir(), key.as_deref()).unwrap_or_default();\n'
-        '        if matches!(choice, CapeChoice::Account)\n'
-        '            && Self::player_dir().join("nemesis-cape.png").is_file()\n'
-        '        {\n'
-        '            choice = CapeChoice::Local("nemesis-cape".to_string());\n'
+        '        // Nemesis: the launcher writes nemesis-cape.png when a cape is equipped there and\n'
+        '        // deletes it when the cape is taken off, so the file is the player\'s most recent\n'
+        '        // choice. It outranks what the wardrobe remembers from an earlier session in the\n'
+        '        // game, which used to keep the launcher\'s cape from ever appearing.\n'
+        '        if Self::player_dir().join(\"nemesis-cape.png\").is_file() {\n'
+        '            choice = CapeChoice::Local(\"nemesis-cape\".to_string());\n'
         '        }\n'
         '        let image = Self::cape_image(&choice).ok().flatten();',
     )

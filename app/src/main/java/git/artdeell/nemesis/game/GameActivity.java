@@ -120,6 +120,11 @@ public class GameActivity extends BaseActivity implements ControlButtonMenuListe
     @Override
     public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        // The game process outlives the activity: a session that ended while the mouse was
+        // grabbed leaves the static flag set, and the engine only reports changes. Starting a
+        // new session with it still set hides the in-game overlay and gates the touch controls
+        // off as if the game were already playing.
+        git.artdeell.nemesis.game.platform.Platform.resetGrabState();
         instance = Instances.loadSelectedInstance();
         account = Accounts.getCurrent();
         if(instance == null) {

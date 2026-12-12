@@ -7,6 +7,19 @@ public class SkinItem {
     public static final int SOURCE_SKINMC = 0;
     public static final int SOURCE_KLAUNCHER = 1;
     public static final int SOURCE_IMPORTED = 2;
+    public static final int SOURCE_NAMEMC = 3;
+    public static final int SOURCE_EMILART = 4;
+
+    /** Short name of the library an item came from, shown on its card. */
+    public String sourceName() {
+        switch (source) {
+            case SOURCE_KLAUNCHER: return "KLauncher";
+            case SOURCE_NAMEMC: return "NameMC";
+            case SOURCE_SKINMC: return "SkinMC";
+            case SOURCE_EMILART: return "Emil.art";
+            default: return "Imported";
+        }
+    }
 
     public final String id;
     public final String name;

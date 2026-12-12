@@ -1261,8 +1261,20 @@
     <string name="vml_hs_err_pointer">The JVM wrote a crash report: %1$s\nAttach it when reporting the problem.</string>
     <string name="search_content_shaders_ingame">Shader packs are browsed in-game for now: Options &gt; Shaders &gt; Shader Packs.</string>
     <string name="capes_apply">Apply cape</string>
+    <string name="capes_selected">Selected cape</string>
+    <string name="capes_source_all">All</string>
+    <string name="capes_source_klauncher">KLauncher</string>
+    <string name="capes_source_namemc">NameMC</string>
+    <string name="capes_source_skinmc">SkinMC</string>
+    <string name="capes_source_emilart">Emil.art</string>
+    <string name="capes_source_line">%1$s · %2$s</string>
+    <string name="capes_kind_single">single frame</string>
     <string name="capes_select_hint">Select a cape to preview it</string>
     <string name="capes_no_result">No capes found</string>
+    <!-- The way into the in-game menu: a Minecraft button on the title and menu screens. -->
+    <string name="overlay_extra_options">EXTRA OPTIONS</string>
+    <string name="home_overlay_permission">Allow EXTRA OPTIONS over the game</string>
+    <string name="home_overlay_status">Overlay: %1$s</string>
     <string name="capes_error">Failed to load the cape library</string>
     <string name="capes_applying_to">Applying cape to %1$s</string>
     <string name="rust_settings_profile_card">Profile &amp; Interface</string>
@@ -1298,6 +1310,9 @@
     <string name="overlay_fab_desc">Nemesis in-game overlay</string>
     <string name="overlay_drag_desc">Drag to move the overlay</string>
     <string name="overlay_floating_failed">Overlay could not attach as a floating window; using the standard layer</string>
+    <string name="overlay_permission_title">Show the overlay over the game</string>
+    <string name="overlay_permission_message">The EXTRA OPTIONS button has to be drawn in a window of its own to sit on top of the game. Allow Nemesis to draw over other apps and it will be there on every menu and title screen.</string>
+    <string name="overlay_permission_grant">Allow</string>
     <string name="overlay_close_desc">Close overlay</string>
     <string name="overlay_back_desc">Back</string>
     <string name="overlay_tab_menu">Menu</string>

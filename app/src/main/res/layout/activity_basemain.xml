@@ -18,7 +18,8 @@
 		<git.artdeell.nemesis.input.ControlLayout
 			android:id="@+id/main_control_layout"
 			android:layout_width="match_parent"
-			android:layout_height="match_parent">
+			android:layout_height="match_parent"
+			android:splitMotionEvents="true">
 
 			<git.artdeell.nemesis.game.GameView
 				android:id="@+id/main_game_render_view"

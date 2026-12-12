@@ -102,6 +102,21 @@ public final class RustOverlayHost implements InGameOverlayHost {
         return new Intent(activity, CustomControlsActivity.class);
     }
 
+    /**
+     * The overlay must be a window of its own.
+     *
+     * <p>A NativeActivity calls {@link android.view.Window#takeSurface} in {@code onCreate}, and
+     * that call has a documented consequence: "the window's view hierarchy will no longer draw
+     * into the surface". The game owns the window's surface outright and writes its frames
+     * straight into it, so nothing added to the decor view — the overlay included — is ever
+     * composited, no matter how it is ordered or re-ordered. Views there still measure, lay out
+     * and receive touches, which is why every check says the button is on screen while the
+     * player sees nothing at all.</p>
+     *
+     * <p>So the overlay lives in a second window: the system overlay window when the player has
+     * allowed drawing over other apps, and otherwise a sub-panel of the game's window, which
+     * needs no permission. Both are separate surfaces, so the game cannot paint over them.</p>
+     */
     @Override public boolean useFloatingWindow() {
         return true;
     }

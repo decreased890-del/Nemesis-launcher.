@@ -11,6 +11,8 @@
         android:required="false" />
 
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- The in-game overlay of the Rust edition needs it when the device refuses a sub-window -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <!-- Needed to keep the game directory in shared storage and to browse it. -->
     <uses-permission
         android:name="android.permission.MANAGE_EXTERNAL_STORAGE"

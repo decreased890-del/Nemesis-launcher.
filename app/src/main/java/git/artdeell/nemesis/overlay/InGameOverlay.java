@@ -3,10 +3,13 @@ package git.artdeell.nemesis.overlay;
 import android.app.Activity;
 import android.content.Context;
 import android.content.Intent;
+import android.net.Uri;
+import android.provider.Settings;
 import android.graphics.Point;
 import android.media.projection.MediaProjectionManager;
 import android.os.Handler;
 import android.os.Looper;
+import android.view.Gravity;
 import android.view.LayoutInflater;
 import android.os.Build;
 import android.graphics.PixelFormat;
@@ -92,14 +95,31 @@ public final class InGameOverlay {
     private int restoreAttempts;
     private boolean isOpen;
     private boolean sessionFabHidden;
+    /** How many times the floating panel failed to attach before falling back to the decor. */
+    private int attachRetries;
     private boolean rustHudNoteShown;
     /** True once the overlay window was added through the WindowManager (Rust/NativeActivity path). */
     private boolean floatingWindow;
+
+    /**
+     * True while the overlay is a window of its own, sized to what it shows. Such a window is
+     * touchable only where it is: the rest of the screen belongs to the game, so the overlay is
+     * never laid out edge to edge and its button is not dragged (it would leave the window and
+     * be clipped); it sits at the top right, where the player expects it.
+     */
+    private boolean windowOverlay;
     private WindowManager windowManager;
 
     private int recRes = 720;
     private int recFps = 60;
     private boolean captureWith = true;
+
+    /**
+     * Whether this edition has its own in-game chrome, in which case the button steps aside while
+     * the game holds the mouse. Decided once in {@link #attach()}: the grab listener is created
+     * as a field initializer, before the constructor has handed over the host.
+     */
+    private boolean hideWhileGrabbing;
 
     private final Runnable recordingPoller = new Runnable() {
         @Override public void run() {
@@ -117,28 +137,63 @@ public final class InGameOverlay {
 
     public void attach() {
         if (isAttached) return;
+        hideWhileGrabbing = host.hasJavaHud();
+        // Marked at once: the window attempt below may be retried from a posted message, and a
+        // retry that sees this still false believes the overlay was detached and quietly gives up.
+        isAttached = true;
         Activity activity = host.activity();
 
-        root = (FrameLayout) LayoutInflater.from(activity)
-                .inflate(R.layout.view_in_game_overlay, null, false);
+        // Two editions, two ways in. The Rust edition gets the Minecraft EXTRA OPTIONS button;
+        // the Java edition keeps the floating button it has always had, untouched.
+        root = (FrameLayout) LayoutInflater.from(activity).inflate(
+                host.useFloatingWindow() ? R.layout.view_in_game_overlay_rust
+                        : R.layout.view_in_game_overlay,
+                null, false);
+        if (host.useFloatingWindow() && !Settings.canDrawOverlays(activity)) {
+            // Without the permission the overlay depends on a sub-window that some devices accept
+            // and never show. Ask once, up front, so the reliable window type is available.
+            showPermissionDialog(activity);
+        }
         if (host.useFloatingWindow()) {
+            // Decided here, not when the window finally appears: the attempt below may be posted
+            // to a later frame, and the button must not be given a drag listener meanwhile.
+            windowOverlay = true;
             // NativeActivity: the game keeps drawing over its window's surface, so any view added
-            // to the decor hierarchy is erased by the next frame. Install the overlay as its own
-            // sub-panel window (same layer family as dialogs) that passes unconsumed touches
-            // through to the game (FLAG_NOT_TOUCH_MODAL) and never takes keyboard focus.
-            try {
-                addFloatingWindow(activity);
-            } catch (Throwable t) {
-                android.util.Log.w("NemesisOverlay", "Floating overlay failed; falling back to the decor view", t);
-                toast(activity.getString(R.string.overlay_floating_failed));
-                ViewGroup decor = (ViewGroup) activity.getWindow().getDecorView();
-                decor.addView(root, new FrameLayout.LayoutParams(
-                        FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+            // to the decor hierarchy is erased by the next frame. When the user has already
+            // allowed drawing over other apps, the system overlay window is the one type that is
+            // guaranteed to sit above the game on every device, so it is preferred; otherwise the
+            // overlay goes into a sub-panel window (same layer family as dialogs) that passes
+            // unconsumed touches through to the game and never takes keyboard focus.
+            if (Settings.canDrawOverlays(activity) && addSystemOverlay(activity)) {
+                android.util.Log.i("NemesisOverlay", "Overlay attached as a system overlay window");
+            } else {
+                try {
+                    addFloatingWindow(activity);
+                } catch (Throwable t) {
+                    android.util.Log.w("NemesisOverlay",
+                            "Floating overlay failed; falling back to the decor view", t);
+                    giveUpFloating(activity, t);
+                }
             }
         } else {
-            ViewGroup decor = (ViewGroup) activity.getWindow().getDecorView();
+            // The Java edition: a normal Activity window, whose view hierarchy is drawn by the
+            // framework, so the overlay belongs in the decor and is ordered above the game view.
+            // (A NativeActivity cannot do this at all: it takes the window's surface in onCreate
+            // and the hierarchy stops drawing — see RustOverlayHost.useFloatingWindow.)
+            final ViewGroup decor = (ViewGroup) activity.getWindow().getDecorView();
             decor.addView(root, new FrameLayout.LayoutParams(
                     FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+            root.bringToFront();
+            decor.setOnHierarchyChangeListener(new ViewGroup.OnHierarchyChangeListener() {
+                @Override public void onChildViewAdded(View parent, View child) {
+                    if (root != null && root.getParent() == parent) root.bringToFront();
+                }
+
+                @Override public void onChildViewRemoved(View parent, View child) {
+                    if (root != null && root.getParent() == parent) root.bringToFront();
+                }
+            });
+            recordAttach("the game's own window");
         }
 
         bindViews();
@@ -183,6 +238,7 @@ public final class InGameOverlay {
                 // The window already went away with the activity.
             }
             floatingWindow = false;
+            windowOverlay = false;
         } else {
             ViewGroup parent = root != null ? (ViewGroup) root.getParent() : null;
             if (parent != null) parent.removeView(root);
@@ -194,73 +250,230 @@ public final class InGameOverlay {
 
     private void addFloatingWindow(@NonNull Activity activity) {
         View decor = activity.getWindow().getDecorView();
-        android.os.IBinder token = decor.getWindowToken();
-        if (token == null) {
-            // attach() runs before the decor is attached to its window (onCreate): defer once.
-            if (decor.isAttachedToWindow()) {
-                throw new IllegalStateException("Decor has no window token");
-            }
-            decor.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
-                @Override public void onViewAttachedToWindow(View v) {
-                    v.removeOnAttachStateChangeListener(this);
-                    try {
-                        addFloatingWindow(activity);
-                    } catch (Throwable t) {
-                        android.util.Log.w("NemesisOverlay", "Deferred floating overlay failed; falling back to the decor view", t);
-                        try {
-                            Toast.makeText(activity, R.string.overlay_floating_failed, Toast.LENGTH_LONG).show();
-                        } catch (Throwable ignored) {
-                            // The log line above is the record.
-                        }
-                        ViewGroup parent = (ViewGroup) activity.getWindow().getDecorView();
-                        if (root.getParent() == null) {
-                            parent.addView(root, new FrameLayout.LayoutParams(
-                                    FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
-                        }
+        if (decor.getWindowToken() == null) {
+            // attach() runs before the decor is attached to its window (onCreate), so the token
+            // only appears on the first traversal. Adding a window from inside that traversal is
+            // refused on some ROMs, so the attempt is posted to the next frame instead.
+            if (!decor.isAttachedToWindow()) {
+                decor.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
+                    @Override public void onViewAttachedToWindow(View v) {
+                        v.removeOnAttachStateChangeListener(this);
+                        mainHandler.post(() -> addFloatingWindow(activity));
                     }
-                }
-                @Override public void onViewDetachedFromWindow(View v) {
-                }
-            });
+                    @Override public void onViewDetachedFromWindow(View v) {
+                    }
+                });
+                return;
+            }
+            mainHandler.postDelayed(() -> addFloatingWindow(activity), 120);
             return;
         }
-        windowManager = (WindowManager) activity.getSystemService(Context.WINDOW_SERVICE);
+        attemptAddFloatingWindow(activity);
+    }
+
+    /**
+     * Adds the panel window, retrying a couple of times: some ROMs only accept the sub-window
+     * token once the activity has been resumed for a moment.
+     */
+    private void attemptAddFloatingWindow(@NonNull Activity activity) {
+        if (!isAttached || floatingWindow || root == null) return;
         if (windowManager == null) {
-            throw new IllegalStateException("No WindowManager in this context");
+            windowManager = (WindowManager) activity.getSystemService(Context.WINDOW_SERVICE);
+        }
+        if (windowManager == null) {
+            giveUpFloating(activity, new IllegalStateException("No WindowManager in this context"));
+            return;
         }
         WindowManager.LayoutParams lp = new WindowManager.LayoutParams();
         // Sub-panel of the game window: composited above it, no permission needed, removed when
         // the activity goes away. Not focusable (keyboard stays with the game) and not modal
         // (touches that are not consumed by the overlay fall through to the game underneath).
         lp.type = WindowManager.LayoutParams.TYPE_APPLICATION_PANEL;
-        lp.token = token;
+        lp.token = activity.getWindow().getDecorView().getWindowToken();
         lp.flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
                 | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL;
         lp.format = PixelFormat.TRANSLUCENT;
-        lp.width = ViewGroup.LayoutParams.MATCH_PARENT;
-        lp.height = ViewGroup.LayoutParams.MATCH_PARENT;
+        // As with the system window: only as big as its content, so the rest of the screen stays
+        // the game's to touch.
+        lp.width = ViewGroup.LayoutParams.WRAP_CONTENT;
+        lp.height = ViewGroup.LayoutParams.WRAP_CONTENT;
+        lp.gravity = Gravity.TOP | Gravity.END;
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             lp.layoutInDisplayCutoutMode =
                     WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
         }
-        windowManager.addView(root, lp);
+        try {
+            windowManager.addView(root, lp);
+        } catch (Throwable t) {
+            android.util.Log.w("NemesisOverlay", "Floating overlay add failed (attempt "
+                    + (attachRetries + 1) + ")", t);
+            if (attachRetries++ < 3) {
+                mainHandler.postDelayed(() -> attemptAddFloatingWindow(activity),
+                        350L * attachRetries);
+                return;
+            }
+            giveUpFloating(activity, t);
+            return;
+        }
         floatingWindow = true;
+        windowOverlay = true;
+        attachRetries = 0;
+        debugToast("Nemesis overlay: sub-window");
+        recordAttach("sub-window");
+        // addView() returning is no proof the panel is on screen: a token the system accepts but
+        // never attaches leaves an invisible panel, and the NativeActivity keeps drawing over the
+        // decor, which is exactly "the FAB is gone". Check after a few frames and re-add if so.
+        mainHandler.postDelayed(() -> {
+            if (!floatingWindow || root == null || !isAttached) return;
+            if (root.getWindowToken() != null) return;
+            android.util.Log.w("NemesisOverlay", "Floating overlay did not attach; re-adding");
+            try {
+                windowManager.removeView(root);
+            } catch (Throwable ignored) {
+                // nothing to remove
+            }
+            floatingWindow = false;
+            // A second attempt with the same window type usually fails the same way, so try the
+            // type that needs no token before spending another retry on the sub-window.
+            if (Settings.canDrawOverlays(activity) && addSystemOverlay(activity)) return;
+            attemptAddFloatingWindow(activity);
+        }, 900);
+    }
+
+    /**
+     * Every sub-window attempt failed. The overlay can still be shown as a system overlay window
+     * when the user allows the launcher to draw over other apps; that is the one window type that
+     * needs no token and works on every device. Without the permission the panel goes into the
+     * decor view, which the Rust game overdraws — so the user is told what to allow.
+     */
+    private void giveUpFloating(@NonNull Activity activity, Throwable reason) {
+        if (Settings.canDrawOverlays(activity)) {
+            if (addSystemOverlay(activity)) return;
+        }
+        String detail = reason == null ? "" : " (" + reason.getClass().getSimpleName() + ")";
+        toast(activity.getString(R.string.overlay_floating_failed) + detail);
+        if (!Settings.canDrawOverlays(activity)) {
+            showPermissionDialog(activity);
+        }
+        fallbackToDecor(activity);
+    }
+
+    /** The same panel as a system overlay window: no token needed, needs the overlay permission. */
+    private boolean addSystemOverlay(@NonNull Activity activity) {
+        if (windowManager == null) {
+            windowManager = (WindowManager) activity.getSystemService(Context.WINDOW_SERVICE);
+        }
+        if (windowManager == null || root == null) return false;
+        WindowManager.LayoutParams lp = new WindowManager.LayoutParams();
+        lp.type = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
+                ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+                : WindowManager.LayoutParams.TYPE_PHONE;
+        lp.flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+                | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
+                | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS;
+        lp.format = PixelFormat.TRANSLUCENT;
+        // Only as large as what it shows, at the top right: a full-screen window would swallow
+        // every touch on the screen, and the game underneath would stop answering.
+        lp.width = ViewGroup.LayoutParams.WRAP_CONTENT;
+        lp.height = ViewGroup.LayoutParams.WRAP_CONTENT;
+        lp.gravity = Gravity.TOP | Gravity.END;
+        try {
+            windowManager.addView(root, lp);
+            floatingWindow = true;
+            windowOverlay = true;
+            debugToast("Nemesis overlay: system window");
+            recordAttach("system window");
+            return true;
+        } catch (Throwable t) {
+            android.util.Log.w("NemesisOverlay", "System overlay window failed", t);
+            return false;
+        }
+    }
+
+    /** One ask per process: the dialog must not come back on every launch of the game. */
+    private static boolean permissionAsked;
+
+    private void showPermissionDialog(@NonNull Activity activity) {
+        if (permissionAsked) return;
+        permissionAsked = true;
+        // attach() runs from onCreate, while the activity's window has no token yet: a dialog
+        // shown then is refused with BadTokenException, which is how the ask could go missing
+        // entirely. It is shown from the first frame instead, when the token exists.
+        final View decor = activity.getWindow().getDecorView();
+        decor.post(() -> askPermissionNow(activity));
+    }
+
+    private void askPermissionNow(@NonNull Activity activity) {
+        try {
+            new AlertDialog.Builder(activity)
+                    .setTitle(R.string.overlay_permission_title)
+                    .setMessage(R.string.overlay_permission_message)
+                    .setPositiveButton(R.string.overlay_permission_grant, (dialog, which) -> {
+                        try {
+                            Intent intent = new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                                    Uri.parse("package:" + activity.getPackageName()));
+                            activity.startActivity(intent);
+                        } catch (Throwable t) {
+                            try {
+                                activity.startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION));
+                            } catch (Throwable ignored) {
+                                // no settings page on this ROM
+                            }
+                        }
+                    })
+                    .setNegativeButton(android.R.string.cancel, null)
+                    .show();
+        } catch (Throwable t) {
+            // Never silent again: the home screen says the ask was refused, and why.
+            OverlayStatus.record(activity, "permission dialog failed: " + t.getClass().getSimpleName());
+            android.util.Log.w("NemesisOverlay", "Overlay permission dialog failed", t);
+        }
+    }
+
+    /** Last resort: the decor view. A NativeActivity overdraws it, so this is only a fallback. */
+    private void fallbackToDecor(@NonNull Activity activity) {
+        if (root == null || root.getParent() != null) return;
+        windowOverlay = false;
+        try {
+            ViewGroup decor = (ViewGroup) activity.getWindow().getDecorView();
+            decor.addView(root, new FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+            // The game's surface view is a child of the same window; a later sibling draws above
+            // it, so make sure the overlay really is the last one.
+            root.bringToFront();
+            debugToast("Nemesis overlay: standard layer");
+            recordAttach("standard layer (the game draws over it)");
+        } catch (Throwable t) {
+            android.util.Log.w("NemesisOverlay", "Decor fallback failed too", t);
+        }
     }
 
     // ----------------------------------------------------------- grab-state gating
 
     private final PlatformGrabListener grabListener = grabbing -> {
-        if (grabbing) {
-            // Entered the world (or the game grabbed the pointer): the overlay belongs to the
-            // menu and title screens only. Close the panel if it was open.
+        if (grabbing && hideWhileGrabbing) {
+            // The Java game draws its own HUD over the screen: there the overlay belongs to the
+            // menu and title screens, so an open panel closes when the world starts.
             if (isOpen) closePanel();
         }
         updateFabVisibility();
     };
 
+    /**
+     * Whether the game wants the button out of the way right now.
+     *
+     * <p>The Rust edition captures the pointer for as long as the player looks around, which is
+     * most of a session, and it has no Java HUD to reach a menu through — hiding the button
+     * there made the overlay unreachable for exactly the time it is needed. So the grab state
+     * only hides it for the edition that has its own in-game chrome.
+     */
+    private boolean hideButtonForGame() {
+        return hideWhileGrabbing && Platform.isGrabbing();
+    }
+
     private void updateFabVisibility() {
         if (fab == null) return;
-        boolean hidden = sessionFabHidden || Platform.isGrabbing();
+        boolean hidden = sessionFabHidden || hideButtonForGame();
         fab.setVisibility(hidden ? View.GONE : View.VISIBLE);
     }
 
@@ -299,9 +512,11 @@ public final class InGameOverlay {
 
     private void wire() {
         View panelHeader = root.findViewById(R.id.overlay_panel_header);
-        fab.setOnTouchListener(makeDragListener(fab, PREF_FAB_X, PREF_FAB_Y, true));
-        if (panelHeader != null) {
-            panelHeader.setOnTouchListener(makeDragListener(panel, PREF_PANEL_X, PREF_PANEL_Y, false));
+        if (!windowOverlay) {
+            fab.setOnTouchListener(makeDragListener(fab, PREF_FAB_X, PREF_FAB_Y, true));
+            if (panelHeader != null) {
+                panelHeader.setOnTouchListener(makeDragListener(panel, PREF_PANEL_X, PREF_PANEL_Y, false));
+            }
         }
         closeButton.setOnClickListener(v -> closePanel());
 
@@ -474,7 +689,7 @@ public final class InGameOverlay {
     }
 
     private void restorePositions() {
-        if (root == null) return;
+        if (root == null || windowOverlay) return;
         applyPos(fab, PREF_FAB_X, PREF_FAB_Y);
         applyPos(panel, PREF_PANEL_X, PREF_PANEL_Y);
     }
@@ -582,11 +797,11 @@ public final class InGameOverlay {
     }
 
     private void openPanel() {
-        if (sessionFabHidden || Platform.isGrabbing()) return;
+        if (sessionFabHidden || hideButtonForGame()) return;
         // Bound the panel to the decor height so it never overflows landscape screens; the
         // content scrolls inside the ScrollView. There is no maxHeight API for ScrollView, so the
         // panel measures itself against the cap and the exact height is pinned on the LayoutParams.
-        int decorH = root.getHeight() > 0 ? root.getHeight()
+        int decorH = root.getHeight() > 0 && !windowOverlay ? root.getHeight()
                 : Tools.currentDisplayMetrics != null ? Tools.currentDisplayMetrics.heightPixels : 1080;
         int cap = (int) (decorH * 0.92f);
         int panelWidth = Math.round(344 * root.getResources().getDisplayMetrics().density);
@@ -903,6 +1118,22 @@ public final class InGameOverlay {
         long minutes = totalSeconds / 60;
         long seconds = totalSeconds % 60;
         return String.format(Locale.ROOT, "%02d:%02d", minutes, seconds);
+    }
+
+    /**
+     * The overlay lives in the game's process; the launcher can only learn what happened there
+     * through a file both processes can read.
+     */
+    private static final String STATUS_FILE = "overlay-status.txt";
+
+    private void recordAttach(String outcome) {
+        OverlayStatus.record(host.activity(), outcome);
+    }
+
+    /** A build-check line for the test builds: which window the overlay ended up in. */
+    private void debugToast(String message) {
+        if (!git.artdeell.nemesis.BuildConfig.DEBUG) return;
+        toast(message);
     }
 
     private void toast(String message) {

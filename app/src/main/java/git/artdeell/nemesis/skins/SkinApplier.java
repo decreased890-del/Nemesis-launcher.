@@ -18,6 +18,8 @@ import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
@@ -31,6 +33,7 @@ import git.artdeell.nemesis.authenticator.listener.LoginListener;
 import git.artdeell.nemesis.instances.Instance;
 import git.artdeell.nemesis.instances.Instances;
 import git.artdeell.nemesis.rust.RustClientManager;
+import git.artdeell.nemesis.rust.RustConfigStore;
 import git.artdeell.nemesis.utils.FileUtils;
 
 /**
@@ -210,10 +213,9 @@ public class SkinApplier {
     }
 
     private static void syncSkinBytesToRust(Context context, byte[] png, boolean slim) throws IOException {
-        writeSkinFile(context.getFilesDir(), png, slim);
-        writeSkinFile(new File(context.getFilesDir(), "starling"), png, slim);
-        writeSkinFile(RustClientManager.sharedRustFolder(context), png, slim);
-        writeSkinFile(RustClientManager.getActiveGameDir(context), png, slim);
+        for (File dir : rustPlayerDirs(context)) {
+            writeSkinFile(dir, png, slim);
+        }
     }
 
     private static void writeSkinFile(File dir, byte[] png, boolean slim) throws IOException {
@@ -314,10 +316,110 @@ public class SkinApplier {
     }
 
     private static void syncCapeBytesToRust(Context context, byte[] png) throws IOException {
-        writeCapeFile(context.getFilesDir(), png);
-        writeCapeFile(new File(context.getFilesDir(), "starling"), png);
-        writeCapeFile(RustClientManager.sharedRustFolder(context), png);
-        writeCapeFile(RustClientManager.getActiveGameDir(context), png);
+        byte[] normalized = normalizeCapeForRust(png);
+        for (File dir : rustPlayerDirs(context)) {
+            writeCapeFile(dir, normalized);
+        }
+        ensureCapeModelPart(context);
+    }
+
+    /**
+     * The Rust engine reads a cape only at 64x32 (or the older 22x17): its {@code read_cape}
+     * rejects every other size with "A cape is 64x32 (or the older 22x17) pixels". The cape
+     * libraries hand out HD sheets — a 128x64 or larger frame is normal there — and such a file
+     * was written as it came, so the engine refused it and no cape appeared in game. The file
+     * for the engine is therefore always scaled to 64x32; the Java edition keeps the original
+     * through CustomSkinLoader, which has no such limit.
+     */
+    private static byte[] normalizeCapeForRust(byte[] png) {
+        if (png == null) return null;
+        Bitmap bitmap = BitmapFactory.decodeByteArray(png, 0, png.length);
+        if (bitmap == null) return png;
+        try {
+            int width = bitmap.getWidth();
+            int height = bitmap.getHeight();
+            if ((width == 64 && height == 32) || (width == 22 && height == 17)) return png;
+            Bitmap scaled = Bitmap.createScaledBitmap(bitmap, 64, 32, true);
+            if (scaled == null) return png;
+            try {
+                ByteArrayOutputStream out = new ByteArrayOutputStream();
+                if (!scaled.compress(Bitmap.CompressFormat.PNG, 100, out)) return png;
+                return out.toByteArray();
+            } finally {
+                if (scaled != bitmap) scaled.recycle();
+            }
+        } catch (RuntimeException e) {
+            android.util.Log.w("SkinApplier", "Could not scale the cape for the Rust engine", e);
+            return png;
+        } finally {
+            bitmap.recycle();
+        }
+    }
+
+    /**
+     * Every folder the Rust engine may treat as the player directory on this device.
+     *
+     * <p>The engine runs with {@code current_dir} = the shared Starling folder when the storage
+     * probe passed, otherwise the app's own files dir — and a profile appends
+     * {@code profiles/profile-<n>} to either. The launcher's own idea of the active folder only
+     * follows the shared folder, so a device that fell back to private storage (or the other way
+     * round between launches) would otherwise get a cape written where the game never looks.</p>
+     */
+    /**
+     * What the launcher knows about the cape the Rust edition should be wearing: where the file
+     * was written, whether it is there, and at what size. The engine reads a cape only at 64x32,
+     * so the size is the difference between a cape that shows and one that is silently refused.
+     */
+    public static String capeReport(Context context) {
+        StringBuilder report = new StringBuilder();
+        for (File dir : rustPlayerDirs(context)) {
+            File cape = new File(dir, RUST_CAPE_FILE);
+            report.append(cape.getPath());
+            if (!cape.isFile()) {
+                report.append("  - missing");
+            } else {
+                report.append("  - ").append(cape.length()).append(" bytes");
+                BitmapFactory.Options bounds = new BitmapFactory.Options();
+                bounds.inJustDecodeBounds = true;
+                BitmapFactory.decodeFile(cape.getAbsolutePath(), bounds);
+                if (bounds.outWidth > 0) {
+                    report.append(", ").append(bounds.outWidth).append("x").append(bounds.outHeight);
+                }
+            }
+            report.append('\n');
+        }
+        return report.toString();
+    }
+
+    static List<File> rustPlayerDirs(Context context) {
+        List<File> dirs = new ArrayList<>();
+        File files = context.getFilesDir();
+        dirs.add(files);
+        dirs.add(new File(files, "starling"));
+        File shared = RustClientManager.sharedRustFolder(context);
+        if (shared != null) dirs.add(shared);
+        dirs.add(RustClientManager.getActiveGameDir(context));
+        int profile = new RustConfigStore(context).getProfile();
+        if (profile > 0) {
+            String sub = "profiles/profile-" + profile;
+            dirs.add(new File(files, sub));
+            if (shared != null) dirs.add(new File(shared, sub));
+        }
+        return dirs;
+    }
+
+    /**
+     * The engine hides every cape while Options &gt; Skin Customization &gt; Cape is off, and an
+     * options.txt without the key (a fresh profile, or one the game rewrote before this existed)
+     * reads as off — the equipped cape was written to disk but never rendered. Equipping a cape
+     * means the player wants to see it, so turn the model part on before the game next reads it.
+     */
+    private static void ensureCapeModelPart(Context context) {
+        try {
+            new RustConfigStore(context).setOption("modelPart_cape", "true");
+        } catch (Throwable t) {
+            android.util.Log.w("SkinApplier", "Could not enable the cape model part", t);
+        }
     }
 
     private static void writeCapeFile(File dir, byte[] png) throws IOException {

@@ -227,9 +227,15 @@ public class StarlingActivity extends NativeActivity {
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        // Written first, before anything can fail: if the overlay never appears, the home screen
+        // then says whether the game got as far as asking for it, which is the difference between
+        // a window that is not drawn and code that never ran.
+        git.artdeell.nemesis.overlay.OverlayStatus.record(this, "game starting");
         StartupRecovery.begin(this);
         git.artdeell.nemesis.overlay.OverlayQuickSettings.reapplyRust(this);
         boolean loaded = loadGame();
+        git.artdeell.nemesis.overlay.OverlayStatus.record(this,
+                loaded ? "engine loaded, attaching overlay" : "no engine, overlay not requested");
         // Before super.onCreate starts the game's thread, which reads it first thing.
         if (loaded) {
             onStorage(sharedFolder(this));
@@ -294,10 +300,24 @@ public class StarlingActivity extends NativeActivity {
                     });
         }
         hideSystemBars();
+        // A previous session may have ended while the mouse was grabbed: the process (and the
+        // static grab flag with it) outlives the activity, and the engine only reports changes,
+        // so without this the overlay would start convinced it is in gameplay and never show
+        // its button. Clear it before the first reader.
+        git.artdeell.nemesis.game.platform.Platform.resetGrabState();
         try {
             overlay = new InGameOverlay(new RustOverlayHost(this));
             overlay.attach();
+            // The window is held back until the game says it drew (see the pre-draw listener
+            // above), and the overlay lives inside that window: without this the button would
+            // only appear once the ten second fallback let the window draw. The game's own
+            // surface covers whatever the window shows meanwhile.
+            if (!drawn) {
+                decor.postDelayed(() -> { if (!drawn) showFirstFrame(); }, 400L);
+            }
         } catch (Throwable e) {
+            git.artdeell.nemesis.overlay.OverlayStatus.record(this,
+                    "attach failed: " + e.getClass().getSimpleName());
             android.util.Log.w("starling", "Failed to attach the in-game overlay", e);
             try {
                 Toast.makeText(this, R.string.overlay_floating_failed, Toast.LENGTH_LONG).show();
