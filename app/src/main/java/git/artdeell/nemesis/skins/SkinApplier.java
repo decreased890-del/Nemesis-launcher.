@@ -6,14 +6,11 @@ import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.net.Uri;
 
-import org.apache.commons.io.IOUtils;
-
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
-import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
@@ -39,8 +36,9 @@ import git.artdeell.nemesis.utils.FileUtils;
 /**
  * Puts a skin or a cape on the selected account.
  * Microsoft accounts upload skins to Mojang, while capes (and Ely.by / Offline skins & capes)
- * are equipped seamlessly inside the launcher for both Rust (wardrobe, local skin fallback +
- * wavy cape) and Java (CustomSkinLoader).
+ * are equipped seamlessly inside the launcher for both Rust (the engine's own wardrobe in
+ * {@code game-wardrobe/} + {@code nemesis-skins.json}, the {@code nemesis-cape.png} marker, and
+ * the local skin fallback) and Java (CustomSkinLoader's {@code LocalSkin/} folder).
  */
 public class SkinApplier {
     private static final String SKIN_UPLOAD_URL = "https://api.minecraftservices.com/minecraft/profile/skins";
@@ -131,6 +129,7 @@ public class SkinApplier {
         try (FileOutputStream outputStream = new FileOutputStream(stored)) {
             outputStream.write(png);
         }
+        // `stored` keeps the choice for the next launch (syncActiveCapeToRust / syncActiveSkinToRust).
         if (!cape) {
             try (FileOutputStream outputStream = new FileOutputStream(new File(directory, key + ".model"))) {
                 outputStream.write((slim ? "slim" : "classic").getBytes(StandardCharsets.UTF_8));
@@ -147,39 +146,347 @@ public class SkinApplier {
         } else {
             syncCapeBytesToRust(context, png);
         }
-        // CustomSkinLoader and similar mods read <game dir>/CustomSkinLoader/{skins,capes}/<name>.png
+        syncToCustomSkinLoader(png, cape, account.username);
+    }
+
+    /** The Java game's copy of the equipped texture, as CustomSkinLoader reads it. */
+    private static void syncToCustomSkinLoader(byte[] png, boolean cape, String username) {
+        if (png == null) return;
         File gameDirectory = gameDirectory();
-        if (gameDirectory != null) {
-            File cslRoot = new File(gameDirectory, CUSTOM_SKIN_LOADER);
-            File target = new File(cslRoot, cape ? "capes" : "skins");
-            FileUtils.ensureDirectory(target);
-            try (InputStream inputStream = new FileInputStream(stored);
-                 OutputStream outputStream = new FileOutputStream(new File(target, account.username + ".png"))) {
-                IOUtils.copy(inputStream, outputStream);
-            }
+        if (gameDirectory == null) return;
+        File cslRoot = new File(gameDirectory, CUSTOM_SKIN_LOADER);
+        try {
+            writeCustomSkinLoaderTexture(cslRoot, cape, username, png);
             ensureCustomSkinLoaderConfig(cslRoot);
+        } catch (Throwable t) {
+            android.util.Log.w("SkinApplier", "Could not hand the " + (cape ? "cape" : "skin")
+                    + " to CustomSkinLoader", t);
         }
     }
 
-    /** Ensures CustomSkinLoader prioritizes local skins/capes equipped in-launcher. */
-    private static void ensureCustomSkinLoaderConfig(File cslRoot) {
+    /**
+     * Writes a texture where CustomSkinLoader's own local profile looks for it:
+     * {@code LocalSkin/skins/<name>.png} and {@code LocalSkin/capes/<name>.png} under the mod's
+     * folder.
+     *
+     * <p>The old place, {@code CustomSkinLoader/capes/<name>.png}, held a copy no configuration
+     * pointed at: CustomSkinLoader reads a local path relative to its own folder, and its
+     * built-in LocalSkin profile ({@code LocalSkin/capes/{USERNAME}.png}) is what the default
+     * configuration resolves, so an equipped cape never reached the Java game. Every account's
+     * name gets a copy — the game looks a texture up by the name it plays as, and the launcher
+     * cannot know whether that is this account's name or a profile's.
+     */
+    private static void writeCustomSkinLoaderTexture(File cslRoot, boolean cape, String username, byte[] png)
+            throws IOException {
+        if (username == null || username.trim().isEmpty()) return;
+        username = username.trim();
+        File target = new File(new File(cslRoot, "LocalSkin"), cape ? "capes" : "skins");
+        FileUtils.ensureDirectory(target);
+        File name = new File(target, username + ".png");
+        try (OutputStream outputStream = new FileOutputStream(name)) {
+            outputStream.write(png);
+        }
+    }
+
+    /** Removes the cape the launcher handed CustomSkinLoader, so the account's own shows again. */
+    private static void removeCustomSkinLoaderCape(String username) {
+        if (username == null || username.trim().isEmpty()) return;
+        File gameDirectory = gameDirectory();
+        if (gameDirectory == null) return;
+        File cslRoot = new File(gameDirectory, CUSTOM_SKIN_LOADER);
+        File name = new File(new File(new File(cslRoot, "LocalSkin"), "capes"), username.trim() + ".png");
+        if (name.isFile()) //noinspection ResultOfMethodCallIgnored
+            name.delete();
+    }
+
+    /**
+     * Points CustomSkinLoader's load list at the files the launcher writes.
+     *
+     * <p>The file is the mod's own configuration, so only its load list is rewritten: an invalid
+     * one would cost every other source the player configured. It is a JSON object of options
+     * and {@code loadlist} entries ({@code {"name", "type", "skin", "cape"}}, an {@code elytra}
+     * optional); the old writer emitted an object with {@code "enable"} instead, which the mod's
+     * deserializer cannot read, and a {@code "type": "Legacy"} entry whose paths did not exist.
+     * CustomSkinLoader treats a config it cannot read as missing and replaces it, so a broken one
+     * silently dropped the player's list too.
+     */
+    static void ensureCustomSkinLoaderConfig(File cslRoot) {
         try {
             File cfg = new File(cslRoot, "CustomSkinLoader.json");
-            if (cfg.exists()) return;
-            String json = "{\n"
-                    + "  \"enable\": true,\n"
-                    + "  \"enableDynamicSkull\": true,\n"
-                    + "  \"enableTransparentSkin\": true,\n"
-                    + "  \"loadlist\": [\n"
-                    + "    {\"name\": \"LocalSkin\", \"type\": \"Legacy\", \"skin\": \"CustomSkinLoader/skins/{USERNAME}.png\", \"cape\": \"CustomSkinLoader/capes/{USERNAME}.png\"},\n"
-                    + "    {\"name\": \"ElyBy\", \"type\": \"ElyByAPI\"},\n"
-                    + "    {\"name\": \"Mojang\", \"type\": \"MojangAPI\"}\n"
-                    + "  ]\n"
-                    + "}\n";
-            try (FileOutputStream fos = new FileOutputStream(cfg)) {
-                fos.write(json.getBytes(StandardCharsets.UTF_8));
+            org.json.JSONObject root = null;
+            if (cfg.isFile()) {
+                try {
+                    root = new org.json.JSONObject(
+                            org.apache.commons.io.FileUtils.readFileToString(cfg, StandardCharsets.UTF_8));
+                } catch (Throwable broken) {
+                    // Unreadable: replaced with the entry the launcher needs, below.
+                    android.util.Log.w("SkinApplier", "Rewriting an unreadable CustomSkinLoader.json", broken);
+                }
             }
-        } catch (Throwable ignored) {}
+            if (root == null) root = new org.json.JSONObject();
+            org.json.JSONArray loadlist = root.optJSONArray("loadlist");
+            if (loadlist == null) {
+                loadlist = new org.json.JSONArray();
+                root.put("loadlist", loadlist);
+            }
+            boolean local = false;
+            for (int i = 0; i < loadlist.length(); i++) {
+                org.json.JSONObject entry = loadlist.optJSONObject(i);
+                if (entry == null || !"LocalSkin".equals(entry.optString("name"))) continue;
+                // The entry an older build wrote points at `CustomSkinLoader/capes/`, a folder
+                // this launcher no longer writes and now empties; kept, it would name a file
+                // that is not there and no cape would show. Replaced with the entry below.
+                String paths = entry.optString("cape") + entry.optString("skin");
+                local = !paths.contains("CustomSkinLoader/");
+                if (!local) loadlist.remove(i);
+                break;
+            }
+            if (!local) {
+                // The mod's own default load list, with the local profile that names the files
+                // written above. Priority is a number, lower first, as the mod's own defaults.
+                org.json.JSONObject first = new org.json.JSONObject();
+                first.put("name", "LocalSkin");
+                first.put("type", "Legacy");
+                first.put("checkPNG", false);
+                first.put("model", "auto");
+                first.put("skin", "LocalSkin/skins/{USERNAME}.png");
+                first.put("cape", "LocalSkin/capes/{USERNAME}.png");
+                first.put("elytra", "LocalSkin/elytras/{USERNAME}.png");
+                first.put("priority", 710);
+                org.json.JSONObject optifine = new org.json.JSONObject();
+                optifine.put("name", "OptiFine");
+                optifine.put("type", "Legacy");
+                optifine.put("checkPNG", false);
+                optifine.put("model", "auto");
+                optifine.put("cape", "https://optifine.net/capes/{USERNAME}.png");
+                optifine.put("priority", 810);
+                org.json.JSONObject mojang = new org.json.JSONObject();
+                mojang.put("name", "Mojang");
+                mojang.put("type", "MojangAPI");
+                mojang.put("priority", 920);
+                // Local files first, then the account's own skin: the launcher's choice wins over
+                // whatever the profile still has on Mojang. A source the player already listed
+                // is not added twice.
+                loadlist.put(first);
+                for (org.json.JSONObject entry : new org.json.JSONObject[]{optifine, mojang}) {
+                    boolean present = false;
+                    for (int i = 0; i < loadlist.length(); i++) {
+                        org.json.JSONObject other = loadlist.optJSONObject(i);
+                        if (other != null && entry.optString("name").equals(other.optString("name"))) {
+                            present = true;
+                            break;
+                        }
+                    }
+                    if (!present) loadlist.put(entry);
+                }
+            }
+            // The copy an older build wrote where no configuration looked for it.
+            File orphan = new File(cslRoot, "capes");
+            File[] orphans = orphan.listFiles();
+            if (orphans != null) {
+                for (File file : orphans) {
+                    if (file.isFile() && file.getName().toLowerCase(java.util.Locale.ROOT).endsWith(".png")) {
+                        //noinspection ResultOfMethodCallIgnored
+                        file.delete();
+                    }
+                }
+            }
+            // An older build wrote `"enable"`, which the mod does not know; cape loading is its
+            // own option.
+            root.remove("enable");
+            if (!root.has("enableCape")) root.put("enableCape", true);
+            if (!root.has("enableTransparentSkin")) root.put("enableTransparentSkin", true);
+            File part = new File(cslRoot, "CustomSkinLoader.json.part");
+            try (FileOutputStream fos = new FileOutputStream(part)) {
+                fos.write(root.toString(4).getBytes(StandardCharsets.UTF_8));
+                fos.write('\n');
+            }
+            //noinspection ResultOfMethodCallIgnored
+            part.renameTo(cfg);
+        } catch (Throwable t) {
+            android.util.Log.w("SkinApplier", "Could not write CustomSkinLoader.json", t);
+        }
+    }
+
+    // ---- The wardrobe the Rust engine itself reads ----
+
+    /**
+     * Where the engine keeps the image of the cape the launcher equipped.
+     *
+     * <p>{@code nemesis-cape.png} beside {@code options.txt} is only a marker: the engine never
+     * draws it. A cape is drawn from the atlas, and the only way into the atlas is a wardrobe
+     * choice — {@code nemesis-skins.json}'s {@code "cape": {"local": "<id>"}} for the playing
+     * profile, whose image is {@code <player dir>/game-wardrobe/images/<id>.png}.
+     */
+    static final String WARDROBE_DIR = "game-wardrobe";
+    static final String WARDROBE_IMAGES = "images";
+    static final String PROFILE_FILE = "nemesis-skins.json";
+    /**
+     * The id the wardrobe stores the launcher's cape under. A wardrobe id is normally the
+     * SHA-256 of an image, which {@code Library::image} insists on; this one is not, so the
+     * patched engine resolves it by name before it ever asks the library.
+     */
+    static final String WARDROBE_CAPE_ID = "nemesis-cape";
+
+    /**
+     * Puts the equipped cape where the game draws it from: the wardrobe image, and the chosen
+     * cape of every profile the engine may play as.
+     *
+     * <p>Why this and not only the {@code nemesis-cape.png} beside {@code options.txt}: the game
+     * draws a cape from the texture atlas, and the player's own cape reaches it only through the
+     * wardrobe. The engine's {@code wardrobe_cape} resolves the profile's {@code CapeChoice} and
+     * uploads the image of {@code game-wardrobe/images/<id>.png}; the marker file only says a
+     * cape is equipped. A user who equipped one saw nothing in game, because the wardrobe never
+     * held the picture.
+     */
+    static void writeWardrobeCape(File dir, byte[] png) throws IOException {
+        if (dir == null || png == null) return;
+        FileUtils.ensureDirectory(dir);
+        File images = new File(new File(dir, WARDROBE_DIR), WARDROBE_IMAGES);
+        FileUtils.ensureDirectory(images);
+        File image = new File(images, WARDROBE_CAPE_ID + ".png");
+        File tmp = new File(images, WARDROBE_CAPE_ID + ".png.part");
+        try (FileOutputStream fos = new FileOutputStream(tmp)) {
+            fos.write(png);
+        }
+        //noinspection ResultOfMethodCallIgnored
+        tmp.renameTo(image);
+        for (String key : wardrobeProfileKeys(dir)) {
+            selectWardrobeCape(dir, key, WARDROBE_CAPE_ID);
+        }
+    }
+
+    /**
+     * Takes the launcher's cape out of the wardrobe, and out of the engine's drawers. The
+     * profiles' choices go back to the account's own cape: an image named in
+     * {@code nemesis-skins.json} that is not in {@code game-wardrobe/images} makes the engine's
+     * {@code cape_image} fail, and the wardrobe preview then shows a warning instead of the
+     * account's cape.
+     */
+    private static void clearWardrobeCape(File dir) {
+        if (dir == null) return;
+        File images = new File(new File(dir, WARDROBE_DIR), WARDROBE_IMAGES);
+        File[] files = images.listFiles();
+        if (files != null) {
+            for (File file : files) {
+                // the image, and a `.part` a kill mid-write may have left
+                if (file.isFile() && file.getName().startsWith(WARDROBE_CAPE_ID)) {
+                    //noinspection ResultOfMethodCallIgnored
+                    file.delete();
+                }
+            }
+        }
+        File profiles = new File(dir, PROFILE_FILE);
+        if (profiles.isFile()) {
+            try {
+                org.json.JSONObject all = new org.json.JSONObject(
+                        org.apache.commons.io.FileUtils.readFileToString(profiles, StandardCharsets.UTF_8));
+                java.util.Iterator<String> keys = all.keys();
+                boolean changed = false;
+                while (keys.hasNext()) {
+                    org.json.JSONObject entry = all.optJSONObject(keys.next());
+                    org.json.JSONObject choice = entry == null ? null : entry.optJSONObject("cape");
+                    if (choice != null && WARDROBE_CAPE_ID.equals(choice.optString("local"))) {
+                        entry.put("cape", new org.json.JSONObject().put("account", org.json.JSONObject.NULL));
+                        changed = true;
+                    }
+                }
+                if (changed) {
+                    File tmp = new File(dir, PROFILE_FILE + ".part");
+                    try (FileOutputStream fos = new FileOutputStream(tmp)) {
+                        fos.write(all.toString(2).getBytes(StandardCharsets.UTF_8));
+                        fos.write('\n');
+                    }
+                    //noinspection ResultOfMethodCallIgnored
+                    tmp.renameTo(profiles);
+                }
+            } catch (Throwable t) {
+                android.util.Log.w("SkinApplier", "Could not clear the cape in " + PROFILE_FILE, t);
+            }
+        }
+        removeRustCapeFile(dir);
+    }
+
+    /**
+     * The profiles {@code nemesis-skins.json} must name. The engine keys a profile on the
+     * account's bare UUID (Microsoft; {@code ely<uuid>} for Ely.by) or {@code offline:<name>}, as
+     * {@code RustAccountSync} writes them; {@code ""} is the key it reads when no profile is
+     * playing. {@code CapeChoice::load} reads that one key alone (it has no fallback), so every
+     * key the file already holds is kept and named: the launcher cannot know which profile the
+     * engine will play as before the world opens, and a profile that made a skin choice of its
+     * own already has an entry.
+     */
+    private static List<String> wardrobeProfileKeys(File dir) {
+        List<String> keys = new ArrayList<>();
+        File file = new File(dir, PROFILE_FILE);
+        if (file.isFile()) {
+            try {
+                org.json.JSONObject all = new org.json.JSONObject(
+                        org.apache.commons.io.FileUtils.readFileToString(file, StandardCharsets.UTF_8));
+                java.util.Iterator<String> it = all.keys();
+                while (it.hasNext()) keys.add(it.next());
+            } catch (Throwable ignored) {
+                // an unreadable file is replaced below
+            }
+        }
+        try {
+            Account current = Accounts.getCurrent();
+            // An offline account's name is the engine's whole key; the empty key is the choice
+            // every profile falls back to, which is added below in any case.
+            if (current != null && current.username != null
+                    && (current.authType == AuthType.LOCAL || current.isLocal())) {
+                String key = "offline:" + current.username.trim();
+                if (!keys.contains(key)) keys.add(key);
+            } else if (current != null && current.profileId != null && !current.profileId.isEmpty()) {
+                String undashed = current.profileId.replace("-", "").toLowerCase();
+                String key = (current.authType == AuthType.ELY_BY ? "ely" : "") + undashed;
+                if (!keys.contains(key)) keys.add(key);
+            }
+        } catch (Throwable ignored) {
+            // the entries already in the file are still named below
+        }
+        if (!keys.contains("")) keys.add("");
+        return keys;
+    }
+
+    /**
+     * Names the cape {@code id} as the choice of the profile {@code key} in
+     * {@code nemesis-skins.json}, keeping every other value of the file: the skin choice, the
+     * model, and the capes of the other profiles.
+     */
+    private static void selectWardrobeCape(File dir, String key, String id) {
+        File file = new File(dir, PROFILE_FILE);
+        org.json.JSONObject all;
+        if (file.isFile()) {
+            try {
+                all = new org.json.JSONObject(
+                        org.apache.commons.io.FileUtils.readFileToString(file, StandardCharsets.UTF_8));
+            } catch (Throwable e) {
+                // A file the engine cannot read is a file the engine starts over from; replacing
+                // it loses nothing it would have kept.
+                android.util.Log.w("SkinApplier", "Rewriting an unreadable " + PROFILE_FILE, e);
+                all = new org.json.JSONObject();
+            }
+        } else {
+            all = new org.json.JSONObject();
+        }
+        try {
+            org.json.JSONObject entry = all.optJSONObject(key);
+            if (entry == null) entry = new org.json.JSONObject();
+            // The engine's CapeChoice: {"local": "<id>"} for an image of the wardrobe,
+            // {"account": null} and {"hidden": null} for the other two.
+            entry.put("cape", new org.json.JSONObject().put("local", id));
+            all.put(key, entry);
+            File tmp = new File(dir, PROFILE_FILE + ".part");
+            try (FileOutputStream fos = new FileOutputStream(tmp)) {
+                fos.write(all.toString(2).getBytes(StandardCharsets.UTF_8));
+                fos.write('\n');
+            }
+            //noinspection ResultOfMethodCallIgnored
+            tmp.renameTo(file);
+        } catch (Throwable t) {
+            android.util.Log.w("SkinApplier", "Could not choose the cape in " + PROFILE_FILE, t);
+        }
     }
 
     /** Syncs the current account's locally equipped skin (if any) into Rust's player directories. */
@@ -286,7 +593,12 @@ public class SkinApplier {
         } catch (Throwable ignored) {}
     }
 
-    /** Syncs the current account's locally equipped cape (if any) into Rust's player directories. */
+    /**
+     * Syncs the current account's locally equipped cape (if any) into Rust's player directories:
+     * the marker file the engine's patches read, and the wardrobe image and choice that are what
+     * it draws. Also runs on every account sync, so the choice survives the game rewriting its
+     * settings and a profile switch.
+     */
     public static void syncActiveCapeToRust(Context context) {
         try {
             Account account = Accounts.getCurrent();
@@ -307,10 +619,13 @@ public class SkinApplier {
                 }
                 syncCapeBytesToRust(context, bytes);
             } else {
-                removeRustCapeFile(context.getFilesDir());
-                removeRustCapeFile(new File(context.getFilesDir(), "starling"));
-                removeRustCapeFile(RustClientManager.sharedRustFolder(context));
-                removeRustCapeFile(RustClientManager.getActiveGameDir(context));
+                // No cape equipped: nothing of it may be left where the engine would draw it,
+                // in the same folders the equip path writes.
+                for (File dir : rustPlayerDirs(context)) {
+                    removeRustCapeFile(dir);
+                    clearWardrobeCape(dir);
+                }
+                removeCustomSkinLoaderCape(account.username);
             }
         } catch (Throwable ignored) {}
     }
@@ -319,6 +634,12 @@ public class SkinApplier {
         byte[] normalized = normalizeCapeForRust(png);
         for (File dir : rustPlayerDirs(context)) {
             writeCapeFile(dir, normalized);
+            // The file above only marks that a cape is equipped; this is what the game draws.
+            try {
+                writeWardrobeCape(dir, normalized);
+            } catch (Throwable t) {
+                android.util.Log.w("SkinApplier", "Could not put the cape in the wardrobe at " + dir, t);
+            }
         }
         ensureCapeModelPart(context);
     }
@@ -357,15 +678,6 @@ public class SkinApplier {
     }
 
     /**
-     * Every folder the Rust engine may treat as the player directory on this device.
-     *
-     * <p>The engine runs with {@code current_dir} = the shared Starling folder when the storage
-     * probe passed, otherwise the app's own files dir — and a profile appends
-     * {@code profiles/profile-<n>} to either. The launcher's own idea of the active folder only
-     * follows the shared folder, so a device that fell back to private storage (or the other way
-     * round between launches) would otherwise get a cape written where the game never looks.</p>
-     */
-    /**
      * What the launcher knows about the cape the Rust edition should be wearing: where the file
      * was written, whether it is there, and at what size. The engine reads a cape only at 64x32,
      * so the size is the difference between a cape that shows and one that is silently refused.
@@ -386,11 +698,49 @@ public class SkinApplier {
                     report.append(", ").append(bounds.outWidth).append("x").append(bounds.outHeight);
                 }
             }
+            // The file above only says a cape is equipped; the game draws the wardrobe's image.
+            File wardrobe = new File(new File(new File(dir, WARDROBE_DIR), WARDROBE_IMAGES),
+                    WARDROBE_CAPE_ID + ".png");
+            report.append(wardrobe.isFile() ? "  wardrobe image ok" : "  no wardrobe image");
+            File profiles = new File(dir, PROFILE_FILE);
+            if (profiles.isFile()) {
+                try {
+                    org.json.JSONObject all = new org.json.JSONObject(
+                            org.apache.commons.io.FileUtils.readFileToString(profiles, StandardCharsets.UTF_8));
+                    boolean chosen = false;
+                    java.util.Iterator<String> keys = all.keys();
+                    while (keys.hasNext()) {
+                        org.json.JSONObject entry = all.optJSONObject(keys.next());
+                        org.json.JSONObject choice = entry == null ? null : entry.optJSONObject("cape");
+                        if (choice != null && WARDROBE_CAPE_ID.equals(choice.optString("local"))) chosen = true;
+                    }
+                    report.append(chosen ? "  chosen in " + PROFILE_FILE : "  not chosen in " + PROFILE_FILE);
+                } catch (Throwable t) {
+                    report.append("  " + PROFILE_FILE + " unreadable");
+                }
+            } else {
+                report.append("  no " + PROFILE_FILE);
+            }
             report.append('\n');
         }
+        File csl = new File(gameDirectory(), CUSTOM_SKIN_LOADER);
+        File cslCape = new File(new File(csl, "LocalSkin"), "capes");
+        report.append("Java (CustomSkinLoader): ")
+                .append(new File(csl, "CustomSkinLoader.json").isFile() ? "config ok" : "no config");
+        String[] names = cslCape.list();
+        report.append(", ").append(names == null ? 0 : names.length).append(" cape file(s)\n");
         return report.toString();
     }
 
+    /**
+     * Every folder the Rust engine may treat as the player directory on this device.
+     *
+     * <p>The engine runs with {@code current_dir} = the shared Starling folder when the storage
+     * probe passed, otherwise the app's own files dir — and a profile appends
+     * {@code profiles/profile-<n>} to either. The launcher's own idea of the active folder only
+     * follows the shared folder, so a device that fell back to private storage (or the other way
+     * round between launches) would otherwise get a cape written where the game never looks.</p>
+     */
     static List<File> rustPlayerDirs(Context context) {
         List<File> dirs = new ArrayList<>();
         File files = context.getFilesDir();
