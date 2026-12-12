@@ -695,7 +695,6 @@ public final class WallpaperTheme {
                 || id == R.id.search_mod_tab_resourcepacks
                 || id == R.id.search_mod_tab_shader
                 || id == R.id.search_mod_tab_world
-                || id == R.id.skins_tab_skins
                 || id == R.id.modpack_versions_segment_release
                 || id == R.id.modpack_versions_segment_beta
                 || id == R.id.modpack_versions_segment_alpha
