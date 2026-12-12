@@ -160,9 +160,30 @@ public final class InGameOverlay {
                 }
             }
         } else {
-            ViewGroup decor = (ViewGroup) activity.getWindow().getDecorView();
+            // The overlay goes into the activity's own window, above the game's surface view.
+            // A SurfaceView does not cover the window — it punches a transparent hole through
+            // whatever the window drew before it (clearSurfaceViewPort), so a view that sits
+            // below it in the hierarchy is erased wherever the surface is: the whole screen.
+            // The game adds its surface view when it resumes, i.e. after this overlay is added,
+            // which would put the hole on top of the overlay and make it invisible. So the
+            // overlay is kept as the last child of the window whenever anything is added.
+            final ViewGroup decor = (ViewGroup) activity.getWindow().getDecorView();
             decor.addView(root, new FrameLayout.LayoutParams(
                     FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+            root.bringToFront();
+            decor.setOnHierarchyChangeListener(new ViewGroup.OnHierarchyChangeListener() {
+                @Override public void onChildAdded(View parent, View child) {
+                    if (root != null && root.getParent() == parent) root.bringToFront();
+                }
+
+                @Override public void onChildRemoved(View parent, View child) {
+                    if (root != null && root.getParent() == parent) root.bringToFront();
+                }
+            });
+            recordAttach("the game's own window (above the surface)");
+            // Belt and braces: the surface may arrive without a hierarchy callback on some ROMs.
+            root.postDelayed(() -> { if (root != null && root.getParent() != null) root.bringToFront(); }, 600L);
+            root.postDelayed(() -> { if (root != null && root.getParent() != null) root.bringToFront(); }, 2000L);
         }
 
         bindViews();
